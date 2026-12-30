@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../data/reviews.dart';
 import '../../l10n/translations.dart';
-import '../../models/order.dart';
+import '../../models/booking.dart';
+import '../../models/master.dart';
 import '../../models/review.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
@@ -11,14 +12,19 @@ import '../../widgets/photo_tiles.dart';
 import '../../widgets/work_row.dart';
 import '../master/master_screen.dart';
 
-/// Отзыв о работе по заявке. «Отправить» добавляет его в [reviews]
-/// и открывает страницу мастера. Сервера нет, отзыв живёт в памяти.
+/// Отзыв о работе по записи. «Отправить» добавляет его в [reviews]
+/// и открывает страницу мастера. Отзыв живёт в памяти.
+///
+/// Пока сюда ничего не ведёт: законченных записей ещё не бывает.
+/// TODO: открывать из записи со статусом «готово» (Review.html)
+/// и отправлять отзыв на сервер.
 ///
 /// Обязательна только оценка.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.order});
+  const ReviewScreen({super.key, required this.master, required this.booking});
 
-  final Order order;
+  final Master master;
+  final Booking booking;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -52,7 +58,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
 
     reviews.send(
-      widget.order,
+      widget.booking,
       Review(
         author: null,
         stars: _stars,
@@ -67,7 +73,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     showAppMessage(context, context.t('review.sent'));
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => MasterScreen(master: widget.order.master),
+        builder: (_) => MasterScreen(master: widget.master),
       ),
     );
   }
@@ -75,12 +81,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final work = widget.order.work;
+    final work = widget.booking.work;
     return AppPage(
       title: t('review.title'),
       bottom: AppButton(label: t('review.submit'), onPressed: _send),
       children: [
-        MasterRow(widget.order.master),
+        MasterRow(widget.master),
         if (work != null)
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.md),

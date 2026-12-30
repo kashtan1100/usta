@@ -19,6 +19,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int _tab = 0;
   int _stars = 4;
   int _step = 1;
+  DateTime _date = DateTime.utc(2027, 1, 12);
   int? _amount = 500000;
   bool _switch = true;
   bool _isMaster = true;
@@ -50,6 +51,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
         _chips(),
         _fields(),
         _choices(),
+        _calendar(),
         _cards(),
         _small(),
       ],
@@ -340,6 +342,37 @@ class _GalleryScreenState extends State<GalleryScreen> {
       ],
     ),
   );
+
+  Widget _calendar() {
+    final first = DateTime.utc(2027, 1, 5);
+    return AppSection(
+      title: 'AppCalendar, AppStatusLabel',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.lg,
+        children: [
+          AppCalendar(
+            first: first,
+            last: DateTime.utc(2027, 2, 20),
+            isEnabled: (day) => day.weekday != DateTime.sunday,
+            isSelected: (day) => day == _date,
+            isMarked: (day) => day.day == 14,
+            onTap: (day) => setState(() => _date = day),
+          ),
+          const Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              AppStatusLabel('Ждёт ответа', tone: AppStatusTone.waiting),
+              AppStatusLabel('Подтверждена', tone: AppStatusTone.good),
+              AppStatusLabel('Мастер отказал', tone: AppStatusTone.bad),
+              AppStatusLabel('Вы отменили', tone: AppStatusTone.neutral),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _cards() => const AppSection(
     title: 'AppCard, AppListRow, AppAvatar, AppEmpty, AppLoading',

@@ -138,7 +138,6 @@ class _ChatRow extends StatelessWidget {
         subtitle: switch (last) {
           TextMessage(:final text) => text,
           PhotoMessage() => t('common.photo'),
-          OrderMessage() => t('order.title'),
           CallMessage(:final duration) => t('chat.callLog', {
             'duration': t.callDuration(duration),
           }),

@@ -1,0 +1,94 @@
+// День здесь это `DateTime.utc(год, месяц, число)`: просто число
+// в календаре Ташкента, без времени.
+
+/// Окна записи: час начала, каждое по три часа.
+const windowHours = [9, 12, 15, 18];
+
+/// 9 → «9–12»
+String windowLabel(int hour) => '$hour–${hour + 3}';
+
+/// В Узбекистане часы не переводят, поэтому сдвиг всегда один.
+const _tashkent = Duration(hours: 5);
+
+/// Часы и число в Ташкенте, где бы ни был телефон. Только для показа.
+DateTime toTashkent(DateTime time) => time.toUtc().add(_tashkent);
+
+DateTime dayOf(DateTime time) {
+  final local = toTashkent(time);
+  return DateTime.utc(local.year, local.month, local.day);
+}
+
+/// Когда начинается окно [hour] в этот [day].
+DateTime windowStart(DateTime day, int hour) =>
+    day.add(Duration(hours: hour)).subtract(_tashkent);
+
+/// Свободное время мастера.
+class FreeSlots {
+  const FreeSlots({
+    required this.from,
+    required this.to,
+    required this.days,
+    required this._answerBy,
+  });
+
+  /// Первый и последний день, на которые открыта запись.
+  final DateTime from;
+  final DateTime to;
+
+  /// Часы начала свободных окон. Дней без них здесь нет.
+  final Map<DateTime, List<int>> days;
+  final DateTime _answerBy;
+
+  bool isFree(DateTime? day, int? hour) => days[day]?.contains(hour) ?? false;
+
+  /// До какого времени ответит мастер, если отправить заявку сейчас.
+  DateTime answerBy(DateTime day, int hour) {
+    final start = windowStart(day, hour);
+    return _answerBy.isBefore(start) ? _answerBy : start;
+  }
+}
+
+/// Расписание вошедшего мастера.
+class MasterSchedule {
+  const MasterSchedule({
+    required this.from,
+    required this.to,
+    required this.hours,
+    required this.daysOff,
+    this.busyDays = const {},
+  });
+
+  final DateTime from;
+  final DateTime to;
+
+  /// Рабочие окна, семь наборов с понедельника.
+  final List<Set<int>> hours;
+  final Set<DateTime> daysOff;
+
+  /// Дни с записями и заявками, выходными их не сделать.
+  final Set<DateTime> busyDays;
+
+  bool isWorking(DateTime day) => hours[day.weekday - 1].isNotEmpty;
+
+  MasterSchedule toggleHour(int weekday, int hour) => _copy(
+    hours: [
+      for (final (index, day) in hours.indexed)
+        index == weekday - 1 ? _toggle(day, hour) : day,
+    ],
+  );
+
+  MasterSchedule toggleDayOff(DateTime day) =>
+      _copy(daysOff: _toggle(daysOff, day));
+
+  MasterSchedule _copy({List<Set<int>>? hours, Set<DateTime>? daysOff}) =>
+      MasterSchedule(
+        from: from,
+        to: to,
+        hours: hours ?? this.hours,
+        daysOff: daysOff ?? this.daysOff,
+        busyDays: busyDays,
+      );
+
+  static Set<T> _toggle<T>(Set<T> set, T value) =>
+      set.contains(value) ? ({...set}..remove(value)) : {...set, value};
+}

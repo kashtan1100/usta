@@ -16,6 +16,7 @@ class AppChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.muted = false,
   });
 
   final String label;
@@ -24,6 +25,9 @@ class AppChip extends StatelessWidget {
   /// null: выбрать нельзя.
   final VoidCallback? onTap;
 
+  /// Цвет фона экрана вместо белого: на белой карточке.
+  final bool muted;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -31,7 +35,11 @@ class AppChip extends StatelessWidget {
       child: FilledButton(
         onPressed: onTap,
         style: _chipStyle(
-          background: selected ? AppColors.ink : AppColors.surface,
+          background: selected
+              ? AppColors.ink
+              : muted
+              ? AppColors.background
+              : AppColors.surface,
           foreground: selected ? AppColors.surface : AppColors.ink,
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),

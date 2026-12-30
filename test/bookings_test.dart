@@ -1,0 +1,293 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:usta/app.dart';
+import 'package:usta/data/bookings.dart';
+import 'package:usta/data/chats.dart';
+import 'package:usta/data/schedule.dart';
+import 'package:usta/data/session.dart';
+import 'package:usta/models/master_form.dart';
+import 'package:usta/models/schedule.dart';
+import 'package:usta/models/trade.dart';
+import 'package:usta/models/user_role.dart';
+import 'package:usta/screens/booking/booking_screen.dart';
+import 'package:usta/screens/bookings/booking_card.dart';
+import 'package:usta/screens/home/home_menu.dart';
+import 'package:usta/screens/schedule/schedule_screen.dart';
+import 'package:usta/ui_kit/ui_kit.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  const form = MasterForm(
+    trades: {Trade.plumber},
+    experience: Experience.from1to3,
+    fullName: 'Шерзод Каримов',
+    districts: 'Чиланзар',
+    priceFrom: 150000,
+  );
+
+  late FakeServer server;
+
+  setUp(() async {
+    server = await FakeServer.install();
+    chats.reset();
+  });
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> start(WidgetTester tester, {double width = 390}) async {
+    tester.view.physicalSize = Size(width, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    rootBundle.clear();
+    await tester.pumpWidget(const UstaApp());
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openTab(WidgetTester tester) => tap(
+    tester,
+    find.descendant(of: find.byType(HomeMenu), matching: find.text('Записи')),
+  );
+
+  /// Список обновляется сам раз в пять секунд.
+  Future<void> wait(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+  }
+
+  test('время по Ташкенту, где бы ни был телефон', () {
+    // 23:30 четверга в Ташкенте это ещё 18:30 по Гринвичу.
+    final late = DateTime.utc(2026, 12, 31, 18, 30);
+    expect(dayOf(late), DateTime.utc(2026, 12, 31));
+    expect(dayOf(late.add(const Duration(minutes: 30))), DateTime.utc(2027));
+    expect(windowStart(DateTime.utc(2027), 9), DateTime.utc(2027, 1, 1, 4));
+
+    final slots = FreeSlots(
+      from: DateTime.utc(2027),
+      to: DateTime.utc(2027, 1, 2),
+      answerBy: DateTime.utc(2027, 1, 1, 5),
+      days: const {},
+    );
+    // Не позже начала окна.
+    expect(slots.answerBy(DateTime.utc(2027), 9), DateTime.utc(2027, 1, 1, 4));
+    expect(slots.answerBy(DateTime.utc(2027), 12), DateTime.utc(2027, 1, 1, 5));
+    expect(slots.isFree(null, null), isFalse);
+  });
+
+  testWidgets('меню из пяти пунктов целиком видно на 320', (tester) async {
+    await start(tester, width: 320);
+    for (final label in ['Главная', 'Избранное', 'Записи', 'Чаты', 'Профиль']) {
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(HomeMenu), matching: find.text(label)),
+      );
+      expect(text.didExceedMaxLines, isFalse, reason: label);
+      expect(
+        text.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(text.size.width),
+        reason: label,
+      );
+    }
+  });
+
+  testWidgets('гость входит прямо из записей', (tester) async {
+    await start(tester);
+    await openTab(tester);
+    await tap(tester, find.text('Войти'));
+    await tester.enterText(find.byType(TextField), '901234567');
+    await tap(tester, find.text('Получить код'));
+    await tester.enterText(find.byType(TextField), FakeServer.code);
+    await tester.pumpAndSettle();
+    expect(find.text('Записей пока нет'), findsOneWidget);
+    await tap(tester, find.text('Найти мастера'));
+    expect(find.text('Мастера рядом'), findsOneWidget);
+  });
+
+  testWidgets('клиент: статусы, код, обновление и отмена', (tester) async {
+    await server.signIn();
+    final first = server.addBooking();
+    server
+      ..addBooking(status: 'declined', days: 2)
+      ..addBooking(status: 'accepted', auto: true, days: 3, master: 0);
+    await start(tester);
+    await openTab(tester);
+    expect(find.text('Завтра, 9–12'), findsOneWidget);
+    expect(find.text('Ждёт ответа'), findsOneWidget);
+    expect(find.textContaining('Мастер ответит до'), findsOneWidget);
+    expect(find.text('Мастер отказал'), findsOneWidget);
+    expect(
+      find.text('Мастер не ответил вовремя, запись подтвердилась сама'),
+      findsOneWidget,
+    );
+    expect(find.text('Ко мне'), findsNothing);
+    expect(find.text('Принять'), findsNothing);
+
+    // Мастер ответил, список узнал об этом сам.
+    first
+      ..['status'] = 'accepted'
+      ..['arrivalCode'] = '0482';
+    await wait(tester);
+    expect(find.text('Ждёт ответа'), findsNothing);
+    expect(find.text('Подтверждена'), findsNWidgets(2));
+
+    await tap(tester, find.text('Завтра, 9–12'));
+    expect(find.byType(BookingScreen), findsOneWidget);
+    expect(find.text('0482'), findsOneWidget);
+    await tap(tester, find.text('Отменить запись'));
+    await tap(tester, find.widgetWithText(AppButton, 'Назад'));
+    expect(first['status'], 'accepted');
+    await tap(tester, find.text('Отменить запись'));
+    await tap(tester, find.widgetWithText(AppButton, 'Отменить запись').last);
+    expect(first['status'], 'cancelled');
+    expect(find.text('Вы отменили'), findsOneWidget);
+    expect(find.text('0482'), findsNothing);
+    expect(find.text('Отменить запись'), findsNothing);
+    await wait(tester);
+  });
+
+  testWidgets('мастер: принять, отказать, опоздать с ответом', (tester) async {
+    await server.signIn(form: form);
+    server
+      ..addBooking(toMe: true)
+      ..addBooking(toMe: true, hour: 12)
+      ..addBooking(toMe: true, hour: 15)
+      // Его собственная заявка другому мастеру.
+      ..addBooking(days: 4);
+    await start(tester);
+    // Число на «Записях» видно с главной.
+    expect(
+      find.descendant(of: find.byType(HomeMenu), matching: find.text('3')),
+      findsOneWidget,
+    );
+    await openTab(tester);
+    expect(find.text('Новые заявки'), findsOneWidget);
+    expect(find.text('Ко мне, 3'), findsOneWidget);
+    expect(find.byType(BookingCard), findsNWidgets(3));
+    expect(find.textContaining('осталось 42 минуты'), findsNWidgets(3));
+
+    await tap(tester, find.text('Принять').first);
+    expect(server.bookings[0]['status'], 'accepted');
+    expect(find.text('Предстоящие'), findsOneWidget);
+    await wait(tester);
+
+    await tap(tester, find.text('Отказать').first);
+    await tap(tester, find.widgetWithText(AppButton, 'Отказать').last);
+    expect(server.bookings[1]['status'], 'declined');
+    await wait(tester);
+
+    // Срок вышел, пока мастер думал.
+    server.failWith = 'answerExpired';
+    server.bookings[2]
+      ..['status'] = 'accepted'
+      ..['autoAccepted'] = true;
+    await tap(tester, find.text('Принять'));
+    expect(
+      find.text('Время на ответ вышло, заявка закрепилась за вами'),
+      findsOneWidget,
+    );
+    expect(find.text('Принять'), findsNothing);
+    expect(
+      find.text('Вы не ответили вовремя, заявка закрепилась за вами'),
+      findsOneWidget,
+    );
+    await wait(tester);
+
+    // Кода клиента мастер не видит, отменить не может.
+    await tap(tester, find.text('Завтра, 9–12'));
+    expect(find.text('Код для мастера'), findsNothing);
+    expect(find.text('Отменить запись'), findsNothing);
+    await tap(tester, find.byTooltip('Назад'));
+
+    await tap(tester, find.text('Мои заявки'));
+    expect(find.byType(BookingCard), findsOneWidget);
+    expect(find.text('Жасур'), findsOneWidget);
+  });
+
+  testWidgets('в роли клиента мастер всё равно видит заявки к себе', (
+    tester,
+  ) async {
+    await server.signIn(form: form, role: UserRole.client);
+    server.addBooking(toMe: true);
+    await start(tester);
+    await openTab(tester);
+    expect(find.byType(BookingCard), findsNothing);
+    await tap(tester, find.text('Ко мне, 1'));
+    expect(find.text('Принять'), findsOneWidget);
+  });
+
+  testWidgets('нет связи: сначала ошибка, потом прежний список', (
+    tester,
+  ) async {
+    await server.signIn();
+    server
+      ..addBooking()
+      ..offline = true;
+    await start(tester);
+    await openTab(tester);
+    expect(find.text('Нет связи с сервером'), findsWidgets);
+    server.offline = false;
+    await tap(tester, find.text('Повторить').last);
+    expect(find.byType(BookingCard), findsOneWidget);
+    server.offline = true;
+    await wait(tester);
+    expect(find.byType(BookingCard), findsOneWidget);
+    expect(find.text('Нет связи с сервером'), findsWidgets);
+  });
+
+  test('после выхода чужих записей не видно', () async {
+    await server.signIn();
+    server.addBooking();
+    await bookings.load();
+    expect(bookings.list, hasLength(1));
+    await session.signOut();
+    expect(bookings.list, isNull);
+  });
+
+  testWidgets('расписание: часы и выходные', (tester) async {
+    await server.signIn(form: form);
+    server.addBooking(toMe: true, status: 'accepted');
+    await start(tester);
+    await tap(tester, find.text('Профиль'));
+    await tap(tester, find.text('Моё расписание'));
+    expect(find.byType(ScheduleScreen), findsOneWidget);
+
+    // Понедельник теперь нерабочий.
+    for (final window in ['9–12', '12–15', '15–18', '18–21']) {
+      await tap(tester, find.text(window).first);
+    }
+    expect(find.text('Выходной'), findsOneWidget);
+
+    AppCalendar calendar() => tester.widget(find.byType(AppCalendar));
+    final booked = FakeServer.day(1);
+    expect(calendar().isMarked!(booked), isTrue);
+    expect(calendar().isEnabled(booked), isFalse);
+    // Первый день, который можно закрыть.
+    var free = FakeServer.day(2);
+    while (!calendar().isEnabled(free)) {
+      free = free.add(const Duration(days: 1));
+    }
+    if (find.byKey(ValueKey(free)).evaluate().isEmpty) {
+      await tap(tester, find.byTooltip('Следующий месяц'));
+    }
+    await tap(tester, find.byKey(ValueKey(free)));
+    expect(calendar().isSelected(free), isTrue);
+
+    server.failWith = 'dayWaiting';
+    await tap(tester, find.text('Сохранить'));
+    expect(find.textContaining('Сначала ответьте'), findsOneWidget);
+    expect(calendar().isSelected(free), isTrue, reason: 'правки остались');
+    await wait(tester);
+
+    await tap(tester, find.text('Сохранить'));
+    expect(find.text('Изменения сохранены'), findsOneWidget);
+    expect((server.schedule['hours'] as List).first, isEmpty);
+    expect(server.schedule['daysOff'], [dayText(free)]);
+    await wait(tester);
+  });
+}

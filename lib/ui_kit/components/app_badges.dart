@@ -50,3 +50,48 @@ class AppPhotoLabel extends StatelessWidget {
     );
   }
 }
+
+enum AppStatusTone {
+  /// Ждём ответа.
+  waiting(AppColors.accent, AppColors.onAccent),
+
+  /// Всё хорошо.
+  good(AppColors.primaryLight, AppColors.primaryDark),
+
+  /// Отказ.
+  bad(AppColors.danger, AppColors.surface),
+
+  /// Закрыто, ничего не нужно.
+  neutral(AppColors.background, AppColors.textSecondary);
+
+  const AppStatusTone(this.background, this.foreground);
+
+  final Color background;
+  final Color foreground;
+}
+
+/// Состояние записи: «Ждёт ответа», «Подтверждена». Не нажимается.
+class AppStatusLabel extends StatelessWidget {
+  const AppStatusLabel(this.text, {super.key, required this.tone});
+
+  final String text;
+  final AppStatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(AppRadius.image),
+      ),
+      child: Text(
+        text,
+        style: AppText.small.copyWith(
+          color: tone.foreground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

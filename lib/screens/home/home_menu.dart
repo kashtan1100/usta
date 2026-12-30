@@ -8,6 +8,7 @@ import '../../ui_kit/ui_kit.dart';
 enum HomeMenuItem {
   home(AppIcons.homeOutline, AppIcons.home),
   favorites(AppIcons.heart, AppIcons.heart),
+  bookings(AppIcons.calendar, AppIcons.calendarFilled),
   chats(AppIcons.chat, AppIcons.chatFilled),
   profile(AppIcons.profile, AppIcons.profile);
 
@@ -24,11 +25,18 @@ class HomeMenu extends StatelessWidget {
     required this.current,
     required this.onSelected,
     this.vertical = false,
+    this.newBookings = 0,
   });
 
   final HomeMenuItem current;
   final ValueChanged<HomeMenuItem> onSelected;
   final bool vertical;
+
+  /// Сколько заявок ждут ответа мастера: число на «Записях».
+  final int newBookings;
+
+  /// Крупнее пять подписей в ряд на телефоне не помещаются.
+  static const _maxTextScale = 1.3;
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +46,13 @@ class HomeMenu extends StatelessWidget {
           icon: item == current ? item.selectedIcon : item.icon,
           label: context.t('nav.${item.name}'),
           selected: item == current,
+          count: item == HomeMenuItem.bookings ? newBookings : 0,
           // TODO: избранное (макета нет), пока не нажимается.
           onTap: item == HomeMenuItem.favorites ? null : () => onSelected(item),
         ),
     ];
 
-    return Material(
+    final menu = Material(
       color: AppColors.surface,
       child: SafeArea(
         top: false,
@@ -62,10 +71,19 @@ class HomeMenu extends StatelessWidget {
                   vertical: 10,
                 ),
                 child: Row(
-                  children: [for (final item in items) Expanded(child: item)],
+                  children: [
+                    // Длинному слову больше места: на ширине 320 пяти
+                    // одинаковых долей не хватает «Избранному».
+                    for (final item in items)
+                      Expanded(flex: item.label.length + 3, child: item),
+                  ],
                 ),
               ),
       ),
+    );
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: menu,
     );
   }
 }
@@ -75,12 +93,14 @@ class _MenuItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
+    required this.count,
     required this.onTap,
   });
 
   final AppIcons icon;
   final String label;
   final bool selected;
+  final int count;
   final VoidCallback? onTap;
 
   @override
@@ -96,7 +116,14 @@ class _MenuItem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            AppIcon(icon, size: 26, color: color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AppIcon(icon, size: 26, color: color),
+                if (count > 0)
+                  Positioned(left: 14, top: -8, child: AppCountBadge(count)),
+              ],
+            ),
             Text(
               label,
               maxLines: 1,

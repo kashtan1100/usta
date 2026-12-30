@@ -7,6 +7,13 @@ import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
 import 'package:usta/data/reviews.dart';
 import 'package:usta/data/catalog.dart';
+import 'package:usta/models/booking.dart';
+import 'package:usta/models/master_form.dart';
+import 'package:usta/models/trade.dart';
+import 'package:usta/data/test_data.dart';
+import 'package:usta/screens/booking/booking_screen.dart';
+import 'package:usta/screens/bookings/bookings_screen.dart';
+import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/screens/account/account_screen.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
@@ -44,40 +51,49 @@ void main() {
     'большой монитор': (Size(1920, 1080), EdgeInsets.zero),
   };
 
+  void setScreen(WidgetTester tester, (Size, EdgeInsets) screen, double scale) {
+    final (size, insets) = screen;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.padding = FakeViewPadding(
+      left: insets.left,
+      top: insets.top,
+      right: insets.right,
+      bottom: insets.bottom,
+    );
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    rootBundle.clear();
+  }
+
+  Future<void> openScreen(
+    WidgetTester tester,
+    Finder finder,
+    Type screen,
+  ) async {
+    // В середину экрана: у верхнего края карточку закрывают часы.
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+    expect(find.byType(screen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }
+
   screens.forEach((name, screen) {
     for (final textScale in [1.0, 1.5]) {
       testWidgets('$name, шрифт x$textScale', (tester) async {
-        final (size, insets) = screen;
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = size;
-        tester.view.padding = FakeViewPadding(
-          left: insets.left,
-          top: insets.top,
-          right: insets.right,
-          bottom: insets.bottom,
-        );
-        tester.platformDispatcher.textScaleFactorTestValue = textScale;
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearAllTestValues);
-        rootBundle.clear();
+        final (size, _) = screen;
+        setScreen(tester, screen, textScale);
         // Самый первый запуск: приложение спрашивает «Кто вы?».
         final server = await FakeServer.install(role: null);
         calls.end();
         chats.reset();
         reviews.reset();
 
-        Future<void> open(Finder finder, Type screen) async {
-          // В середину экрана: у верхнего края карточку закрывают часы.
-          await Scrollable.ensureVisible(
-            tester.element(finder),
-            alignment: 0.5,
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(finder);
-          await tester.pumpAndSettle();
-          expect(find.byType(screen), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        }
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
 
         await tester.pumpWidget(const UstaApp());
         await tester.pumpAndSettle();
@@ -97,7 +113,7 @@ void main() {
         await open(find.text('Ванная под ключ'), WorkScreen);
         expect(find.text('Хочу так же'), findsOneWidget);
 
-        // Заявка с ошибками, потом заполненная, и отзыв о ней.
+        // Заявка с ошибками, потом заполненная: просит войти.
         await open(find.text('Хочу так же'), OrderScreen);
         await open(find.text('Отправить заявку'), OrderScreen);
         expect(find.text('Выберите удобное время'), findsOneWidget);
@@ -114,10 +130,26 @@ void main() {
           await open(find.byType(AppPhotoButton), OrderScreen);
           await open(find.byType(AppImageButton).last, OrderScreen);
         }
-        await open(find.text('Завтра'), OrderScreen);
+        await open(find.byKey(ValueKey(FakeServer.day(1))), OrderScreen);
         await open(find.text('9–12'), OrderScreen);
-        await open(find.text('Отправить заявку'), ChatScreen);
-        await open(find.text('Оставить отзыв'), ReviewScreen);
+        expect(find.textContaining('Мастер ответит до'), findsOneWidget);
+        await open(find.text('Отправить заявку'), PhoneScreen);
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+
+        // Отзыв: в приложении к нему пока ничего не ведёт.
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ReviewScreen(master: testMasters.first, booking: _done),
+              ),
+            )
+            .ignore();
+        await tester.pumpAndSettle();
         await open(find.text('Отправить отзыв'), ReviewScreen);
         expect(find.text('Поставьте оценку'), findsOneWidget);
         await open(find.bySemanticsLabel('4/5'), ReviewScreen);
@@ -129,8 +161,6 @@ void main() {
         await open(find.text('Отправить отзыв'), MasterScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
-        await open(find.byTooltip('Назад'), ChatScreen);
-        expect(find.text('Отзыв отправлен'), findsOneWidget);
 
         tester
             .state<NavigatorState>(find.byType(Navigator))
@@ -266,6 +296,88 @@ void main() {
         await open(find.text('Отмена'), ProfileScreen);
         await open(find.text('Абдурахмон Мирзаахмедов').first, MasterScreen);
       });
+
+      testWidgets('записи: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+          ),
+        );
+        const task = {
+          'task':
+              'Течёт кран на кухне и в ванной, нужно поменять смеситель '
+              'и проверить трубы под раковиной',
+          'photos': ['before', 'sink'],
+        };
+        server
+          ..addBooking(toMe: true, body: task)
+          ..addBooking(toMe: true, status: 'accepted', auto: true, days: 2)
+          ..addBooking(toMe: true, status: 'cancelled', days: 40)
+          ..addBooking(days: 3, body: task)
+          ..addBooking(status: 'accepted', days: 5)
+          ..addBooking(status: 'declined', days: 6)
+          ..addBooking(status: 'no_show', days: -2);
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await open(find.text('Записи').first, BookingsScreen);
+        await open(find.text('Завтра, 9–12'), BookingScreen);
+        await open(find.text('Отказать'), Dialog);
+        await open(find.widgetWithText(AppButton, 'Назад'), BookingScreen);
+        await open(find.text('Принять'), BookingScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
+        await open(find.text('Мои заявки'), BookingsScreen);
+        await open(find.text('Подтверждена'), BookingScreen);
+        expect(find.text('0482'), findsOneWidget);
+        await open(find.text('Отменить запись'), Dialog);
+        await open(
+          find.widgetWithText(AppButton, 'Отменить запись').last,
+          BookingScreen,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingsScreen);
+        await open(find.text('Ждёт ответа'), BookingScreen);
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
+        await open(find.text('Профиль'), ProfileScreen);
+        await open(find.text('Моё расписание'), ScheduleScreen);
+        for (final window in ['9–12', '12–15', '15–18', '18–21']) {
+          await open(find.text(window).first, ScheduleScreen);
+        }
+        await open(find.byTooltip('Следующий месяц'), ScheduleScreen);
+        await open(find.text('Сохранить'), ScheduleScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
     }
   });
 }
+
+final _done = Booking(
+  id: 1,
+  toMe: false,
+  status: BookingStatus.done,
+  autoAccepted: false,
+  starts: DateTime.utc(2027, 1, 5, 4),
+  ends: DateTime.utc(2027, 1, 5, 7),
+  respondBy: DateTime.utc(2027, 1, 4, 7),
+  task: 'Течёт кран',
+  address: 'Чиланзар, дом 12',
+  masterId: testMasters.first.id,
+  masterName: testMasters.first.name,
+  clientId: 999,
+  clientName: '',
+  work: testMasters.first.works.first,
+);

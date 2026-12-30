@@ -1,5 +1,4 @@
 import 'master.dart';
-import 'order.dart';
 import 'work.dart';
 
 /// Одна запись в переписке. [fromMe]: от клиента, иначе от мастера.
@@ -32,13 +31,6 @@ class CallMessage extends Message {
   });
 
   final Duration duration;
-}
-
-/// Отправленная заявка.
-class OrderMessage extends Message {
-  const OrderMessage(this.order, {required super.time, required super.fromMe});
-
-  final Order order;
 }
 
 /// Переписка с одним мастером. Менять только через `chats`

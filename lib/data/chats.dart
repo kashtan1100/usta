@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../models/chat.dart';
 import '../models/master.dart';
-import '../models/order.dart';
 import 'test_chats.dart';
 
 /// Переписки клиента с мастерами. Живут в памяти, сервера нет:
@@ -38,12 +37,6 @@ class Chats extends ChangeNotifier {
 
   void sendPhoto(Chat chat, String photo) =>
       _add(chat, PhotoMessage(photo, time: DateTime.now(), fromMe: true));
-
-  /// Заявка становится сообщением в переписке с её мастером.
-  void sendOrder(Order order) => _add(
-    withMaster(order.master),
-    OrderMessage(order, time: order.created, fromMe: true),
-  );
 
   void addCall(Chat chat, Duration duration) =>
       _add(chat, CallMessage(duration, time: DateTime.now(), fromMe: true));

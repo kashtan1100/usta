@@ -4,10 +4,8 @@ import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/chat.dart';
 import '../../ui_kit/ui_kit.dart';
-import 'order_bubble.dart';
 
-/// Сообщение в переписке: своё справа, мастера слева, звонок по центру,
-/// заявка карточкой.
+/// Сообщение в переписке: своё справа, мастера слева, звонок по центру.
 class MessageBubble extends StatelessWidget {
   const MessageBubble(this.message, {super.key});
 
@@ -21,7 +19,6 @@ class MessageBubble extends StatelessWidget {
 
     return switch (message) {
       TextMessage(:final text) => _aside(side, _text(text, time)),
-      OrderMessage(:final order) => _aside(side, OrderBubble(order)),
       PhotoMessage(:final photo) => Align(
         alignment: side,
         child: Semantics(

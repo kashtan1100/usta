@@ -89,6 +89,37 @@ extension Formats on Translations {
               : DateFormat.yMMMMd(locale.languageCode))
           .format(value);
 
+  /// Ближайший день: «Сегодня», «Завтра», «5 января». Год не нужен,
+  /// даже если он уже следующий: запись открыта на два месяца.
+  String dayAhead(DateTime value, {required DateTime today}) =>
+      switch (_daysBetween(today, value)) {
+        0 => this('common.today'),
+        1 => this('common.tomorrow'),
+        _ => DateFormat.MMMMd(locale.languageCode).format(value),
+      };
+
+  /// «Вторник, 5 января»
+  String fullDay(DateTime value) => toBeginningOfSentenceCase(
+    DateFormat.MMMMEEEEd(locale.languageCode).format(value),
+  );
+
+  /// Заголовок календаря: «Январь 2027».
+  String month(DateTime value) => toBeginningOfSentenceCase(
+    DateFormat('LLLL yyyy', locale.languageCode).format(value),
+  );
+
+  /// 1 → «Понедельник»
+  String weekday(int number) => toBeginningOfSentenceCase(
+    DateFormat.EEEE(locale.languageCode).format(_weekday(number)),
+  );
+
+  /// 1 → «пн»
+  String weekdayShort(int number) =>
+      DateFormat.E(locale.languageCode).format(_weekday(number));
+
+  /// Любой день с этим номером: 1 января 2024 это понедельник.
+  DateTime _weekday(int number) => DateTime.utc(2024, 1, number);
+
   /// Календарных дней от [value] до [now]. UTC, чтобы не мешал перевод часов.
   int _daysBetween(DateTime value, DateTime now) => DateTime.utc(
     now.year,

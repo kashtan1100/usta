@@ -5,11 +5,14 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/auth.dart';
+import 'package:usta/data/bookings.dart' as app;
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/data/test_data.dart';
 import 'package:usta/models/master.dart';
 import 'package:usta/models/master_form.dart';
+import 'package:usta/models/schedule.dart';
 import 'package:usta/models/user_role.dart';
 
 /// Сервер в памяти: отвечает как настоящий, но без сети и базы.
@@ -29,8 +32,23 @@ class FakeServer {
   /// Нет связи.
   bool offline = false;
 
-  /// Код отказа на следующий запрос, кроме каталога.
+  /// Код отказа на следующий запрос. Каталог и список записей приложение
+  /// запрашивает само, поэтому они не в счёт.
   String? failWith;
+
+  /// Записи: и свои, и к вошедшему мастеру.
+  final bookings = <Map<String, dynamic>>[];
+
+  /// Окна, занятые другими клиентами: «2027-01-05 9».
+  final taken = <String>{};
+
+  /// Расписание вошедшего мастера.
+  Map<String, dynamic> schedule = {
+    'hours': [
+      for (var day = 0; day < 7; day++) [9, 12, 15, 18],
+    ],
+    'daysOff': <String>[],
+  };
 
   /// Ссылки, которые приложение открыло.
   final opened = <Uri>[];
@@ -52,8 +70,48 @@ class FakeServer {
       return true;
     };
     catalog.reset();
+    app.bookings.reset();
     await restart();
     return server;
+  }
+
+  /// День через [days] от сегодняшнего по Ташкенту.
+  static DateTime day(int days) =>
+      dayOf(DateTime.now()).add(Duration(days: days));
+
+  /// Запись вошедшего человека, с [toMe] это заявка к нему.
+  Map<String, dynamic> addBooking({
+    bool toMe = false,
+    int days = 1,
+    int hour = 9,
+    String status = 'pending',
+    bool auto = false,
+    int master = 3,
+    Duration answer = const Duration(minutes: 42, seconds: 30),
+    Map<String, dynamic> body = const {},
+  }) {
+    final start = windowStart(day(days), hour);
+    final booking = {
+      'id': bookings.length + 1,
+      'side': toMe ? 'master' : 'client',
+      'status': status,
+      'autoAccepted': auto,
+      'startsAt': start.toIso8601String(),
+      'endsAt': start.add(const Duration(hours: 3)).toIso8601String(),
+      'respondBy': DateTime.now().toUtc().add(answer).toIso8601String(),
+      'task': 'Течёт кран на кухне',
+      'photos': <String>[],
+      'address': 'Чиланзар, дом 12',
+      'masterId': toMe ? 999 : master,
+      'masterName': toMe ? me!['name'] : testMasters[master].name,
+      'clientId': toMe ? 5 : 999,
+      'clientName': toMe ? 'Нигора' : '',
+      'arrivalCode': !toMe && status == 'accepted' ? '0482' : null,
+      'work': null,
+      ...body,
+    };
+    bookings.add(booking);
+    return booking;
   }
 
   /// Приложение закрыли и открыли: в памяти ничего, на устройстве всё.
@@ -96,9 +154,10 @@ class FakeServer {
     final body = request.body.isEmpty
         ? const <String, dynamic>{}
         : jsonDecode(request.body) as Map<String, dynamic>;
-    final isCatalog = request.url.path == '/masters';
+    final isBackground =
+        requests.last == 'GET /masters' || requests.last == 'GET /bookings';
     final signedIn = request.headers['authorization'] == 'Bearer token';
-    var error = isCatalog ? null : failWith;
+    var error = isBackground ? null : failWith;
     if (error != null) failWith = null;
 
     Object? result;
@@ -139,6 +198,25 @@ class FakeServer {
         result = {'token': 'token', 'me': me};
       case 'POST /auth/signout':
         result = {'ok': true};
+      case final path when path.endsWith('/slots'):
+        result = {
+          'from': dayText(day(0)),
+          'to': dayText(day(60)),
+          'answerBy': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 1))
+              .toIso8601String(),
+          'days': [
+            for (var i = 1; i <= 60; i++)
+              {
+                'day': dayText(day(i)),
+                'hours': [
+                  for (final hour in windowHours)
+                    if (!taken.contains('${dayText(day(i))} $hour')) hour,
+                ],
+              },
+          ],
+        };
       case _ when !signedIn:
         error = 'unauthorized';
       case 'POST /auth/link':
@@ -158,6 +236,45 @@ class FakeServer {
         final works = me!['master']['works'] as List;
         works.insert(0, {...body, 'id': works.length + 1, 'place': null});
         result = me;
+      case 'GET /bookings':
+        result = bookings;
+      case 'POST /bookings':
+        final start = '${body['day']} ${body['hour']}';
+        if (taken.contains(start)) {
+          error = 'slotTaken';
+          break;
+        }
+        final work = _works(body['masterId'] as int)
+            .where((work) => work['id'] == body['workId'])
+            .firstOrNull;
+        result = addBooking(
+          master: body['masterId'] as int,
+          days: DateTime.parse('${body['day']}T00:00:00Z')
+              .difference(day(0))
+              .inDays,
+          hour: body['hour'] as int,
+          body: {
+            'task': body['task'],
+            'address': body['address'],
+            'photos': body['photos'],
+            'work': work,
+          },
+        );
+      case 'GET /me/schedule':
+        result = _schedule();
+      case 'PUT /me/schedule':
+        schedule = body;
+        result = _schedule();
+      case final path when path.startsWith('POST /bookings/'):
+        final [_, _, id, action] = request.url.path.split('/');
+        final booking = bookings[int.parse(id) - 1];
+        booking['status'] = const {
+          'accept': 'accepted',
+          'decline': 'declined',
+          'cancel': 'cancelled',
+        }[action];
+        booking['arrivalCode'] = null;
+        result = booking;
       default:
         error = 'notFound';
     }
@@ -170,6 +287,24 @@ class FakeServer {
       },
     );
   }
+
+  Map<String, dynamic> _schedule() => {
+    ...schedule,
+    'from': dayText(day(0)),
+    'to': dayText(day(60)),
+    'bookedDays': [
+      for (final booking in bookings)
+        if (booking['side'] == 'master' && booking['status'] == 'accepted')
+          dayText(dayOf(DateTime.parse(booking['startsAt'] as String))),
+    ],
+    'waitingDays': <String>[],
+  };
+
+  List<Map<String, dynamic>> _works(int master) => [
+    for (final json in masters)
+      if (json['id'] == master)
+        ...(json['works'] as List).cast<Map<String, dynamic>>(),
+  ];
 
   Map<String, dynamic> _identity() => {
     'provider': _provider,
@@ -191,6 +326,7 @@ class FakeServer {
     'reviewsCount': 0,
     'works': <Object>[],
     'reviews': <Object>[],
+    'freeThisWeek': true,
   };
 
   static Map<String, dynamic> _masterJson(Master master) => {
@@ -210,6 +346,7 @@ class FakeServer {
     'cover': master.cover,
     'rating': master.rating,
     'reviewsCount': master.reviewsCount,
+    'freeThisWeek': master.freeThisWeek,
     'works': [
       for (final (index, work) in master.works.indexed)
         {

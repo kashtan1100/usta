@@ -1,13 +1,15 @@
 import '../models/account.dart';
+import '../models/booking.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/review.dart';
+import '../models/schedule.dart';
 import '../models/trade.dart';
 import '../models/user_role.dart';
 import '../models/work.dart';
 
-/// Ответы сервера в модели и обратно. Поля описаны в `server/lib/masters.dart`
-/// и `server/lib/account.dart`.
+/// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
+/// `masters.dart`, `account.dart`, `bookings.dart` и `schedule.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -35,6 +37,7 @@ Master masterFromJson(Json json) {
       for (final review in json['reviews'] as List) _review(review as Json),
     ],
     searchWords: _strings(json['searchWords']),
+    freeThisWeek: json['freeThisWeek'] as bool,
   );
 }
 
@@ -83,6 +86,60 @@ Json workToJson(Work work) => {
   'price': work.price,
   'done': work.done,
 };
+
+List<Booking> bookingsFromJson(dynamic json) => [
+  for (final item in json as List) bookingFromJson(item as Json),
+];
+
+Booking bookingFromJson(Json json) {
+  final work = json['work'] as Json?;
+  return Booking(
+    id: json['id'] as int,
+    toMe: json['side'] == 'master',
+    status: json['status'] == 'no_show'
+        ? BookingStatus.noShow
+        : BookingStatus.values.byName(json['status'] as String),
+    autoAccepted: json['autoAccepted'] as bool,
+    starts: DateTime.parse(json['startsAt'] as String),
+    ends: DateTime.parse(json['endsAt'] as String),
+    respondBy: DateTime.parse(json['respondBy'] as String),
+    task: json['task'] as String,
+    photos: _strings(json['photos']),
+    address: json['address'] as String,
+    masterId: json['masterId'] as int,
+    masterName: json['masterName'] as String,
+    clientId: json['clientId'] as int,
+    clientName: json['clientName'] as String,
+    arrivalCode: json['arrivalCode'] as String?,
+    work: work == null ? null : _work(work),
+  );
+}
+
+FreeSlots freeSlotsFromJson(Json json) => FreeSlots(
+  from: _day(json['from']),
+  to: _day(json['to']),
+  answerBy: DateTime.parse(json['answerBy'] as String),
+  days: {
+    for (final day in json['days'] as List)
+      _day(day['day']): (day['hours'] as List).cast<int>(),
+  },
+);
+
+MasterSchedule scheduleFromJson(Json json) => MasterSchedule(
+  from: _day(json['from']),
+  to: _day(json['to']),
+  hours: [
+    for (final day in json['hours'] as List) (day as List).cast<int>().toSet(),
+  ],
+  daysOff: _strings(json['daysOff']).map(_day).toSet(),
+  busyDays: {
+    ..._strings(json['bookedDays']).map(_day),
+    ..._strings(json['waitingDays']).map(_day),
+  },
+);
+
+/// «2027-01-05» это день без времени.
+DateTime _day(dynamic text) => DateTime.parse('${text}T00:00:00Z');
 
 Work _work(Json json) => Work(
   id: json['id'] as int,

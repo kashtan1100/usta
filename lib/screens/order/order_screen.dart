@@ -1,19 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/chats.dart';
+import '../../data/api.dart';
+import '../../data/bookings.dart';
+import '../../data/schedule.dart';
+import '../../l10n/booking_labels.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
+import '../../models/booking.dart';
 import '../../models/master.dart';
-import '../../models/order.dart';
+import '../../models/schedule.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
 import '../../widgets/photo_tiles.dart';
 import '../../widgets/work_row.dart';
-import '../chat/chat_screen.dart';
+import '../booking/booking_screen.dart';
+import '../login/phone_screen.dart';
 
-/// Заявка мастеру. «Отправить» кладёт её в переписку с мастером и открывает
-/// эту переписку. Сервера нет: мастер заявку не получает.
+/// Заявка мастеру на день и окно. «Отправить» создаёт запись на сервере
+/// и открывает её. Кто не вошёл, входит и возвращается в эту же форму.
+///
+/// Свободное время обновляется, пока форма открыта: его могут занять.
 ///
 /// Фото можно не добавлять. Ошибки появляются после первого нажатия
 /// «Отправить» и пропадают, как только поле исправили.
@@ -40,36 +50,60 @@ class _OrderScreenState extends State<OrderScreen> {
   final _addressKey = GlobalKey();
 
   List<String> _photos = const [];
-  OrderDay? _day;
-  OrderTime? _pickedTime;
+  DateTime? _day;
+  int? _pickedHour;
   bool _showErrors = false;
+  bool _sending = false;
+
+  /// null, пока не загрузили.
+  FreeSlots? _slots;
+  ApiException? _slotsError;
+  late final Timer _refresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSlots();
+    _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _loadSlots());
+  }
 
   @override
   void dispose() {
+    _refresh.cancel();
     _task.dispose();
     _address.dispose();
     super.dispose();
   }
 
-  /// Выбранное время. null, если оно сегодня уже прошло.
-  OrderTime? get _time {
-    final time = _pickedTime;
-    return time != null && time.isFree(_day, DateTime.now()) ? time : null;
+  Future<void> _loadSlots() async {
+    if (_slotsError != null) setState(() => _slotsError = null);
+    try {
+      final slots = await loadFreeSlots(widget.master.id);
+      if (mounted) setState(() => _slots = slots);
+    } on ApiException catch (error) {
+      // Уже загруженное остаётся: занятое время не пропустит сервер.
+      if (mounted) setState(() => _slotsError = error);
+    }
   }
+
+  /// Выбранное окно. null, если его успели занять.
+  int? get _hour =>
+      _slots?.isFree(_day, _pickedHour) ?? false ? _pickedHour : null;
 
   // Ключи текстов ошибок, null если всё в порядке.
   String? get _taskError =>
       _task.text.trim().isEmpty ? 'order.whatError' : null;
-  String? get _dayError => _day == null ? 'order.whenError' : null;
-  String? get _timeError =>
-      _time == null && (_day?.needsTime ?? true) ? 'order.timeError' : null;
+  String? get _dayError =>
+      _slots?.days[_day] == null ? 'order.whenError' : null;
+  String? get _timeError => _hour == null ? 'order.timeError' : null;
   String? get _addressError =>
       _address.text.trim().isEmpty ? 'order.addressError' : null;
 
   String? _shown(String? error) =>
       _showErrors && error != null ? context.t(error) : null;
 
-  void _send() {
+  Future<void> _send() async {
+    if (_sending) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final firstError = [
       if (_taskError != null) _taskKey,
@@ -83,22 +117,36 @@ class _OrderScreenState extends State<OrderScreen> {
       return;
     }
 
-    chats.sendOrder(
-      Order(
+    final day = _day!;
+    final hour = _hour!;
+    if (!await requireSignIn(context) || !mounted) return;
+
+    setState(() => _sending = true);
+    final Booking booking;
+    try {
+      booking = await bookings.create(
         master: widget.master,
         work: widget.work,
         task: _task.text.trim(),
         photos: _photos,
-        day: _day!,
-        time: _time,
+        day: day,
+        hour: hour,
         address: _address.text.trim(),
-        created: DateTime.now(),
-      ),
-    );
-    // Не push: «Назад» из переписки не должен вести к отправленной форме.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => ChatScreen(master: widget.master),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      showAppMessage(context, context.t.error(error));
+      // Время могли занять: покажем, что осталось. Остальное не трогаем.
+      unawaited(_loadSlots());
+      return;
+    }
+    if (!mounted) return;
+    showAppMessage(context, context.t('order.sent'));
+    // Не push: «Назад» из записи не должен вести к отправленной форме.
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)),
       ),
     );
   }
@@ -106,12 +154,15 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final now = DateTime.now();
     final work = widget.work;
     return AppPage(
       title: t('order.title'),
       gap: 24,
-      bottom: AppButton(label: t('order.submit'), onPressed: _send),
+      bottom: AppButton(
+        label: t('order.submit'),
+        loading: _sending,
+        onPressed: _slots?.days.isEmpty ?? false ? null : _send,
+      ),
       children: [
         MasterRow(widget.master),
         if (work != null)
@@ -141,45 +192,7 @@ class _OrderScreenState extends State<OrderScreen> {
             onChanged: (photos) => setState(() => _photos = photos),
           ),
         ),
-        AppField(
-          key: _dayKey,
-          label: t('order.when'),
-          errorText: _shown(_dayError),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final day in OrderDay.values)
-                AppChip(
-                  label: t(day.labelKey),
-                  selected: day == _day,
-                  // Поздно вечером на сегодня времени уже нет.
-                  onTap: OrderTime.values.any((time) => time.isFree(day, now))
-                      ? () => setState(() => _day = day)
-                      : null,
-                ),
-            ],
-          ),
-        ),
-        AppField(
-          key: _timeKey,
-          label: t('order.time'),
-          errorText: _shown(_timeError),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final time in OrderTime.values)
-                AppChip(
-                  label: time.label,
-                  selected: time == _time,
-                  onTap: time.isFree(_day, now)
-                      ? () => setState(() => _pickedTime = time)
-                      : null,
-                ),
-            ],
-          ),
-        ),
+        ..._when(),
         AppTextField(
           key: _addressKey,
           label: t('field.address'),
@@ -194,5 +207,86 @@ class _OrderScreenState extends State<OrderScreen> {
         ),
       ],
     );
+  }
+
+  /// День и окна. Пока времени нет или его не узнать, одно сообщение.
+  List<Widget> _when() {
+    final t = context.t;
+    final slots = _slots;
+    final day = _day;
+    final hour = _hour;
+    if (slots == null || slots.days.isEmpty) {
+      final error = _slotsError;
+      return [
+        AppField(
+          key: _dayKey,
+          label: t('order.when'),
+          child: slots != null
+              ? AppEmpty(
+                  icon: AppIcons.calendar,
+                  title: t('order.noSlots'),
+                  hint: t('order.noSlotsHint'),
+                )
+              : error == null
+              ? AppLoading(label: t('common.loading'))
+              : AppEmpty(
+                  icon: AppIcons.offline,
+                  title: t('order.slotsError'),
+                  hint: t.error(error),
+                  action: AppButton(
+                    label: t('common.retry'),
+                    kind: AppButtonKind.secondary,
+                    onPressed: _loadSlots,
+                  ),
+                ),
+        ),
+      ];
+    }
+    return [
+      AppField(
+        key: _dayKey,
+        label: t('order.when'),
+        errorText: _shown(_dayError),
+        child: AppCalendar(
+          first: slots.from,
+          last: slots.to,
+          isEnabled: slots.days.containsKey,
+          isSelected: (value) => value == day,
+          onTap: (value) => setState(() => _day = value),
+        ),
+      ),
+      AppField(
+        key: _timeKey,
+        label: t('order.time'),
+        errorText: _shown(_timeError),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.md,
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final value in windowHours)
+                  AppChip(
+                    label: windowLabel(value),
+                    selected: value == (day == null ? _pickedHour : hour),
+                    // Пока день не выбран, занятых окон не видно.
+                    onTap: day == null || slots.isFree(day, value)
+                        ? () => setState(() => _pickedHour = value)
+                        : null,
+                  ),
+              ],
+            ),
+            if (day != null && hour != null)
+              Text(
+                '${t('booking.answerBy', {'time': t.deadline(slots.answerBy(day, hour))})}. '
+                '${t('booking.answerByHint')}.',
+                style: AppText.caption,
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 }

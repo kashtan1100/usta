@@ -17,6 +17,8 @@ enum AppIcons {
   pin,
   more,
   offline,
+  calendar,
+  calendarFilled,
   // Связь
   phone,
   chat,

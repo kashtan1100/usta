@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/bookings.dart';
 import '../../data/catalog.dart';
 import '../../data/session.dart';
 import '../../data/test_data.dart';
@@ -10,8 +11,10 @@ import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/catalog_view.dart';
+import '../../widgets/live_bookings.dart';
 import '../../widgets/master_card.dart';
 import '../account/account_screen.dart';
+import '../bookings/bookings_screen.dart';
 import '../chats/chats_screen.dart';
 import '../master/master_screen.dart';
 import '../profile/profile_screen.dart';
@@ -20,7 +23,9 @@ import 'home_header.dart';
 import 'home_menu.dart';
 import 'trade_grid.dart';
 
-/// Главная с меню. Каталог и чаты меняются на месте, меню остаётся видимым.
+/// Главная с меню. Каталог, записи и чаты меняются на месте, меню остаётся
+/// видимым. Пока главная открыта, записи обновляются: мастер увидит новую
+/// заявку из любого раздела.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -29,7 +34,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _isChats = false;
+  /// Открытый раздел: главная, записи или чаты.
+  HomeMenuItem _tab = HomeMenuItem.home;
 
   @override
   void initState() {
@@ -45,11 +51,11 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
-  void _showChats(bool value) => setState(() => _isChats = value);
+  void _show(HomeMenuItem tab) => setState(() => _tab = tab);
 
   /// Нажали «Главная»: заодно обновляем мастеров.
   void _showCatalog() {
-    _showChats(false);
+    _show(HomeMenuItem.home);
     catalog.load();
   }
 
@@ -57,70 +63,90 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // На компьютере меню слева, на телефоне и планшете внизу.
     final sideMenu = AppLayout.of(context).isDesktop;
-    final menu = HomeMenu(
-      vertical: sideMenu,
-      current: _isChats ? HomeMenuItem.chats : HomeMenuItem.home,
-      onSelected: (item) => switch (item) {
-        HomeMenuItem.home => _showCatalog(),
-        HomeMenuItem.chats => _showChats(true),
-        HomeMenuItem.profile => _open(
-          session.isMasterReady ? const ProfileScreen() : const AccountScreen(),
-        ),
-        HomeMenuItem.favorites => null,
-      },
+    final menu = ListenableBuilder(
+      listenable: Listenable.merge([bookings, session]),
+      builder: (_, _) => _menu(vertical: sideMenu),
     );
-    // Обе части остаются в памяти: не теряются прокрутка и открытый чат.
+    // Разделы остаются в памяти: не теряются прокрутка и открытый чат.
     final content = IndexedStack(
-      index: _isChats ? 1 : 0,
+      index: _tabs.indexOf(_tab),
       sizing: StackFit.expand,
       children: [
         _catalog(),
-        // Над чатами на компьютере стоит шапка, она уже учла отступ сверху.
-        MediaQuery.removePadding(
-          context: context,
-          removeTop: sideMenu,
-          child: ChatsScreen(onFindMaster: () => _showChats(false)),
-        ),
+        // Над разделами на компьютере стоит шапка, она учла отступ сверху.
+        for (final screen in [
+          BookingsScreen(onFindMaster: () => _show(HomeMenuItem.home)),
+          ChatsScreen(onFindMaster: () => _show(HomeMenuItem.home)),
+        ])
+          MediaQuery.removePadding(
+            context: context,
+            removeTop: sideMenu,
+            child: screen,
+          ),
       ],
     );
     // На компьютере шапка общая, иначе меню прыгало бы вверх и вниз.
-    final showHeader = sideMenu || !_isChats;
+    final isHome = _tab == HomeMenuItem.home;
+    final showHeader = sideMenu || isHome;
 
     return PopScope(
-      // «Назад» на Android из чатов возвращает на главную.
-      canPop: !_isChats,
+      // «Назад» на Android из других разделов возвращает на главную.
+      canPop: isHome,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _showChats(false);
+        if (!didPop) _show(HomeMenuItem.home);
       },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: showHeader
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        child: Scaffold(
-          body: Column(
-            children: [
-              if (showHeader)
-                HomeHeader(
-                  city: testCity,
-                  onSearch: () => _open(const SearchScreen(autofocus: true)),
+      child: LiveBookings(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: showHeader
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: Scaffold(
+            body: Column(
+              children: [
+                if (showHeader)
+                  HomeHeader(
+                    city: testCity,
+                    onSearch: () => _open(const SearchScreen(autofocus: true)),
+                  ),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (sideMenu) menu,
+                      // С ключом содержимое переживает смену раскладки.
+                      Expanded(key: const ValueKey('content'), child: content),
+                    ],
+                  ),
                 ),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (sideMenu) menu,
-                    // С ключом содержимое переживает смену раскладки.
-                    Expanded(key: const ValueKey('content'), child: content),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
+            bottomNavigationBar: sideMenu ? null : menu,
           ),
-          bottomNavigationBar: sideMenu ? null : menu,
         ),
       ),
     );
   }
+
+  /// В том же порядке, что и в IndexedStack.
+  static const _tabs = [
+    HomeMenuItem.home,
+    HomeMenuItem.bookings,
+    HomeMenuItem.chats,
+  ];
+
+  Widget _menu({required bool vertical}) => HomeMenu(
+    vertical: vertical,
+    current: _tab,
+    newBookings: bookings.newCount,
+    onSelected: (item) => switch (item) {
+      HomeMenuItem.home => _showCatalog(),
+      HomeMenuItem.bookings || HomeMenuItem.chats => _show(item),
+      HomeMenuItem.profile => _open(
+        session.isMasterReady ? const ProfileScreen() : const AccountScreen(),
+      ),
+      HomeMenuItem.favorites => null,
+    },
+  );
 
   Widget _catalog() {
     return SingleChildScrollView(

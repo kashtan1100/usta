@@ -143,22 +143,31 @@ class Session extends ChangeNotifier {
     await _forget();
   }
 
-  Future<void> _send(
+  /// Запрос от имени вошедшего. Ответ это уже разобранный JSON.
+  Future<dynamic> request(
     String method,
     String path, [
     Map<String, Object?>? body,
   ]) async {
     final token = _token;
     if (token == null) throw const ApiException('unauthorized');
-    final request = ++_request;
     try {
-      final json = await api.send(method, path, body: body, token: token);
-      await _apply(request, json as Json);
+      return await api.send(method, path, body: body, token: token);
     } on ApiException catch (error) {
       // Ключ больше не действует. Роль остаётся, войти попросим снова.
       if (error.code == 'unauthorized' && token == _token) await _forget();
       rethrow;
     }
+  }
+
+  /// То же для адресов, которые отвечают аккаунтом целиком.
+  Future<void> _send(
+    String method,
+    String path, [
+    Map<String, Object?>? body,
+  ]) async {
+    final number = ++_request;
+    await _apply(number, await request(method, path, body) as Json);
   }
 
   Future<void> _apply(int request, Json json) async {

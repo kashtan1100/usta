@@ -48,6 +48,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
+| Состояние: «Ждёт ответа», «Подтверждена» | `AppStatusLabel` |
+| Выбор дня, одного или нескольких | `AppCalendar` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
 | Шаги анкеты | `AppSteps` |
 | Сетка, колонки по ширине экрана | `AppGrid` |

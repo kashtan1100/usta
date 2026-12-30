@@ -12,6 +12,7 @@ export 'components/app_avatar.dart';
 export 'components/app_badges.dart';
 export 'components/app_bottom_bar.dart';
 export 'components/app_button.dart';
+export 'components/app_calendar.dart';
 export 'components/app_card.dart';
 export 'components/app_code_field.dart';
 export 'components/app_confirm.dart';
