@@ -1,6 +1,7 @@
 /// Одна выполненная работа мастера.
 class Work {
   const Work({
+    this.id,
     required this.title,
     required this.category,
     required this.image,
@@ -12,6 +13,8 @@ class Work {
     this.morePhotos = const [],
   });
 
+  /// Номер на сервере. null у новой работы, которую ещё не выложили.
+  final int? id;
   final String title;
   final String category;
 

@@ -16,6 +16,7 @@ enum AppIcons {
   star,
   pin,
   more,
+  offline,
   // Связь
   phone,
   chat,
@@ -24,6 +25,9 @@ enum AppIcons {
   microphone,
   microphoneOff,
   speaker,
+  // Вход
+  telegram,
+  google,
   // Меню и роли
   home,
   homeOutline,

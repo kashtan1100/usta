@@ -6,6 +6,7 @@ environment:
   sdk: ^3.13.7
 dependencies:
   crypto: ^3.0.8
+  http: ^1.7.0
   path: ^1.9.1
   postgres: ^3.9.0
   shelf: ^1.4.3

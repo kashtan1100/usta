@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
-import '../../data/reviews.dart';
 import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/catalog_view.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/work_card.dart';
 import '../filters/filters_screen.dart';
@@ -39,17 +39,7 @@ class _SearchScreenState extends State<SearchScreen> {
   int _tab = 0;
 
   @override
-  void initState() {
-    super.initState();
-    // Отзыв оставили, не закрывая поиск: рейтинг в карточке меняется.
-    reviews.addListener(_onReviews);
-  }
-
-  void _onReviews() => setState(() {});
-
-  @override
   void dispose() {
-    reviews.removeListener(_onReviews);
     _query.dispose();
     super.dispose();
   }
@@ -84,7 +74,6 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final results = _find(_filters);
     final filterChips = activeFilters(
       t,
       _filters,
@@ -130,37 +119,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.only(top: AppSpacing.xxs, bottom: 24),
                 child: AppContent(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpacing.page,
-                    children: [
-                      // На большом экране вкладки не растягиваются.
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: AppWidth.form,
-                          ),
-                          child: AppSegmented(
-                            labels: [
-                              t('search.masters', {
-                                'count': results.masters.length,
-                              }),
-                              t('search.works', {
-                                'count': results.works.length,
-                              }),
-                            ],
-                            selected: _tab,
-                            onChanged: (tab) => setState(() => _tab = tab),
-                          ),
-                        ),
-                      ),
-                      if (filterChips.isNotEmpty)
-                        AppChipRow(children: filterChips),
-                      _tab == 0
-                          ? _masters(results.masters)
-                          : _works(results.works),
-                    ],
+                  child: CatalogView(
+                    builder: (context, _) =>
+                        _results(_find(_filters), filterChips),
                   ),
                 ),
               ),
@@ -168,6 +129,33 @@ class _SearchScreenState extends State<SearchScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _results(SearchResults results, List<Widget> filterChips) {
+    final t = context.t;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.page,
+      children: [
+        // На большом экране вкладки не растягиваются.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppWidth.form),
+            child: AppSegmented(
+              labels: [
+                t('search.masters', {'count': results.masters.length}),
+                t('search.works', {'count': results.works.length}),
+              ],
+              selected: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
+            ),
+          ),
+        ),
+        if (filterChips.isNotEmpty) AppChipRow(children: filterChips),
+        _tab == 0 ? _masters(results.masters) : _works(results.works),
+      ],
     );
   }
 

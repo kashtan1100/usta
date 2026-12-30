@@ -43,7 +43,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Крупный выбор (роль) | `AppOptionCard` |
 | Карточка | `AppCard` |
 | Строка с аватаром | `AppListRow`, `AppAvatar` |
-| Пусто: чатов нет, ничего не нашли | `AppEmpty` |
+| Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |
+| Ждём ответа, показать пока нечего | `AppLoading` |
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |

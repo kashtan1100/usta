@@ -8,10 +8,13 @@ import 'db.dart';
 
 /// Понятный отказ. [code] приложение переводит в текст (`error.<code>`).
 class ApiError implements Exception {
-  const ApiError(this.status, this.code);
+  const ApiError(this.status, this.code, [this.details = const {}]);
 
   final int status;
   final String code;
+
+  /// Что ещё нужно приложению: сколько секунд ждать.
+  final Map<String, Object> details;
 
   static const unauthorized = ApiError(401, 'unauthorized');
   static const notFound = ApiError(404, 'notFound');
@@ -51,10 +54,20 @@ extension Fields on Map<String, dynamic> {
     if (value == null && !required) return '';
     if (value is! String) throw ApiError.badRequest;
     final text = value.trim();
-    if (text.length > max || (required && text.isEmpty)) {
+    // Нулевой символ PostgreSQL не принимает.
+    if (text.length > max ||
+        text.contains('\u0000') ||
+        (required && text.isEmpty)) {
       throw ApiError.badRequest;
     }
     return text;
+  }
+
+  /// Одно из разрешённых значений.
+  String oneOf(String key, Set<String> allowed) {
+    final value = this[key];
+    if (value is! String || !allowed.contains(value)) throw ApiError.badRequest;
+    return value;
   }
 
   int integer(String key, {int min = 0, int max = 2000000000}) {
@@ -68,7 +81,7 @@ extension Fields on Map<String, dynamic> {
     if (value is! List || value.length > maxCount) throw ApiError.badRequest;
     return [
       for (final item in value)
-        if (item is String && item.length <= max)
+        if (item is String && item.length <= max && !item.contains('\u0000'))
           item
         else
           throw ApiError.badRequest,
@@ -78,14 +91,20 @@ extension Fields on Map<String, dynamic> {
 
 String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
 
-/// Кто прислал запрос. null, если не вошли.
-Future<int?> userOf(Request request, Session db) async {
+String? _tokenHash(Request request) {
   final header = request.headers[HttpHeaders.authorizationHeader];
   if (header == null || !header.startsWith('Bearer ')) return null;
+  return hashToken(header.substring(7));
+}
+
+/// Кто прислал запрос. null, если не вошли.
+Future<int?> userOf(Request request, Session db) async {
+  final hash = _tokenHash(request);
+  if (hash == null) return null;
   final row = await db.row(
     'UPDATE sessions SET seen_at = now() WHERE token_hash = @hash '
     'RETURNING user_id',
-    {'hash': hashToken(header.substring(7))},
+    {'hash': hash},
   );
   return row?['user_id'] as int?;
 }
@@ -93,6 +112,12 @@ Future<int?> userOf(Request request, Session db) async {
 /// То же, но без входа отвечает 401.
 Future<int> requireUser(Request request, Session db) async =>
     await userOf(request, db) ?? (throw ApiError.unauthorized);
+
+/// Этот ключ больше не действует. Остальные устройства остаются в аккаунте.
+Future<void> signOut(Request request, Session db) => db.rows(
+  'DELETE FROM sessions WHERE token_hash = @hash',
+  {'hash': _tokenHash(request)},
+);
 
 final _local = RegExp(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$');
 
@@ -115,7 +140,10 @@ Middleware apiMiddleware() =>
       try {
         response = await inner(request);
       } on ApiError catch (error) {
-        response = json({'error': error.code}, status: error.status);
+        response = json({
+          'error': error.code,
+          ...error.details,
+        }, status: error.status);
       } catch (error, stack) {
         // Подробности только в журнал сервера, наружу их не отдаём.
         stderr.writeln(

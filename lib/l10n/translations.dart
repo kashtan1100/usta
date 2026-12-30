@@ -41,6 +41,8 @@ class Translations {
   String word(String key, int count) =>
       _format(_pattern(key).replaceAll('#', ''), {'count': count}).trim();
 
+  bool has(String key) => _messages.containsKey(key);
+
   String _pattern(String key) {
     final pattern = _messages[key];
     assert(pattern != null, 'Нет перевода для ключа "$key"');

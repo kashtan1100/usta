@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'photos_field.dart';
 import 'term_field.dart';
 
-/// Новая работа мастера. «Выложить» добавляет её в [session] и закрывает экран.
+/// Новая работа мастера. «Выложить» отправляет её на сервер и закрывает экран.
 ///
 /// Фото «До», описание и остальные фото можно не заполнять. Ошибки появляются
 /// после первого нажатия «Выложить» и пропадают, как только поле исправили.
@@ -43,6 +45,7 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
   int? _term;
   bool _termInHours = false;
   bool _showErrors = false;
+  bool _publishing = false;
 
   @override
   void dispose() {
@@ -80,7 +83,8 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
         );
   }
 
-  void _publish() {
+  Future<void> _publish() async {
+    if (_publishing) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final firstError = [
       if (_photoError != null) _photosKey,
@@ -94,24 +98,34 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
       return;
     }
 
-    session.publishWork(
-      Work(
-        title: _title.text.trim(),
-        category: _category,
-        image: _after!,
-        before: _before,
-        morePhotos: _more,
-        term: _termInHours ? Duration(hours: _term!) : Duration(days: _term!),
-        price: _price!,
-        done: [
-          for (final line in _done.text.split('\n'))
-            if (line.trim().isNotEmpty) line.trim(),
-        ],
-      ),
-    );
+    setState(() => _publishing = true);
+    try {
+      await session.publishWork(_work);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _publishing = false);
+      showAppMessage(context, context.t.error(error));
+      return;
+    }
+    if (!mounted) return;
     showAppMessage(context, context.t('newWork.published'));
     Navigator.of(context).pop();
   }
+
+  /// Звать, только когда ошибок нет.
+  Work get _work => Work(
+    title: _title.text.trim(),
+    category: _category,
+    image: _after!,
+    before: _before,
+    morePhotos: _more,
+    term: _termInHours ? Duration(hours: _term!) : Duration(days: _term!),
+    price: _price!,
+    done: [
+      for (final line in _done.text.split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +133,11 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
     return AppPage(
       title: t('newWork.title'),
       gap: 24,
-      bottom: AppButton(label: t('newWork.publish'), onPressed: _publish),
+      bottom: AppButton(
+        label: t('newWork.publish'),
+        loading: _publishing,
+        onPressed: _publish,
+      ),
       children: [
         PhotosField(
           key: _photosKey,

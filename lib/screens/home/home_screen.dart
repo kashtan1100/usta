@@ -1,18 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
-import '../../data/reviews.dart';
 import '../../data/session.dart';
 import '../../data/test_data.dart';
 import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/catalog_view.dart';
 import '../../widgets/master_card.dart';
+import '../account/account_screen.dart';
 import '../chats/chats_screen.dart';
 import '../master/master_screen.dart';
 import '../profile/profile_screen.dart';
-import '../role/role_screen.dart';
 import '../search/search_screen.dart';
 import 'home_header.dart';
 import 'home_menu.dart';
@@ -29,11 +31,27 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isChats = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Не сразу: пока экран строится, сообщать об изменениях нельзя.
+    scheduleMicrotask(() {
+      catalog.load();
+      session.refresh();
+    });
+  }
+
   void _open(Widget screen) =>
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
   void _showChats(bool value) => setState(() => _isChats = value);
+
+  /// Нажали «Главная»: заодно обновляем мастеров.
+  void _showCatalog() {
+    _showChats(false);
+    catalog.load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
       vertical: sideMenu,
       current: _isChats ? HomeMenuItem.chats : HomeMenuItem.home,
       onSelected: (item) => switch (item) {
-        HomeMenuItem.home => _showChats(false),
+        HomeMenuItem.home => _showCatalog(),
         HomeMenuItem.chats => _showChats(true),
         HomeMenuItem.profile => _open(
-          session.isMasterReady ? const ProfileScreen() : const RoleScreen(),
+          session.isMasterReady ? const ProfileScreen() : const AccountScreen(),
         ),
         HomeMenuItem.favorites => null,
       },
@@ -121,16 +139,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(context.t('home.nearby'), style: AppText.title),
             ),
             const SizedBox(height: AppSpacing.lg),
-            // Мастер выложил работу, поменял профиль или получил отзыв:
-            // каталог обновляется.
-            ListenableBuilder(
-              listenable: Listenable.merge([session, reviews]),
-              builder: (context, _) => AppGrid(
+            CatalogView(
+              builder: (context, masters) => AppGrid(
                 minItemWidth: 330,
                 gap: AppSpacing.lg,
                 rowGap: AppSpacing.lg,
                 children: [
-                  for (final master in catalogMasters)
+                  for (final master in masters)
                     MasterCard(
                       master: master,
                       onTap: () => _open(MasterScreen(master: master)),

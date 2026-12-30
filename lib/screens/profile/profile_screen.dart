@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/account_actions.dart';
+import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/trade_chips.dart';
+import '../account/account_screen.dart';
 import '../master/master_screen.dart';
 import '../new_work/new_work_screen.dart';
-import '../role/role_screen.dart';
 import '../work/work_screen.dart';
 
 /// Кабинет мастера. Открывать, только если `session.isMasterReady`.
@@ -29,6 +33,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final _name = TextEditingController(text: _form.fullName);
   late final _districts = TextEditingController(text: _form.districts);
 
+  bool _saving = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -43,27 +49,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  void _save() {
+  Future<void> _save() async {
     // Ошибки уже видны под полями.
-    if (!_form.isComplete) return;
+    if (!_form.isComplete || _saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    session.masterForm = _form;
-    showAppMessage(context, context.t('profile.saved'));
-  }
-
-  Future<void> _signOut() async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context,
-      title: t('profile.signOutTitle'),
-      text: t('profile.signOutText'),
-      confirmLabel: t('profile.signOut'),
-      cancelLabel: t('common.cancel'),
-    );
-    if (!confirmed || !mounted) return;
-    showAppMessage(context, t('profile.signedOut'));
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    session.signOut();
+    setState(() => _saving = true);
+    String message;
+    try {
+      await session.saveMasterForm(_form);
+      if (!mounted) return;
+      message = context.t('profile.saved');
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      message = context.t.error(error);
+    }
+    setState(() => _saving = false);
+    showAppMessage(context, message);
   }
 
   @override
@@ -72,7 +73,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     builder: (context, _) {
       final master = session.ownMaster;
       // Вышли из аккаунта, пока экран ещё закрывается.
-      if (master == null) return const Scaffold();
+      if (session.role == null) return const Scaffold();
+      // Ключ входа перестал действовать: там предложат войти снова.
+      if (master == null) return const AccountScreen();
       return _page(context, master);
     },
   );
@@ -80,13 +83,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _page(BuildContext context, Master master) {
     final t = context.t;
     final isDesktop = AppLayout.of(context).isDesktop;
-    final saveButton = AppButton(label: t('common.save'), onPressed: _save);
+    final saveButton = AppButton(
+      label: t('common.save'),
+      loading: _saving,
+      onPressed: _save,
+    );
 
     if (!isDesktop) {
       return AppPage(
         title: t('profile.title'),
         bottom: saveButton,
-        children: [_preview(master), _about(), _works(master), _account()],
+        children: [_preview(master), _about(), _works(master), ..._account],
       );
     }
     return AppPage(
@@ -102,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpacing.section,
-                children: [_preview(master), _about(saveButton), _account()],
+                children: [_preview(master), _about(saveButton), ..._account],
               ),
             ),
             Expanded(child: _works(master)),
@@ -203,26 +210,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// В макете этих кнопок нет, но роль обещана на экране её выбора.
-  Widget _account() => Row(
-    spacing: AppSpacing.md,
-    children: [
-      Expanded(
-        child: AppButton(
-          label: context.t('profile.changeRole'),
-          kind: AppButtonKind.secondary,
-          onPressed: () => _open(const RoleScreen()),
-        ),
-      ),
-      Expanded(
-        child: AppButton(
-          label: context.t('profile.signOut'),
-          kind: AppButtonKind.secondary,
-          onPressed: _signOut,
-        ),
-      ),
-    ],
-  );
+  /// В макете этого нет, но роль обещана на экране её выбора.
+  static const _account = [LoginMethods(), AccountActions()];
 
   Widget _works(Master master) {
     // Плитка почти квадратная, как в макете: 114×112.

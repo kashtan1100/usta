@@ -7,6 +7,7 @@ import 'package:usta/models/master_form.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/models/user_role.dart';
 import 'package:usta/models/work.dart';
+import 'package:usta/screens/account/account_screen.dart';
 import 'package:usta/screens/home/home_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
 import 'package:usta/screens/profile/profile_screen.dart';
@@ -14,6 +15,8 @@ import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 import 'package:usta/widgets/master_card.dart';
+
+import 'fake_server.dart';
 
 void main() {
   const work = Work(
@@ -25,20 +28,20 @@ void main() {
     done: [],
   );
 
-  setUp(() {
-    session.signOut();
-    session
-      ..phone = '901234567'
-      ..role = UserRole.master
-      ..masterForm = const MasterForm(
+  late FakeServer server;
+
+  setUp(() async {
+    server = await FakeServer.install();
+    await server.signIn(
+      form: const MasterForm(
         trades: {Trade.plumber},
         experience: Experience.from1to3,
         fullName: 'Шерзод Каримов',
         districts: 'Чиланзар',
         priceFrom: 150000,
-      );
+      ),
+    );
   });
-  tearDown(session.signOut);
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
@@ -74,13 +77,13 @@ void main() {
     await tap(tester, find.bySemanticsLabel('Фото 2'));
   }
 
-  testWidgets('клиенту открывается выбор роли', (tester) async {
-    session.role = UserRole.client;
+  testWidgets('у клиента свой профиль', (tester) async {
+    await session.setRole(UserRole.client);
     rootBundle.clear();
     await tester.pumpWidget(const UstaApp());
     await tester.pumpAndSettle();
     await tap(tester, find.text('Профиль'));
-    expect(find.byType(RoleScreen), findsOneWidget);
+    expect(find.byType(AccountScreen), findsOneWidget);
   });
 
   testWidgets('новый мастер: без рейтинга и выдуманных чисел', (tester) async {
@@ -245,7 +248,7 @@ void main() {
   });
 
   testWidgets('работа: коллекция из существующих', (tester) async {
-    session.publishWork(work);
+    await session.publishWork(work);
     await openProfile(tester);
     await tap(tester, find.text('Добавить'));
     // Последняя коллекция уже выбрана, название не спрашиваем.
@@ -266,7 +269,7 @@ void main() {
   });
 
   testWidgets('смена роли: клиент и обратно, работы на месте', (tester) async {
-    session.publishWork(work);
+    await session.publishWork(work);
     await openProfile(tester);
 
     // Передумали: возвращаемся в тот же кабинет.
@@ -282,14 +285,16 @@ void main() {
     expect(session.role, UserRole.client);
 
     await tap(tester, find.text('Профиль'));
+    expect(find.byType(AccountScreen), findsOneWidget);
+    await tap(tester, find.text('Сменить роль'));
     await tap(tester, find.text('Я мастер'));
     await tap(tester, find.text('Продолжить'));
     expect(find.byType(ProfileScreen), findsOneWidget);
-    expect(session.works, [work]);
+    expect(session.works.single.title, work.title);
   });
 
-  testWidgets('выход: спрашивает и возвращает на главную', (tester) async {
-    session.publishWork(work);
+  testWidgets('выход: спрашивает и возвращает к выбору роли', (tester) async {
+    await session.publishWork(work);
     await openProfile(tester);
 
     await tap(tester, find.text('Выйти'));
@@ -300,16 +305,53 @@ void main() {
     await tap(tester, find.text('Выйти'));
     await tap(tester, find.widgetWithText(AppButton, 'Выйти').last);
     expect(find.byType(ProfileScreen), findsNothing);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(RoleScreen), findsOneWidget);
     expect(find.text('Вы вышли из аккаунта'), findsOneWidget);
     expect(session.isSignedIn, isFalse);
     expect(session.works, isEmpty);
-    // В каталоге его больше нет.
-    expect(find.text('Шерзод Каримов'), findsNothing);
-
+    expect(server.requests, contains('POST /auth/signout'));
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tap(tester, find.text('Профиль'));
+
+    // Работы остались на сервере: в каталоге мастера по-прежнему видно.
+    await tap(tester, find.text('Я клиент'));
+    await tap(tester, find.text('Продолжить'));
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Шерзод Каримов'), findsOneWidget);
+  });
+
+  testWidgets('нет связи: правки и работа не пропадают', (tester) async {
+    await openProfile(tester);
+    server.offline = true;
+    await type(tester, 'Имя и фамилия', 'Шерзод Алиев');
+    await tap(tester, find.text('Сохранить'));
+    expect(find.text('Нет связи с сервером'), findsOneWidget);
+    expect(inCard('Шерзод Каримов'), findsOneWidget);
+    expect(find.text('Шерзод Алиев'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Сменить роль'));
+    await tap(tester, find.text('Я клиент'));
+    await tap(tester, find.text('Продолжить'));
     expect(find.byType(RoleScreen), findsOneWidget);
+    expect(session.role, UserRole.master);
+    await tap(tester, find.byTooltip('Назад'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Добавить'));
+    await pickPhoto(tester, 'После');
+    await type(tester, 'Название', 'Ванная');
+    await type(tester, 'Название коллекции', 'Ванные');
+    await type(tester, 'Стоимость, сум', '100000');
+    await type(tester, 'Срок', '1');
+    await tap(tester, find.text('Выложить работу'));
+    expect(find.byType(NewWorkScreen), findsOneWidget);
+    expect(session.works, isEmpty);
+    server.offline = false;
+    await tap(tester, find.text('Выложить работу'));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(session.works.single.title, 'Ванная');
   });
 }

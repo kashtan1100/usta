@@ -19,9 +19,13 @@ import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
+import 'fake_server.dart';
+
 void main() {
-  setUp(() {
-    session.signOut();
+  late FakeServer server;
+
+  setUp(() async {
+    server = await FakeServer.install();
     calls.end();
     chats.reset();
   });
@@ -280,26 +284,25 @@ void main() {
   });
 
   testWidgets('себе не звонят, не пишут и не шлют заявок', (tester) async {
-    session
-      ..phone = '901234567'
-      ..masterForm = const MasterForm(
+    await server.signIn(
+      form: const MasterForm(
         trades: {Trade.plumber},
         experience: Experience.from1to3,
         fullName: 'Шерзод Каримов',
         districts: 'Чиланзар',
         priceFrom: 150000,
-      )
-      ..publishWork(
-        const Work(
-          title: 'Душевая',
-          category: 'Ванные',
-          image: 'shower',
-          term: Duration(days: 5),
-          price: 9000000,
-          done: [],
-        ),
-      );
-    addTearDown(session.signOut);
+      ),
+    );
+    await session.publishWork(
+      const Work(
+        title: 'Душевая',
+        category: 'Ванные',
+        image: 'shower',
+        term: Duration(days: 5),
+        price: 9000000,
+        done: [],
+      ),
+    );
     await start(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
     await openMaster(tester, 'Шерзод Каримов');

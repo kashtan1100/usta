@@ -28,7 +28,7 @@ class MasterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: reviews,
+    listenable: Listenable.merge([catalog, reviews]),
     builder: (context, _) => _MasterPage(master: currentMaster(master)),
   );
 }
@@ -145,6 +145,9 @@ class _MasterDetails extends StatelessWidget {
 
   final Master master;
 
+  /// Остальные откроет «Все».
+  static const _reviewsShown = 3;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -172,7 +175,8 @@ class _MasterDetails extends StatelessWidget {
             child: Column(
               spacing: AppSpacing.lg,
               children: [
-                for (final review in master.reviews) ReviewCard(review: review),
+                for (final review in master.reviews.take(_reviewsShown))
+                  ReviewCard(review: review),
               ],
             ),
           ),

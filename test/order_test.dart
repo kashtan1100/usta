@@ -21,12 +21,16 @@ import 'package:usta/screens/review/review_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
+import 'fake_server.dart';
+
 void main() {
   final alisher = testMasters[0];
   final jasur = testMasters[3];
 
-  setUp(() {
-    session.signOut();
+  late FakeServer server;
+
+  setUp(() async {
+    server = await FakeServer.install();
     calls.end();
     chats.reset();
     reviews.reset();
@@ -73,7 +77,8 @@ void main() {
   bool selected(WidgetTester tester, String chip) =>
       tester.widget<AppChip>(find.widgetWithText(AppChip, chip)).selected;
 
-  test('рейтинг: среднее прежних и новых оценок', () {
+  test('рейтинг: среднее прежних и новых оценок', () async {
+    await catalog.load();
     // 22 отзыва со средним 4,3.
     expect((jasur.rating, jasur.reviewsCount), (4.3, 22));
     reviews.send(order(), review(1));
@@ -89,27 +94,27 @@ void main() {
     expect(current.reviews.map((review) => review.stars), [5, 1, 4]);
 
     // Остальных мастеров это не касается.
-    expect(currentMaster(alisher), same(alisher));
+    expect(currentMaster(alisher).reviewsCount, alisher.reviewsCount);
   });
 
-  test('рейтинг: первый отзыв нового мастера', () {
-    session
-      ..phone = '901234567'
-      ..masterForm = const MasterForm(
+  test('рейтинг: первый отзыв нового мастера', () async {
+    await server.signIn(
+      form: const MasterForm(
         trades: {Trade.plumber},
         experience: Experience.from1to3,
         fullName: 'Шерзод Каримов',
         districts: 'Чиланзар',
         priceFrom: 150000,
-      );
-    addTearDown(session.signOut);
+      ),
+    );
     final master = session.ownMaster!;
     expect(master.withReviews(const []).rating, isNull);
     final rated = master.withReviews([review(4)]);
     expect((rated.rating, rated.reviewsCount), (4.0, 1));
   });
 
-  test('на одну заявку один отзыв', () {
+  test('на одну заявку один отзыв', () async {
+    await catalog.load();
     final one = order();
     reviews
       ..send(one, review(5))
@@ -193,7 +198,7 @@ void main() {
     expect(find.byType(ChatScreen), findsOneWidget);
     final chat = chats.withMaster(alisher);
     final sent = (chat.messages.last as OrderMessage).order;
-    expect(sent.work, alisher.works[1]);
+    expect(sent.work!.title, alisher.works[1].title);
     expect(sent.task, 'Такую же мойку');
     expect(sent.photos, ['faucet']);
     expect((sent.day, sent.time), (OrderDay.tomorrow, OrderTime.morning));

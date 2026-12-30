@@ -8,7 +8,11 @@ import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
+import 'fake_server.dart';
+
 void main() {
+  setUp(FakeServer.install);
+
   Future<void> openApp(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
@@ -161,7 +165,7 @@ void main() {
     expect(find.text('Повесил зеркало'), findsOneWidget);
     expect(find.text('До'), findsNothing);
 
-    await tap(tester, find.text('Сантехник, 48 работ'));
+    await tap(tester, find.text('Сантехник, 5 работ'));
     expect(find.byType(MasterScreen), findsOneWidget);
   });
 
@@ -171,9 +175,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MasterScreen), findsOneWidget);
     expect(find.text('126 отзывов'), findsOneWidget);
-    expect(find.text('9 лет'), findsOneWidget);
+    expect(find.text('9 и больше'), findsOneWidget);
 
-    await tester.tap(find.text('Кухни'));
+    await tester.tap(find.widgetWithText(AppChip, 'Кухни'));
     await tester.pumpAndSettle();
     expect(find.text('Мойка и смеситель'), findsOneWidget);
     expect(find.text('Душ без поддона'), findsNothing);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -10,6 +12,7 @@ import '../profile/profile_screen.dart';
 
 /// Анкета мастера, первый шаг из трёх. Дальше идут работы ([NewWorkScreen]).
 /// Ответы сразу попадают в [session], «Назад» ничего не теряет.
+/// На сервер анкета уходит целиком по кнопке.
 class MasterFormScreen extends StatefulWidget {
   const MasterFormScreen({super.key});
 
@@ -23,6 +26,8 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
   late final _name = TextEditingController(text: _form.fullName);
   late final _districts = TextEditingController(text: _form.districts);
 
+  bool _saving = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -32,7 +37,19 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
 
   void _set(MasterForm form) => setState(() => session.masterForm = form);
 
-  void _next() {
+  Future<void> _next() async {
+    if (_saving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _saving = true);
+    try {
+      await session.saveMasterForm(_form);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showAppMessage(context, context.t.error(error));
+      return;
+    }
+    if (!mounted) return;
     // Под новой работой лежит кабинет: туда ведут и «Назад», и «Выложить».
     Navigator.of(context)
       ..pushAndRemoveUntil(
@@ -49,6 +66,7 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
       title: t('masterForm.title'),
       bottom: AppButton(
         label: t('masterForm.next'),
+        loading: _saving,
         // Пока заполнено не всё, кнопка неактивна.
         onPressed: _form.isComplete ? _next : null,
       ),

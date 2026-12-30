@@ -6,7 +6,8 @@ import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
 import 'package:usta/data/reviews.dart';
-import 'package:usta/data/session.dart';
+import 'package:usta/data/catalog.dart';
+import 'package:usta/screens/account/account_screen.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
 import 'package:usta/screens/chat/chat_view.dart';
@@ -24,6 +25,8 @@ import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
+
+import 'fake_server.dart';
 
 /// Открывает экраны на разных размерах. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
@@ -57,18 +60,11 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         rootBundle.clear();
-        session.signOut();
+        // Самый первый запуск: приложение спрашивает «Кто вы?».
+        final server = await FakeServer.install(role: null);
         calls.end();
         chats.reset();
         reviews.reset();
-
-        await tester.pumpWidget(const UstaApp());
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-
-        // Меню слева только на компьютере.
-        final menu = tester.getCenter(find.text('Профиль'));
-        expect(menu.dx < 100, size.width >= 1000);
 
         Future<void> open(Finder finder, Type screen) async {
           // В середину экрана: у верхнего края карточку закрывают часы.
@@ -82,6 +78,18 @@ void main() {
           expect(find.byType(screen), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(RoleScreen), findsOneWidget);
+        expect(find.byTooltip('Назад'), findsNothing);
+        await open(find.text('Я клиент'), RoleScreen);
+        await open(find.text('Продолжить'), HomeScreen);
+
+        // Меню слева только на компьютере.
+        final menu = tester.getCenter(find.text('Профиль'));
+        expect(menu.dx < 100, size.width >= 1000);
 
         await open(find.text('Алишер'), MasterScreen);
         expect(find.text('Позвать мастера'), findsOneWidget);
@@ -171,7 +179,44 @@ void main() {
         await open(find.text('Чаты'), ChatsScreen);
         await open(find.text('Найти мастера'), HomeScreen);
 
-        await open(find.text('Профиль'), RoleScreen);
+        // Нет связи: на главной и в поиске.
+        server.offline = true;
+        catalog.reset();
+        await catalog.load();
+        await tester.pumpAndSettle();
+        await open(find.text('Повторить'), HomeScreen);
+        await open(find.text('Все'), SearchScreen);
+        expect(find.text('Нет связи с сервером'), findsOneWidget);
+        server.offline = false;
+        await open(find.text('Повторить'), SearchScreen);
+        await open(find.byTooltip('Назад'), HomeScreen);
+
+        // Клиент: гость, вход через Telegram, профиль.
+        await open(find.text('Профиль'), AccountScreen);
+        expect(find.text('Вы ещё не вошли'), findsOneWidget);
+        server.methods = {'phone', 'telegram'};
+        await open(find.text('Войти'), PhoneScreen);
+        expect(find.text('Пока не подключено: Google'), findsOneWidget);
+        await open(find.text('Войти через Telegram'), CodeScreen);
+        await tester.enterText(find.byType(TextField), '0000');
+        await tester.pumpAndSettle();
+        await open(find.text('Открыть Telegram'), CodeScreen);
+        await tester.enterText(find.byType(TextField), FakeServer.code);
+        await tester.pumpAndSettle();
+        await open(find.text('Способы входа'), AccountScreen);
+        await tester.enterText(find.byType(TextField), 'Абдурахмон Мирзаев');
+        await open(find.text('Сохранить'), AccountScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.text('Подключить'), PhoneScreen);
+        await open(find.byTooltip('Назад'), AccountScreen);
+        await open(find.text('Выйти'), Dialog);
+        await open(find.widgetWithText(AppButton, 'Выйти').last, RoleScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        server.me = null;
+        await open(find.text('Я мастер'), RoleScreen);
         await open(find.text('Продолжить'), PhoneScreen);
         await open(find.text('Получить код'), PhoneScreen);
         expect(find.textContaining('Введите номер'), findsOneWidget);
@@ -216,6 +261,7 @@ void main() {
         await open(find.byTooltip('Назад'), ProfileScreen);
         await open(find.text('Сменить роль'), RoleScreen);
         await open(find.text('Продолжить'), ProfileScreen);
+        await open(find.text('Способы входа'), ProfileScreen);
         await open(find.text('Выйти'), Dialog);
         await open(find.text('Отмена'), ProfileScreen);
         await open(find.text('Абдурахмон Мирзаахмедов').first, MasterScreen);

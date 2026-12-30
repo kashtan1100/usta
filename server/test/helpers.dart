@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:postgres/postgres.dart';
+import 'package:shelf/shelf.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/postgres_process.dart';
@@ -62,3 +65,63 @@ Future<int> addBooking(
           },
         ))!['id']
         as int;
+
+/// Приложение для тестов: шлёт запросы прямо в [handler], без сети.
+class TestClient {
+  TestClient(this.handler);
+
+  final Handler handler;
+  String? token;
+
+  Future<(int, Map<String, dynamic>)> send(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final response = await handler(
+      Request(
+        method,
+        Uri.parse('http://localhost:8090$path'),
+        headers: {if (token != null) 'authorization': 'Bearer $token'},
+        body: body == null ? null : jsonEncode(body),
+      ),
+    );
+    return (
+      response.statusCode,
+      jsonDecode(await response.readAsString()) as Map<String, dynamic>,
+    );
+  }
+
+  /// Запрос, который должен пройти.
+  Future<Map<String, dynamic>> ok(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final (status, json) = await send(method, path, body);
+    if (status != 200) throw StateError('$method $path: $status $json');
+    return json;
+  }
+
+  /// Запрос, который должен получить отказ. Возвращает его код.
+  Future<String> fail(String method, String path, [Object? body]) async {
+    final (status, json) = await send(method, path, body);
+    if (status == 200) throw StateError('$method $path прошёл: $json');
+    return json['error'] as String;
+  }
+
+  /// Вход по номеру в тестовом режиме.
+  Future<Map<String, dynamic>> signIn(String phone, {String? role}) async {
+    final login = await ok('POST', '/auth/start', {
+      'provider': 'phone',
+      'phone': phone,
+    });
+    final result = await ok('POST', '/auth/verify', {
+      'loginId': login['loginId'],
+      'code': login['devCode'],
+      'role': ?role,
+    });
+    token = result['token'] as String;
+    return result['me'] as Map<String, dynamic>;
+  }
+}

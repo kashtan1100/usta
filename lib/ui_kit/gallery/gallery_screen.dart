@@ -342,7 +342,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _cards() => const AppSection(
-    title: 'AppCard, AppListRow, AppAvatar, AppEmpty',
+    title: 'AppCard, AppListRow, AppAvatar, AppEmpty, AppLoading',
     child: Column(
       spacing: AppSpacing.md,
       children: [
@@ -376,6 +376,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           title: 'AppEmpty',
           hint: 'Что делать дальше',
         ),
+        AppLoading(label: 'AppLoading'),
       ],
     ),
   );

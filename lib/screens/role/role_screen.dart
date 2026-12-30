@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -11,7 +13,8 @@ import '../login/phone_screen.dart';
 import '../master_form/master_form_screen.dart';
 import '../profile/profile_screen.dart';
 
-/// Выбор роли. Клиент возвращается на главную, мастер идёт на вход.
+/// Выбор роли: с него начинается приложение, сюда же приходят её сменить.
+/// Клиент попадает на главную без входа, мастер идёт на вход и анкету.
 ///
 /// На телефоне и планшете обложка сверху, на компьютере слева.
 class RoleScreen extends StatefulWidget {
@@ -27,30 +30,44 @@ class _RoleScreenState extends State<RoleScreen> {
   // «Я мастер» выбран сразу, как в макете.
   UserRole _role = session.role ?? UserRole.master;
 
-  /// Пришли из кабинета сменить роль.
-  final _fromProfile = session.isMasterReady;
+  bool _saving = false;
 
-  void _continue() {
+  Future<void> _continue() async {
+    if (_saving) return;
+    // Экран может закрыться раньше, чем закончится вход: главная встаёт
+    // на его место, как только роль известна.
     final navigator = Navigator.of(context);
-    if (_role == UserRole.client) {
-      session.role = UserRole.client;
-      navigator.popUntil((route) => route.isFirst);
-      return;
-    }
-    if (_fromProfile) {
-      // Роль та же, возвращаемся в кабинет.
+    // Передумали менять роль: возвращаемся в тот же профиль.
+    if (_role == session.role && navigator.canPop()) {
       navigator.pop();
       return;
     }
-    if (session.isSignedIn) session.role = UserRole.master;
-    navigator.push(
+
+    if (_role == UserRole.master && !session.isSignedIn) {
+      if (!await requireSignIn(context, role: UserRole.master)) return;
+    } else {
+      setState(() => _saving = true);
+      try {
+        await session.setRole(_role);
+      } on ApiException catch (error) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showAppMessage(context, context.t.error(error));
+        return;
+      }
+    }
+
+    if (_role == UserRole.client) {
+      navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+    await navigator.pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => switch (session) {
-          Session(isSignedIn: false) => const PhoneScreen(),
-          Session(isMasterReady: true) => const ProfileScreen(),
-          _ => const MasterFormScreen(),
-        },
+        builder: (_) => session.isMasterReady
+            ? const ProfileScreen()
+            : const MasterFormScreen(),
       ),
+      (route) => route.isFirst,
     );
   }
 
@@ -59,6 +76,7 @@ class _RoleScreenState extends State<RoleScreen> {
     final isDesktop = AppLayout.of(context).isDesktop;
     final button = AppButton(
       label: context.t('common.continue'),
+      loading: _saving,
       onPressed: _continue,
     );
 
@@ -81,7 +99,7 @@ class _RoleScreenState extends State<RoleScreen> {
           Stack(
             children: [
               AppImage(_cover, height: coverHeight, radius: 0),
-              _backButton(),
+              if (Navigator.of(context).canPop()) _backButton(),
             ],
           ),
           Padding(
@@ -118,7 +136,7 @@ class _RoleScreenState extends State<RoleScreen> {
           ),
         ),
       ),
-      _backButton(),
+      if (Navigator.of(context).canPop()) _backButton(),
     ],
   );
 

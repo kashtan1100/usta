@@ -1,91 +1,208 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/account.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/user_role.dart';
 import '../models/work.dart';
+import 'api.dart';
+import 'auth.dart';
+import 'catalog.dart';
+import 'json.dart';
 
-/// Кто вошёл, в какой роли, анкета и работы мастера.
-/// Живёт в памяти: после перезапуска всё пусто.
+/// Кто вошёл и в какой роли. Данные хранит сервер, на устройстве лежат роль,
+/// ключ входа и последний ответ: без связи приложение помнит, кто это.
+///
+/// Всё, что меняет данные, спрашивает сервер и при отказе бросает
+/// [ApiException].
 final session = Session();
 
 class Session extends ChangeNotifier {
-  /// Не совпадает с id тестовых мастеров.
-  static const _ownId = 999;
+  static const _roleKey = 'role';
+  static const _tokenKey = 'token';
+  static const _accountKey = 'account';
 
-  /// null, пока роль не выбрали. Каталог работает и без неё.
-  UserRole? role;
+  UserRole? _role;
+  String? _token;
+  Account? _account;
+  MasterForm? _draft;
 
-  /// Номер, который подтвердили кодом: 9 цифр после +998.
-  /// Показывать через `t.phone(...)`. null, если не входили.
-  String? phone;
+  /// Номера запросов: ответ, который опоздал, не затирает более новый.
+  int _request = 0;
+  int _applied = 0;
 
-  /// Анкета мастера, сохраняется по ходу заполнения.
-  MasterForm get masterForm => _masterForm;
-  MasterForm _masterForm = const MasterForm();
-  set masterForm(MasterForm form) {
-    _masterForm = form;
-    notifyListeners();
-  }
+  /// null, пока роль не выбрали. Клиент может смотреть каталог без входа.
+  UserRole? get role => _role;
+
+  /// null, если не вошли.
+  Account? get account => _account;
+  bool get isSignedIn => _account != null;
+
+  /// Вошёл мастер с анкетой: у него есть кабинет.
+  bool get isMasterReady => _role == UserRole.master && ownMaster != null;
+
+  /// Вошедший в том виде, в каком его видят клиенты. null, пока нет анкеты.
+  Master? get ownMaster => _account?.master;
 
   /// Работы вошедшего мастера, сначала новые.
-  List<Work> get works => List.unmodifiable(_works);
-  final _works = <Work>[];
+  List<Work> get works => ownMaster?.works ?? const [];
 
-  bool get isSignedIn => phone != null;
-
-  /// Вошёл мастер с заполненной анкетой: у него есть кабинет.
-  bool get isMasterReady =>
-      isSignedIn && role == UserRole.master && masterForm.isComplete;
-
-  void publishWork(Work work) {
-    _works.insert(0, work);
+  /// Анкета. Пока её не отправили, здесь ответы из формы.
+  MasterForm get masterForm =>
+      _draft ??
+      _account?.masterForm ??
+      MasterForm(fullName: _account?.name ?? '');
+  set masterForm(MasterForm form) {
+    _draft = form;
     notifyListeners();
   }
 
-  /// Вошедший мастер в том виде, в каком его видят клиенты.
-  /// null, пока анкета не заполнена. Рейтинга и отзывов у нового мастера нет.
-  Master? get ownMaster {
-    final form = masterForm;
-    if (!isSignedIn || !form.isComplete) return null;
-
-    final collections = <String, List<Work>>{};
-    for (final work in _works) {
-      collections.putIfAbsent(work.category, () => []).add(work);
-    }
-    return Master(
-      id: _ownId,
-      name: form.fullName.trim(),
-      trades: form.trades.toList()..sort((a, b) => a.index - b.index),
-      rating: null,
-      district: form.districts.trim(),
-      priceFrom: form.priceFrom!,
-      experience: form.experience,
-      reviewsCount: 0,
-      about: '',
-      // Без работ страницу мастера не открыть, и обложка не видна.
-      cover: _works.isEmpty ? 'bathroom_cover' : _works.first.image,
-      collections: [
-        for (final MapEntry(key: title, value: works) in collections.entries)
-          WorkCollection(
-            title: title,
-            worksCount: works.length,
-            images: [for (final work in works.take(3)) work.image],
-          ),
-      ],
-      works: works,
-      reviews: const [],
-    );
-  }
-
-  /// Это страница самого вошедшего мастера: себе не звонят, не пишут
+  /// Это страница самого вошедшего: себе не звонят, не пишут
   /// и заявок не отправляют.
   bool isOwn(Master master) => master.id == ownMaster?.id;
 
-  void signOut() {
-    role = null;
-    phone = null;
-    _works.clear();
-    masterForm = const MasterForm();
+  /// Вспоминает роль и вход. Звать один раз до первого экрана.
+  Future<void> restore() async {
+    final storage = await SharedPreferences.getInstance();
+    _role = UserRole.values.asNameMap()[storage.getString(_roleKey)];
+    final token = storage.getString(_tokenKey);
+    final saved = storage.getString(_accountKey);
+    if (token == null || saved == null) return;
+    try {
+      _account = accountFromJson(jsonDecode(saved) as Json);
+      _token = token;
+      _role = _account!.role;
+    } catch (_) {
+      // Запись от другой версии приложения: просто войдут ещё раз.
+    }
+  }
+
+  /// Свежие данные с сервера. Нет связи: остаются прежние.
+  Future<void> refresh() async {
+    if (!isSignedIn) return;
+    try {
+      await _send('GET', '/me');
+    } on ApiException {
+      return;
+    }
+  }
+
+  /// Код верный: вошли. [role]: что выбрали на экране «Кто вы?».
+  Future<void> signIn(LoginAttempt login, String code, {UserRole? role}) async {
+    final json = await api.send(
+      'POST',
+      '/auth/verify',
+      body: {'loginId': login.id, 'code': code, 'role': ?(role ?? _role)?.name},
+    );
+    _token = json['token'] as String;
+    await _apply(++_request, json['me'] as Json);
+  }
+
+  /// Ещё один способ входа в этот же аккаунт.
+  Future<void> link(LoginAttempt login, String code) =>
+      _send('POST', '/auth/link', {'loginId': login.id, 'code': code});
+
+  Future<void> setRole(UserRole role) async {
+    if (role == _role) return;
+    if (isSignedIn) {
+      await _send('PATCH', '/me', {'role': role.name});
+      return;
+    }
+    _role = role;
+    await _save();
+  }
+
+  Future<void> setName(String name) => _send('PATCH', '/me', {'name': name});
+
+  Future<void> saveMasterForm(MasterForm form) async {
+    await _send('PUT', '/me/master', masterFormToJson(form));
+    _draft = null;
+    unawaited(catalog.load());
+  }
+
+  Future<void> publishWork(Work work) async {
+    await _send('POST', '/me/works', workToJson(work));
+    unawaited(catalog.load());
+  }
+
+  /// Выход с этого устройства. Работает и без связи.
+  Future<void> signOut() async {
+    final token = _token;
+    if (token != null) {
+      unawaited(
+        api
+            .send('POST', '/auth/signout', token: token)
+            .then<void>((_) {}, onError: (_) {}),
+      );
+    }
+    _role = null;
+    await _forget();
+  }
+
+  Future<void> _send(
+    String method,
+    String path, [
+    Map<String, Object?>? body,
+  ]) async {
+    final token = _token;
+    if (token == null) throw const ApiException('unauthorized');
+    final request = ++_request;
+    try {
+      final json = await api.send(method, path, body: body, token: token);
+      await _apply(request, json as Json);
+    } on ApiException catch (error) {
+      // Ключ больше не действует. Роль остаётся, войти попросим снова.
+      if (error.code == 'unauthorized' && token == _token) await _forget();
+      rethrow;
+    }
+  }
+
+  Future<void> _apply(int request, Json json) async {
+    if (request < _applied) return;
+    _applied = request;
+    _account = accountFromJson(json);
+    _role = _account!.role;
+    await _save(account: json);
+  }
+
+  Future<void> _forget() async {
+    // Ответы на старые запросы больше не нужны.
+    _applied = ++_request;
+    _token = null;
+    _account = null;
+    _draft = null;
+    await _save();
+  }
+
+  /// [account] пишем, только если он изменился.
+  Future<void> _save({Json? account}) async {
+    notifyListeners();
+    final role = _role;
+    final token = _token;
+    final storage = await SharedPreferences.getInstance();
+    await (role == null
+        ? storage.remove(_roleKey)
+        : storage.setString(_roleKey, role.name));
+    if (token == null) {
+      await storage.remove(_tokenKey);
+      await storage.remove(_accountKey);
+    } else if (account != null) {
+      await storage.setString(_tokenKey, token);
+      await storage.setString(_accountKey, jsonEncode(account));
+    }
+  }
+
+  /// Для тестов: как только что установленное приложение.
+  void reset() {
+    _role = null;
+    _token = null;
+    _account = null;
+    _draft = null;
+    _applied = ++_request;
+    notifyListeners();
   }
 }

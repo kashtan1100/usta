@@ -1,0 +1,106 @@
+import 'package:shelf/shelf.dart';
+import 'package:shelf_router/shelf_router.dart';
+
+import 'account.dart';
+import 'config.dart';
+import 'google.dart';
+import 'http.dart';
+import 'logins.dart';
+import 'sms.dart';
+import 'telegram.dart';
+
+final _phone = RegExp(r'^\d{9}$');
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+);
+
+/// Вход: начать, ввести код, привязать ещё один способ, выйти.
+void addAuthRoutes(
+  Router router,
+  Logins logins,
+  Config config, {
+  required SmsSender? sms,
+  required TelegramBot? telegram,
+  required GoogleLogin google,
+}) {
+  final db = logins.db;
+  bool isReady(String provider) => switch (provider) {
+    'phone' => config.isDev || sms != null,
+    'telegram' => telegram?.isReady ?? false,
+    'google' => google.isReady,
+    _ => throw ApiError.badRequest,
+  };
+
+  /// Код из приложения. Неверный даёт ошибку.
+  Future<Identity> check(Map<String, dynamic> body) {
+    final id = body.text('loginId');
+    if (!_uuid.hasMatch(id)) throw ApiError.badRequest;
+    return logins.check(id, body.text('code', max: 10));
+  }
+
+  // Какие способы входа подключены.
+  router.get(
+    '/auth/methods',
+    (_) => json({
+      for (final provider in ['phone', 'telegram', 'google'])
+        provider: isReady(provider),
+    }),
+  );
+
+  router.post('/auth/start', (Request request) async {
+    final body = await readJson(request);
+    final provider = body.text('provider');
+    if (!isReady(provider)) throw const ApiError(503, 'methodOff');
+
+    if (provider == 'phone') {
+      final phone = body.text('phone');
+      if (!_phone.hasMatch(phone)) throw ApiError.badRequest;
+      final (:id, :code) = await logins.startPhone(
+        phone,
+        dailyLimit: !config.isDev,
+      );
+      if (!config.isDev) {
+        try {
+          await sms!(phone, 'Код для входа в Usta: $code');
+        } catch (_) {
+          await logins.forget(id);
+          rethrow;
+        }
+      }
+      return json({
+        'loginId': id,
+        'wait': Logins.resendSeconds,
+        // Только в тестовом режиме, иначе войти можно за кого угодно.
+        if (config.isDev) 'devCode': code,
+      });
+    }
+
+    final (:id, :state, :verifier) = await logins.startExternal(provider);
+    return json({
+      'loginId': id,
+      'url': provider == 'telegram'
+          ? telegram!.link(state)
+          : google.link(state, verifier),
+    });
+  });
+
+  router.get(GoogleLogin.callbackPath, google.callback);
+
+  router.post('/auth/verify', (Request request) async {
+    final body = await readJson(request);
+    final role = body['role'] == null ? null : body.oneOf('role', roles);
+    final (:token, :user) = await logins.signIn(await check(body), role);
+    return json({'token': token, 'me': await loadMe(db, user)});
+  });
+
+  router.post('/auth/link', (Request request) async {
+    final user = await requireUser(request, db);
+    await logins.link(user, await check(await readJson(request)));
+    return json(await loadMe(db, user));
+  });
+
+  router.post('/auth/signout', (Request request) async {
+    await signOut(request, db);
+    return json({'ok': true});
+  });
+}

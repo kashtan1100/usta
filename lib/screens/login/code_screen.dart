@@ -2,20 +2,54 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../data/api.dart';
 import '../../data/auth.dart';
 import '../../data/session.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
+import '../../models/account.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
-import '../master_form/master_form_screen.dart';
 
-/// Код из СМС. Проверяется сам, как только введены все цифры.
+/// Открывает ввод кода, а для Telegram и Google сначала их самих.
+/// true: код подошёл. Остальное как в [CodeScreen].
+Future<bool> openCode(
+  NavigatorState navigator,
+  LoginAttempt login, {
+  UserRole? role,
+  bool link = false,
+  ValueChanged<LoginAttempt>? onSent,
+}) async =>
+    await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            CodeScreen(login: login, role: role, link: link, onSent: onSent),
+      ),
+    ) ??
+    false;
+
+/// Код из СМС, Telegram или браузера. Проверяется сам, как только введены
+/// все цифры. Закрывается с true, если подошёл.
 class CodeScreen extends StatefulWidget {
-  const CodeScreen({super.key, required this.phone});
+  const CodeScreen({
+    super.key,
+    required this.login,
+    this.role,
+    this.link = false,
+    this.onSent,
+  });
 
-  /// 9 цифр после +998.
-  final String phone;
+  final LoginAttempt login;
+
+  /// Кем войти, если роль ещё не выбрана.
+  final UserRole? role;
+
+  /// Не войти, а добавить способ входа к своему аккаунту.
+  final bool link;
+
+  /// Запросили новый код.
+  final ValueChanged<LoginAttempt>? onSent;
 
   @override
   State<CodeScreen> createState() => _CodeScreenState();
@@ -24,16 +58,26 @@ class CodeScreen extends StatefulWidget {
 class _CodeScreenState extends State<CodeScreen> {
   static const _length = 4;
 
+  late LoginAttempt _login = widget.login;
   final _code = TextEditingController();
   Timer? _timer;
-  Duration _wait = Auth.resendDelay;
+  Duration _wait = Duration.zero;
   bool _checking = false;
-  bool _wrong = false;
+  bool _sending = false;
+  bool _expired = false;
+  String? _error;
+
+  bool get _isPhone => _login.provider == LoginProvider.phone;
 
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    if (_isPhone) {
+      _startTimer(_login.resendIn);
+    } else {
+      // После первого кадра: ошибке нужен готовый экран.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openLink());
+    }
   }
 
   @override
@@ -43,87 +87,139 @@ class _CodeScreenState extends State<CodeScreen> {
     super.dispose();
   }
 
-  void _startTimer() {
+  void _startTimer(Duration wait) {
     _timer?.cancel();
-    _wait = Auth.resendDelay;
+    _wait = wait;
+    if (wait <= Duration.zero) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       // tick считает и секунды, пропущенные, пока приложение было свёрнуто.
-      final left = Auth.resendDelay - Duration(seconds: timer.tick);
+      final left = wait - Duration(seconds: timer.tick);
       setState(() => _wait = left.isNegative ? Duration.zero : left);
       if (_wait == Duration.zero) timer.cancel();
     });
   }
 
-  void _resend() {
-    Auth.sendCode(widget.phone);
-    _code.clear();
-    setState(() {
-      _wrong = false;
-      _startTimer();
-    });
+  Future<void> _openLink() async {
+    var opened = false;
+    try {
+      opened = await Auth.openLink(_login.url!);
+    } on Exception {
+      // Открыть нечем, скажем об этом ниже.
+    }
+    if (!opened && mounted) {
+      showAppMessage(context, context.t('error.openLink'));
+    }
   }
+
+  /// Новая попытка вместо прежней: старый код больше не подойдёт.
+  Future<void> _restart() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final login = await Auth.start(_login.provider, phone: _login.phone);
+      widget.onSent?.call(login);
+      if (!mounted) return;
+      _code.clear();
+      setState(() {
+        _login = login;
+        _sending = false;
+        _expired = false;
+        _error = null;
+        if (_isPhone) _startTimer(Auth.resendDelay);
+      });
+      if (!_isPhone) await _openLink();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = context.t.error(error);
+        if (error.wait case final wait?) _startTimer(wait);
+      });
+    }
+  }
+
+  /// Ссылка на бота работает, пока код не устарел: по ней он пришлёт новый.
+  /// Ссылка Google одноразовая.
+  void _openAgain() => _login.provider == LoginProvider.telegram && !_expired
+      ? _openLink()
+      : _restart();
 
   Future<void> _submit() async {
     if (_checking || _code.text.length < _length) return;
     setState(() => _checking = true);
-    final correct = await Auth.checkCode(widget.phone, _code.text);
-    if (!mounted) return;
-    if (!correct) {
+    try {
+      if (widget.link) {
+        await session.link(_login, _code.text);
+      } else {
+        await session.signIn(_login, _code.text, role: widget.role);
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
       _code.clear();
       setState(() {
         _checking = false;
-        _wrong = true;
+        _expired = error.code == 'codeExpired';
+        // Код уже потрачен, например способ занят другим аккаунтом.
+        _error = error.code == 'wrongCode' && _isPhone
+            ? context.t('login.codeError')
+            : context.t.error(error);
       });
-      return;
     }
-    session
-      ..phone = widget.phone
-      ..role = UserRole.master;
-    // Вход пройден: «Назад» из анкеты ведёт на главную, а не к коду.
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const MasterFormScreen()),
-      (route) => route.isFirst,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final provider = _login.provider.name;
+    final title = t(_isPhone ? 'login.codeTitle' : 'login.${provider}Title');
+    final devCode = _login.devCode;
     return AppPage(
-      title: t('login.codeTitle'),
+      title: title,
       gap: 24,
       bottom: AppButton(
-        label: t('login.submit'),
+        label: t(widget.link ? 'account.connect' : 'login.submit'),
         loading: _checking,
         onPressed: _code.text.length < _length ? null : _submit,
       ),
       children: [
         Text(
-          t('login.codeSent', {'phone': t.phone(widget.phone)}),
+          _isPhone
+              ? t('login.codeSent', {'phone': t.phone(_login.phone!)})
+              : t('login.${provider}Hint'),
           style: AppText.lead,
         ),
+        if (devCode != null)
+          AppCard(
+            child: AppListRow(
+              title: t('login.testMode'),
+              subtitle: t('login.testCode', {'code': devCode}),
+            ),
+          ),
         AppCodeField(
-          label: t('login.codeTitle'),
+          label: title,
           controller: _code,
           length: _length,
           autofocus: true,
-          errorText: _wrong ? t('login.codeError') : null,
+          errorText: _error,
           onChanged: (_) {
-            setState(() => _wrong = false);
+            setState(() => _error = null);
             _submit();
           },
           onSubmitted: _submit,
         ),
-        if (_wait > Duration.zero)
+        if (_isPhone && _wait > Duration.zero)
           Text(
             t('login.resendIn', {'time': t.clock(_wait)}),
             style: AppText.body.copyWith(color: AppColors.textSecondary),
           )
         else
           AppButton(
-            label: t('login.resend'),
+            label: t(_isPhone ? 'login.resend' : 'login.${provider}Open'),
+            icon: _isPhone ? null : _login.provider.icon,
             kind: AppButtonKind.secondary,
-            onPressed: _resend,
+            loading: _sending,
+            onPressed: _isPhone ? _restart : _openAgain,
           ),
       ],
     );
