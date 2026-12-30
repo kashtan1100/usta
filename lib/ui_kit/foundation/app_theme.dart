@@ -7,7 +7,7 @@ import 'app_text.dart';
 /// Компоненты кита берут стили напрямую из AppColors и AppText.
 abstract final class AppTheme {
   static final ThemeData light = ThemeData(
-    fontFamily: 'Onest',
+    fontFamily: AppText.family,
     // Иначе в браузере и на компьютере кнопки и чипы становятся ниже.
     visualDensity: VisualDensity.standard,
     scaffoldBackgroundColor: AppColors.background,

@@ -103,6 +103,8 @@ Navigator.of(context).push(
 
 **Цвет или стиль текста.** Добавить в `foundation/app_colors.dart` или `foundation/app_text.dart` с комментарием, где он нужен. Поменять цвет во всём приложении можно там же, одной строкой.
 
+**Шрифт.** Сейчас Inter (в макетах был Onest). Чтобы сменить: положить файл в `assets/fonts`, поправить `fonts` в `pubspec.yaml` и `AppText.family` в `foundation/app_text.dart`. Проверить, что в шрифте есть ў, қ, ғ, ҳ.
+
 **Компонент.**
 1. Создать файл в `components/`, название начинать с `App`.
 2. Добавить `export` в `ui_kit.dart`.
