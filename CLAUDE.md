@@ -26,7 +26,7 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/widgets/`: общие виджеты, которым нужны модели. `photo_picker.dart`: заглушка выбора фото, `photo_tiles.dart`: фото в формах
+- `lib/widgets/`: общие виджеты, которым нужны модели. `cover_scroll_view.dart`: прокрутка страницы с фото вверху. `photo_picker.dart`: заглушка выбора фото, `photo_tiles.dart`: фото в формах
 - `lib/models/`: модели, `lib/data/test_data.dart`: тестовые данные
 - `lib/data/session.dart`: кто вошёл, роль, анкета и работы мастера (в памяти), `lib/data/catalog.dart`: мастера для главной и поиска, `lib/data/auth.dart`: заглушка СМС и проверки кода
 - `lib/data/reviews.dart`: отзывы пользователя (в памяти), `lib/data/catalog.dart` добавляет их мастерам и пересчитывает рейтинг

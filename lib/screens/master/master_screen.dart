@@ -9,6 +9,7 @@ import '../../data/session.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
 import '../order/order_screen.dart';
 import 'collection_card.dart';
@@ -54,9 +55,9 @@ class _MasterPage extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        body: SingleChildScrollView(
-          child: isDesktop ? _desktop(context, requestButton) : _phone(context),
-        ),
+        body: isDesktop
+            ? SingleChildScrollView(child: _desktop(context, requestButton))
+            : _phone(context),
         bottomNavigationBar: isDesktop
             ? null
             : AppBottomBar(child: requestButton),
@@ -71,25 +72,28 @@ class _MasterPage extends StatelessWidget {
       screen.width * 240 / 390,
       max(160.0, screen.height * 0.4),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PhotoCover(
-          buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-          child: AppImage(master.cover, height: coverHeight, radius: 0),
-        ),
-        ColoredBox(
-          color: AppColors.surface,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: AppContent(child: MasterSummary(master: master)),
+    return CoverScrollView(
+      coverHeight: coverHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhotoCover(
+            buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+            child: AppImage(master.cover, height: coverHeight, radius: 0),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: AppContent(child: _MasterDetails(master: master)),
-        ),
-      ],
+          ColoredBox(
+            color: AppColors.surface,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: AppContent(child: MasterSummary(master: master)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: AppContent(child: _MasterDetails(master: master)),
+          ),
+        ],
+      ),
     );
   }
 

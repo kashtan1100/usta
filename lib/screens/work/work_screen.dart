@@ -11,6 +11,7 @@ import '../../models/master.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
+import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
 import '../../widgets/work_card.dart';
 import '../master/master_screen.dart';
@@ -44,9 +45,9 @@ class WorkScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        body: SingleChildScrollView(
-          child: isDesktop ? _desktop(context, wantButton) : _phone(context),
-        ),
+        body: isDesktop
+            ? SingleChildScrollView(child: _desktop(context, wantButton))
+            : _phone(context),
         bottomNavigationBar: isDesktop ? null : AppBottomBar(child: wantButton),
       ),
     );
@@ -59,35 +60,38 @@ class WorkScreen extends StatelessWidget {
       screen.width * 360 / 390,
       max(200.0, screen.height * 0.45),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PhotoCover(
-          buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-          child: WorkPhotos(work: work, height: photoHeight),
-        ),
-        ColoredBox(
-          color: AppColors.surface,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: AppContent(child: _WorkSummary(work: work)),
+    return CoverScrollView(
+      coverHeight: photoHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhotoCover(
+            buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+            child: WorkPhotos(work: work, height: photoHeight),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: AppContent(
-            child: Column(
-              spacing: AppSpacing.section,
-              children: [
-                if (work.done.isNotEmpty) _DoneSection(work: work),
-                if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
-                _AuthorSection(master: master),
-                _MoreSection(master: master, work: work),
-              ],
+          ColoredBox(
+            color: AppColors.surface,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: AppContent(child: _WorkSummary(work: work)),
             ),
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: AppContent(
+              child: Column(
+                spacing: AppSpacing.section,
+                children: [
+                  if (work.done.isNotEmpty) _DoneSection(work: work),
+                  if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
+                  _AuthorSection(master: master),
+                  _MoreSection(master: master, work: work),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

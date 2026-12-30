@@ -71,7 +71,11 @@ void main() {
         expect(menu.dx < 100, size.width >= 1000);
 
         Future<void> open(Finder finder, Type screen) async {
-          await tester.ensureVisible(finder);
+          // В середину экрана: у верхнего края карточку закрывают часы.
+          await Scrollable.ensureVisible(
+            tester.element(finder),
+            alignment: 0.5,
+          );
           await tester.pumpAndSettle();
           await tester.tap(finder);
           await tester.pumpAndSettle();
