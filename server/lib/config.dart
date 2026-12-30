@@ -1,0 +1,54 @@
+import 'dart:io';
+
+/// Настройки сервера. Берутся из переменных окружения, потом из файла `.env`
+/// рядом с `pubspec.yaml`. В `.env` лежат пароли, в git он не попадает.
+class Config {
+  Config._(this._values);
+
+  factory Config.load({Map<String, String> overrides = const {}}) {
+    final values = <String, String>{};
+    final file = File('.env');
+    if (file.existsSync()) {
+      for (final line in file.readAsLinesSync()) {
+        final split = line.indexOf('=');
+        if (split < 1 || line.trimLeft().startsWith('#')) continue;
+        values[line.substring(0, split).trim()] = line
+            .substring(split + 1)
+            .trim();
+      }
+    }
+    return Config._({...values, ...Platform.environment, ...overrides});
+  }
+
+  final Map<String, String> _values;
+
+  String? _optional(String key) {
+    final value = _values[key]?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// Где распакован PostgreSQL и где лежат сами данные.
+  String get pgHome => _optional('PG_HOME') ?? r'C:\workUniver\postgres\pgsql';
+  String get pgData => _optional('PG_DATA') ?? r'C:\workUniver\postgres\data';
+  int get dbPort => int.parse(_optional('DB_PORT') ?? '5432');
+  String get dbName => _optional('DB_NAME') ?? 'usta';
+  String get dbUser => 'usta';
+  String get dbPassword =>
+      _optional('DB_PASSWORD') ??
+      (throw StateError(
+        'Базы ещё нет. Создайте её: dart run bin/db.dart init',
+      ));
+
+  int get port => int.parse(_optional('PORT') ?? '8090');
+
+  /// Тестовый режим: код входа виден прямо в приложении, СМС не отправляется.
+  /// На настоящем сервере должно быть false.
+  bool get isDev => _optional('DEV') == 'true';
+
+  /// Бот для входа через Telegram, ключ выдаёт @BotFather.
+  String? get telegramToken => _optional('TELEGRAM_BOT_TOKEN');
+
+  /// Вход через Google, ключи из Google Cloud Console.
+  String? get googleClientId => _optional('GOOGLE_CLIENT_ID');
+  String? get googleClientSecret => _optional('GOOGLE_CLIENT_SECRET');
+}

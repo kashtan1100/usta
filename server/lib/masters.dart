@@ -1,0 +1,58 @@
+import 'package:shelf_router/shelf_router.dart';
+
+import 'db.dart';
+import 'http.dart';
+
+/// Каталог мастеров. Рейтинг всегда из `master_ratings`, его никто не правит.
+void addMasterRoutes(Router router, Session db) {
+  // Без работ мастер в каталоге не виден.
+  router.get('/masters', (_) async => json(await loadMasters(db)));
+
+  router.get('/masters/<id|[0-9]+>', (_, String id) async {
+    final found = await loadMasters(db, id: int.parse(id));
+    if (found.isEmpty) throw ApiError.notFound;
+    return json(found.single);
+  });
+}
+
+/// Мастера с работами, рейтингом и последними отзывами.
+/// С [id] один мастер, даже если работ у него ещё нет.
+Future<List<Row>> loadMasters(Session db, {int? id}) => db.rows(
+  '''
+  SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
+         m.experience, m.districts, m.price_from AS "priceFrom", m.about,
+         m.search_words AS "searchWords", m.lat, m.lng,
+         coalesce(nullif(m.cover, ''), w.items -> 0 ->> 'image', '') AS cover,
+         r.rating, coalesce(r.reviews, 0) AS "reviewsCount",
+         coalesce(r.on_time, 0) AS "onTime", coalesce(r.late, 0) AS late,
+         coalesce(r.no_show, 0) AS "noShow",
+         coalesce(r.no_answer, 0) AS "noAnswer",
+         coalesce(w.items, '[]') AS works, coalesce(v.items, '[]') AS reviews
+  FROM masters m
+  LEFT JOIN master_ratings r ON r.master_id = m.id
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', id, 'title', title, 'category', category, 'image', image,
+      'before', before, 'morePhotos', more_photos, 'termHours', term_hours,
+      'price', price, 'place', place, 'done', done
+    ) ORDER BY created_at DESC, id DESC) AS items
+    FROM works WHERE master_id = m.id
+  ) w ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(item) AS items FROM (
+      SELECT jsonb_build_object(
+        'author', u.name, 'stars', r.stars, 'text', r.text, 'tags', r.tags,
+        'photos', r.photos, 'at', r.created_at) AS item
+      FROM reviews r
+      JOIN bookings b ON b.id = r.booking_id
+      JOIN users u ON u.id = b.client_id
+      WHERE b.master_id = m.id
+      ORDER BY (r.text <> '') DESC, r.created_at DESC LIMIT 20
+    ) latest
+  ) v ON true
+  WHERE CASE WHEN @id::bigint IS NULL THEN w.items IS NOT NULL
+             ELSE m.id = @id::bigint END
+  ORDER BY r.rating DESC NULLS LAST, m.id
+  ''',
+  {'id': id},
+);
