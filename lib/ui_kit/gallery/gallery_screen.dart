@@ -401,6 +401,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
             onPressed: () => showAppMessage(context, 'Изменения сохранены'),
           ),
         ),
+        Builder(
+          builder: (context) => AppButton(
+            label: 'showAppConfirm',
+            kind: AppButtonKind.secondary,
+            onPressed: () => showAppConfirm(
+              context,
+              title: 'Удалить работу?',
+              text: 'Вернуть её не получится',
+              confirmLabel: 'Удалить',
+              cancelLabel: 'Отмена',
+            ),
+          ),
+        ),
         const Row(
           children: [
             Expanded(

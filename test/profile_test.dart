@@ -264,4 +264,52 @@ void main() {
     expect(collection.worksCount, 2);
     expect(collection.images.length, 2);
   });
+
+  testWidgets('смена роли: клиент и обратно, работы на месте', (tester) async {
+    session.publishWork(work);
+    await openProfile(tester);
+
+    // Передумали: возвращаемся в тот же кабинет.
+    await tap(tester, find.text('Сменить роль'));
+    await tap(tester, find.text('Продолжить'));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+
+    await tap(tester, find.text('Сменить роль'));
+    await tap(tester, find.text('Я клиент'));
+    await tap(tester, find.text('Продолжить'));
+    expect(find.byType(ProfileScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(session.role, UserRole.client);
+
+    await tap(tester, find.text('Профиль'));
+    await tap(tester, find.text('Я мастер'));
+    await tap(tester, find.text('Продолжить'));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(session.works, [work]);
+  });
+
+  testWidgets('выход: спрашивает и возвращает на главную', (tester) async {
+    session.publishWork(work);
+    await openProfile(tester);
+
+    await tap(tester, find.text('Выйти'));
+    await tap(tester, find.text('Отмена'));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(session.isSignedIn, isTrue);
+
+    await tap(tester, find.text('Выйти'));
+    await tap(tester, find.widgetWithText(AppButton, 'Выйти').last);
+    expect(find.byType(ProfileScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Вы вышли из аккаунта'), findsOneWidget);
+    expect(session.isSignedIn, isFalse);
+    expect(session.works, isEmpty);
+    // В каталоге его больше нет.
+    expect(find.text('Шерзод Каримов'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Профиль'));
+    expect(find.byType(RoleScreen), findsOneWidget);
+  });
 }

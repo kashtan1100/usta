@@ -14,6 +14,7 @@ export 'components/app_bottom_bar.dart';
 export 'components/app_button.dart';
 export 'components/app_card.dart';
 export 'components/app_code_field.dart';
+export 'components/app_confirm.dart';
 export 'components/app_chips.dart';
 export 'components/app_empty.dart';
 export 'components/app_field.dart';

@@ -214,6 +214,10 @@ void main() {
         await open(find.byTooltip('Назад'), ProfileScreen);
         await open(find.byType(AppImageButton), WorkScreen);
         await open(find.byTooltip('Назад'), ProfileScreen);
+        await open(find.text('Сменить роль'), RoleScreen);
+        await open(find.text('Продолжить'), ProfileScreen);
+        await open(find.text('Выйти'), Dialog);
+        await open(find.text('Отмена'), ProfileScreen);
         await open(find.text('Абдурахмон Мирзаахмедов').first, MasterScreen);
       });
     }

@@ -27,6 +27,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Кнопка: главная, вторая, опасная, ожидание | `AppButton` |
 | Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
 | Сообщение внизу: «Сохранено» | `showAppMessage` |
+| Вопрос перед удалением или выходом | `showAppConfirm` |
 | Белая панель внизу | `AppBottomBar` |
 | Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
 | Включённый фильтр с крестиком | `AppFilterChip` |

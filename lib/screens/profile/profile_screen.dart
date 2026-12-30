@@ -9,6 +9,7 @@ import '../../widgets/master_card.dart';
 import '../../widgets/trade_chips.dart';
 import '../master/master_screen.dart';
 import '../new_work/new_work_screen.dart';
+import '../role/role_screen.dart';
 import '../work/work_screen.dart';
 
 /// Кабинет мастера. Открывать, только если `session.isMasterReady`.
@@ -50,6 +51,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showAppMessage(context, context.t('profile.saved'));
   }
 
+  Future<void> _signOut() async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context,
+      title: t('profile.signOutTitle'),
+      text: t('profile.signOutText'),
+      confirmLabel: t('profile.signOut'),
+      cancelLabel: t('common.cancel'),
+    );
+    if (!confirmed || !mounted) return;
+    showAppMessage(context, t('profile.signedOut'));
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    session.signOut();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -70,7 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return AppPage(
         title: t('profile.title'),
         bottom: saveButton,
-        children: [_preview(master), _about(), _works(master)],
+        children: [_preview(master), _about(), _works(master), _account()],
       );
     }
     return AppPage(
@@ -86,7 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpacing.section,
-                children: [_preview(master), _about(saveButton)],
+                children: [_preview(master), _about(saveButton), _account()],
               ),
             ),
             Expanded(child: _works(master)),
@@ -186,6 +202,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  /// В макете этих кнопок нет, но роль обещана на экране её выбора.
+  Widget _account() => Row(
+    spacing: AppSpacing.md,
+    children: [
+      Expanded(
+        child: AppButton(
+          label: context.t('profile.changeRole'),
+          kind: AppButtonKind.secondary,
+          onPressed: () => _open(const RoleScreen()),
+        ),
+      ),
+      Expanded(
+        child: AppButton(
+          label: context.t('profile.signOut'),
+          kind: AppButtonKind.secondary,
+          onPressed: _signOut,
+        ),
+      ),
+    ],
+  );
 
   Widget _works(Master master) {
     // Плитка почти квадратная, как в макете: 114×112.

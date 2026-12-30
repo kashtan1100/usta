@@ -27,11 +27,19 @@ class _RoleScreenState extends State<RoleScreen> {
   // «Я мастер» выбран сразу, как в макете.
   UserRole _role = session.role ?? UserRole.master;
 
+  /// Пришли из кабинета сменить роль.
+  final _fromProfile = session.isMasterReady;
+
   void _continue() {
     final navigator = Navigator.of(context);
     if (_role == UserRole.client) {
       session.role = UserRole.client;
       navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+    if (_fromProfile) {
+      // Роль та же, возвращаемся в кабинет.
+      navigator.pop();
       return;
     }
     if (session.isSignedIn) session.role = UserRole.master;
