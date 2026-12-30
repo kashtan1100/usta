@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../l10n/translations.dart';
-import '../../ui_kit/ui_kit.dart';
+import '../l10n/translations.dart';
+import '../ui_kit/ui_kit.dart';
 
-class MasterCover extends StatelessWidget {
-  const MasterCover({
-    super.key,
-    required this.image,
-    required this.height,
-    required this.buttonsTop,
-  });
+/// Фото вверху экрана с кнопками «Назад», «В избранное» и «Поделиться».
+class PhotoCover extends StatelessWidget {
+  const PhotoCover({super.key, required this.child, required this.buttonsTop});
 
-  final String image;
-  final double height;
+  /// Обычно `AppImage` с radius: 0.
+  final Widget child;
 
   /// Отступ кнопок сверху, на телефоне с учётом выреза камеры.
   final double buttonsTop;
@@ -22,7 +18,7 @@ class MasterCover extends StatelessWidget {
     final t = context.t;
     return Stack(
       children: [
-        AppImage(image, height: height, radius: 0),
+        child,
         Positioned(
           left: 0,
           right: 0,

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../l10n/formats.dart';
+import '../../l10n/translations.dart';
 import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
 import '../foundation/app_text.dart';
@@ -16,6 +19,7 @@ class AppTextField extends StatelessWidget {
     this.hint,
     this.errorText,
     this.keyboardType,
+    this.inputFormatters,
     this.maxLines = 1,
     this.enabled = true,
     this.onChanged,
@@ -26,6 +30,7 @@ class AppTextField extends StatelessWidget {
   final String? hint;
   final String? errorText;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final int maxLines;
   final bool enabled;
   final ValueChanged<String>? onChanged;
@@ -48,6 +53,7 @@ class AppTextField extends StatelessWidget {
             controller: controller,
             enabled: enabled,
             keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
             minLines: maxLines,
             maxLines: maxLines,
             onChanged: onChanged,
@@ -62,33 +68,194 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// Поле поиска с лупой.
+/// Поле для суммы: только цифры, разряды отделяются сами, «500 000».
+class AppAmountField extends StatefulWidget {
+  const AppAmountField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.hint,
+  });
+
+  final String label;
+
+  /// null значит «пусто».
+  final int? value;
+  final ValueChanged<int?> onChanged;
+  final String? hint;
+
+  @override
+  State<AppAmountField> createState() => _AppAmountFieldState();
+}
+
+class _AppAmountFieldState extends State<AppAmountField> {
+  final _controller = TextEditingController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _showValue();
+  }
+
+  @override
+  void didUpdateWidget(AppAmountField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Значение поменяли снаружи, например сбросили.
+    if (widget.value != _parseAmount(_controller.text)) _showValue();
+  }
+
+  void _showValue() {
+    final value = widget.value;
+    _controller.text = value == null ? '' : context.t.number(value);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTextField(
+      label: widget.label,
+      hint: widget.hint,
+      controller: _controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [_AmountFormatter(context.t.number)],
+      onChanged: (text) => widget.onChanged(_parseAmount(text)),
+    );
+  }
+}
+
+final _digit = RegExp(r'\d');
+
+int? _parseAmount(String text) =>
+    int.tryParse(text.replaceAll(RegExp(r'\D'), ''));
+
+class _AmountFormatter extends TextInputFormatter {
+  _AmountFormatter(this.format);
+
+  static const _maxDigits = 10;
+
+  final String Function(int value) format;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final value = _parseAmount(newValue.text);
+    if (value == null) return TextEditingValue.empty;
+    if ('$value'.length > _maxDigits) return oldValue;
+
+    // Курсор остаётся перед теми же цифрами, что и до расстановки пробелов.
+    final text = format(value);
+    final cursor = newValue.selection.end;
+    var digitsAfter = cursor < 0
+        ? 0
+        : _digit.allMatches(newValue.text.substring(cursor)).length;
+    var offset = text.length;
+    while (offset > 0 && digitsAfter > 0) {
+      offset--;
+      if (_digit.hasMatch(text[offset])) digitsAfter--;
+    }
+    // Перед пробелом, чтобы Backspace стирал цифру, а не пробел.
+    while (offset > 0 && !_digit.hasMatch(text[offset - 1])) {
+      offset--;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
+
+/// Поле поиска с лупой. [compact]: в шапке рядом с кнопками, 44 и без лупы.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
     required this.hint,
     this.controller,
     this.onChanged,
+    this.compact = false,
+    this.autofocus = false,
   });
 
   final String hint;
+  final bool compact;
+  final bool autofocus;
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final decoration = _decoration(hint: hint);
     return TextField(
       controller: controller,
       onChanged: onChanged,
+      autofocus: autofocus,
       textInputAction: TextInputAction.search,
       style: AppText.input,
-      decoration: _decoration(hint: hint).copyWith(
-        contentPadding: const EdgeInsets.fromLTRB(0, 15, 16, 15),
-        prefixIcon: const Padding(
-          padding: EdgeInsets.only(left: 16, right: 10),
-          child: AppIcon(AppIcons.search, size: 22),
+      decoration: compact
+          ? decoration.copyWith(
+              isDense: true,
+              // 11 + строка 22 + 11 = высота 44.
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 11,
+              ),
+            )
+          : decoration.copyWith(
+              contentPadding: const EdgeInsets.fromLTRB(0, 15, 16, 15),
+              prefixIcon: const Padding(
+                padding: EdgeInsets.only(left: 16, right: 10),
+                child: AppIcon(AppIcons.search, size: 22),
+              ),
+              prefixIconConstraints: const BoxConstraints(),
+            ),
+    );
+  }
+}
+
+/// Выглядит как поле поиска, но это кнопка: открывает экран поиска.
+class AppSearchButton extends StatelessWidget {
+  const AppSearchButton({super.key, required this.hint, required this.onTap});
+
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            child: Row(
+              spacing: AppSpacing.md,
+              children: [
+                const AppIcon(AppIcons.search, size: 22),
+                Expanded(
+                  child: Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.input.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        prefixIconConstraints: const BoxConstraints(),
       ),
     );
   }

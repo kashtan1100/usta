@@ -30,7 +30,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
 | Включённый фильтр с крестиком | `AppFilterChip` |
 | Вкладки | `AppSegmented` |
-| Поле ввода, поиск | `AppTextField`, `AppSearchField` |
+| Поле ввода, сумма, поиск | `AppTextField`, `AppAmountField`, `AppSearchField` |
+| Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
 | Крупный выбор (роль) | `AppOptionCard` |
 | Карточка | `AppCard` |

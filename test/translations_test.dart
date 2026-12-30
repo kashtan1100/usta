@@ -41,6 +41,10 @@ void main() {
     );
     expect(plain(t.amount(4200000)), '4,2 млн');
     expect(plain(t.amount(18000000)), '18 млн');
+    expect(plain(t.number(4200000)), '4 200 000');
+    expect(plain(t.shortAmount(500000)), '500 тыс.');
+    expect(plain(t.shortAmount(1500000)), '1,5 млн');
+    expect(plain(t.shortAmount(123456)), '123 456');
     expect(t.rating(4.9), '4,9');
     expect(t.term(const Duration(hours: 3)), '3 часа');
     expect(t.term(const Duration(days: 9)), '9 дней');

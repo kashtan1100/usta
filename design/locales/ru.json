@@ -117,7 +117,9 @@
     "masters": "Мастера, {count}",
     "works": "Работы, {count}",
     "similar": "{count, plural, one {# похожая работа} few {# похожие работы} many {# похожих работ} other {# похожей работы}}",
-    "removeFilter": "Убрать фильтр {name}"
+    "removeFilter": "Убрать фильтр {name}",
+    "empty": "Ничего не нашли",
+    "emptyHint": "Попробуйте другие слова или уберите часть фильтров"
   },
   "filters": {
     "title": "Фильтры",
@@ -125,6 +127,7 @@
     "allDistricts": "Все районы",
     "min": "Минимум",
     "max": "Максимум",
+    "from": "От {price}",
     "upTo": "До {price}",
     "rating": "Рейтинг",
     "anyRating": "Любой",

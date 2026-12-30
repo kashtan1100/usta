@@ -1,4 +1,5 @@
 import 'review.dart';
+import 'text_search.dart';
 import 'trade.dart';
 import 'work.dart';
 
@@ -18,6 +19,7 @@ class Master {
     required this.works,
     required this.reviews,
     this.searchWords = const [],
+    this.freeThisWeek = false,
   });
 
   final int id;
@@ -38,16 +40,20 @@ class Master {
 
   /// Другие названия профессии, по которым мастера тоже надо находить.
   final List<String> searchWords;
+  final bool freeThisWeek;
 
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);
 
+  /// Подходит ли мастер под запрос, а с [work] ещё и под слова из этой работы.
+  ///
   /// [tradeLabel]: название профессии на языке интерфейса.
-  bool matches(String query, String tradeLabel) {
-    final text = query.trim().toLowerCase();
-    return [
-      tradeLabel,
-      ...searchWords,
-    ].any((word) => word.toLowerCase().contains(text));
-  }
+  bool matches(String query, String tradeLabel, {Work? work}) =>
+      matchesWords(query, [
+        tradeLabel,
+        ...searchWords,
+        name,
+        district,
+        if (work != null) ...[work.title, work.category],
+      ]);
 }

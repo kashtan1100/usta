@@ -1,0 +1,280 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../l10n/formats.dart';
+import '../../l10n/translations.dart';
+import '../../models/master.dart';
+import '../../models/work.dart';
+import '../../ui_kit/ui_kit.dart';
+import '../../widgets/master_avatar.dart';
+import '../../widgets/photo_cover.dart';
+import '../../widgets/work_card.dart';
+import '../master/master_screen.dart';
+import 'work_photos.dart';
+
+/// Страница одной работы.
+///
+/// На телефоне и планшете всё одной колонкой, кнопка внизу. На компьютере
+/// слева фото и что сделано, справа цена, кнопка и мастер.
+class WorkScreen extends StatelessWidget {
+  const WorkScreen({super.key, required this.master, required this.work});
+
+  final Master master;
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop = AppLayout.of(context).isDesktop;
+    final wantButton = AppButton(
+      label: context.t('work.wantSame'),
+      // TODO: заявка мастеру (Order.html).
+      onPressed: () {},
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: isDesktop ? _desktop(context, wantButton) : _phone(context),
+        ),
+        bottomNavigationBar: isDesktop ? null : AppBottomBar(child: wantButton),
+      ),
+    );
+  }
+
+  Widget _phone(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    // Пропорции фото из макета, но не больше 45% высоты экрана.
+    final photoHeight = min(
+      screen.width * 360 / 390,
+      max(200.0, screen.height * 0.45),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PhotoCover(
+          buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+          child: WorkPhotos(work: work, height: photoHeight),
+        ),
+        ColoredBox(
+          color: AppColors.surface,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: AppContent(child: _WorkSummary(work: work)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: AppContent(
+            child: Column(
+              spacing: AppSpacing.section,
+              children: [
+                _DoneSection(work: work),
+                _AuthorSection(master: master),
+                _MoreSection(master: master, work: work),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _desktop(BuildContext context, Widget wantButton) {
+    final photoHeight = (MediaQuery.sizeOf(context).height * 0.6).clamp(
+      260.0,
+      520.0,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: AppContent(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
+          children: [
+            Expanded(
+              child: Column(
+                spacing: AppSpacing.section,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    child: PhotoCover(
+                      buttonsTop: AppSpacing.page,
+                      child: WorkPhotos(work: work, height: photoHeight),
+                    ),
+                  ),
+                  _DoneSection(work: work),
+                  _MoreSection(master: master, work: work),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 360,
+              child: Column(
+                spacing: AppSpacing.section,
+                children: [
+                  AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.xl,
+                      children: [
+                        _WorkSummary(work: work),
+                        wantButton,
+                      ],
+                    ),
+                  ),
+                  _AuthorSection(master: master),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Название, место, цена и срок.
+class _WorkSummary extends StatelessWidget {
+  const _WorkSummary({required this.work});
+
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final stats = [
+      AppStat(
+        value: t('common.price', {'price': t.amount(work.price)}),
+        label: t('work.withMaterials'),
+      ),
+      AppStat(value: t.term(work.term), label: t('work.duration')),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text(work.title, style: AppText.title)),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          work.place,
+          style: AppText.body.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.page),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.sm,
+          children: [for (final stat in stats) Expanded(child: stat)],
+        ),
+      ],
+    );
+  }
+}
+
+class _DoneSection extends StatelessWidget {
+  const _DoneSection({required this.work});
+
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSection(
+      title: context.t('work.done'),
+      child: Column(
+        spacing: AppSpacing.lg,
+        children: [
+          for (final item in work.done)
+            Row(
+              spacing: AppSpacing.md,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(AppRadius.small),
+                  ),
+                  child: const AppIcon(
+                    AppIcons.check,
+                    size: 16,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                Expanded(child: Text(item, style: AppText.body)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AuthorSection extends StatelessWidget {
+  const _AuthorSection({required this.master});
+
+  final Master master;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final works = t('common.works', {'count': master.worksCount});
+    return AppSection(
+      title: t('work.author'),
+      child: AppCard(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => MasterScreen(master: master)),
+        ),
+        child: AppListRow(
+          leading: MasterAvatar(master),
+          title: master.name,
+          subtitle: '${t(master.trade.labelKey)}, $works',
+          trailing: const AppIcon(
+            AppIcons.next,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Другие работы из той же коллекции. Если их нет, раздел не показывается.
+class _MoreSection extends StatelessWidget {
+  const _MoreSection({required this.master, required this.work});
+
+  final Master master;
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    final others = master.works.where(
+      (other) => other != work && other.category == work.category,
+    );
+    if (others.isEmpty) return const SizedBox.shrink();
+
+    return AppSection(
+      title: context.t('work.moreFrom', {'collection': work.category}),
+      child: AppGrid(
+        minItemWidth: 160,
+        minColumns: 2,
+        rowGap: AppSpacing.xl,
+        children: [
+          for (final other in others)
+            WorkCard(
+              work: other,
+              photoHeight: 130,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => WorkScreen(master: master, work: other),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

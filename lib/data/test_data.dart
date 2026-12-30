@@ -7,6 +7,15 @@ import '../models/work.dart';
 /// остальное условное.
 const testCity = 'Ташкент';
 
+/// Районы для выбора в фильтрах.
+const testDistricts = [
+  'Чиланзар',
+  'Юнусабад',
+  'Мирабад',
+  'Сергели',
+  'Яккасарай',
+];
+
 const testMasters = [
   Master(
     id: 0,
@@ -15,6 +24,7 @@ const testMasters = [
     rating: 4.8,
     district: 'Чиланзар',
     priceFrom: 150000,
+    freeThisWeek: true,
     experienceYears: 9,
     reviewsCount: 126,
     about:
@@ -38,8 +48,16 @@ const testMasters = [
         title: 'Ванная под ключ',
         category: 'Ванные',
         image: 'bathroom',
+        before: 'before',
         term: Duration(days: 9),
         price: 18000000,
+        place: 'Квартира на Чиланзаре, 4 м²',
+        done: [
+          'Снял старую плитку, выровнял стены',
+          'Заменил трубы и сделал гидроизоляцию',
+          'Положил плитку 20×20, бирюза',
+          'Поставил ванну, душ и смеситель',
+        ],
       ),
       Work(
         title: 'Мойка и смеситель',
@@ -47,13 +65,26 @@ const testMasters = [
         image: 'faucet',
         term: Duration(hours: 3),
         price: 350000,
+        place: 'Кухня на Чиланзаре',
+        done: [
+          'Снял старую мойку',
+          'Врезал новую в столешницу',
+          'Поставил смеситель и сифон',
+        ],
       ),
       Work(
         title: 'Душ без поддона',
         category: 'Ванные',
         image: 'shower',
+        before: 'before',
         term: Duration(days: 5),
         price: 9000000,
+        place: 'Дом в Сергели, 3 м²',
+        done: [
+          'Сделал уклон пола и трап',
+          'Положил гидроизоляцию и плитку',
+          'Поставил стекло и душевую стойку',
+        ],
       ),
       Work(
         title: 'Котёл и разводка',
@@ -61,6 +92,25 @@ const testMasters = [
         image: 'boiler',
         term: Duration(days: 2),
         price: 4200000,
+        place: 'Частный дом, 90 м²',
+        done: [
+          'Повесил котёл',
+          'Развёл медные трубы',
+          'Подключил радиаторы и проверил давление',
+        ],
+      ),
+      Work(
+        title: 'Раковина и тумба',
+        category: 'Ванные',
+        image: 'sink',
+        term: Duration(days: 1),
+        price: 1100000,
+        place: 'Квартира на Чиланзаре',
+        done: [
+          'Повесил тумбу с раковиной',
+          'Подключил воду и слив',
+          'Повесил зеркало',
+        ],
       ),
     ],
     reviews: [
@@ -99,8 +149,15 @@ const testMasters = [
         title: 'Щиток в квартире',
         category: 'Щитки',
         image: 'panel',
+        before: 'before',
         term: Duration(days: 1),
         price: 1200000,
+        place: 'Квартира на Юнусабаде',
+        done: [
+          'Снял старый щиток',
+          'Поставил автоматы и УЗО',
+          'Подписал каждую линию',
+        ],
       ),
       Work(
         title: 'Светильники на кухне',
@@ -108,6 +165,12 @@ const testMasters = [
         image: 'lamps',
         term: Duration(hours: 4),
         price: 400000,
+        place: 'Кухня на Юнусабаде, 12 м²',
+        done: [
+          'Проложил кабель',
+          'Повесил три светильника',
+          'Поставил выключатель с диммером',
+        ],
       ),
       Work(
         title: 'Блок розеток',
@@ -115,6 +178,11 @@ const testMasters = [
         image: 'sockets',
         term: Duration(hours: 2),
         price: 120000,
+        place: 'Квартира на Мирабаде',
+        done: [
+          'Сделал отверстия под подрозетники',
+          'Подключил блок на четыре розетки',
+        ],
       ),
     ],
     reviews: [
@@ -133,6 +201,7 @@ const testMasters = [
     rating: 4.9,
     district: 'Сергели',
     priceFrom: 200000,
+    freeThisWeek: true,
     experienceYears: 12,
     reviewsCount: 61,
     about: 'Плитка в ванных и душевых, ровные швы.',
@@ -154,15 +223,29 @@ const testMasters = [
         title: 'Белая плитка в душевой',
         category: 'Душевые',
         image: 'shower',
+        before: 'before',
         term: Duration(days: 4),
         price: 5500000,
+        place: 'Квартира в Сергели, 3 м²',
+        done: [
+          'Выровнял стены',
+          'Сделал гидроизоляцию',
+          'Положил белую плитку и затёр швы',
+        ],
       ),
       Work(
         title: 'Бирюзовая ванная',
         category: 'Ванные',
         image: 'bathroom',
+        before: 'before',
         term: Duration(days: 7),
         price: 8000000,
+        place: 'Квартира на Мирабаде, 5 м²',
+        done: [
+          'Снял старую плитку',
+          'Выровнял стены и пол',
+          'Положил бирюзовую плитку',
+        ],
       ),
       Work(
         title: 'Стена у раковины',
@@ -170,6 +253,8 @@ const testMasters = [
         image: 'sink',
         term: Duration(days: 1),
         price: 900000,
+        place: 'Квартира в Сергели',
+        done: ['Подготовил стену', 'Положил плитку над раковиной', 'Затёр швы'],
       ),
     ],
     reviews: [
@@ -206,6 +291,8 @@ const testMasters = [
         image: 'faucet',
         term: Duration(hours: 2),
         price: 150000,
+        place: 'Кухня на Яккасарае',
+        done: ['Снял старый смеситель', 'Поставил новый и заменил шланги'],
       ),
       Work(
         title: 'Раковина с тумбой',
@@ -213,13 +300,26 @@ const testMasters = [
         image: 'sink',
         term: Duration(hours: 5),
         price: 450000,
+        place: 'Квартира на Яккасарае',
+        done: [
+          'Собрал и повесил тумбу',
+          'Поставил раковину и смеситель',
+          'Подключил слив',
+        ],
       ),
       Work(
         title: 'Замена труб',
         category: 'Трубы',
         image: 'boiler',
+        before: 'before',
         term: Duration(days: 2),
         price: 2500000,
+        place: 'Квартира на Чиланзаре',
+        done: [
+          'Срезал старые трубы',
+          'Поставил новые медные',
+          'Проверил под давлением',
+        ],
       ),
     ],
     reviews: [

@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
-import '../../models/work.dart';
+import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/work_card.dart';
+import '../work/work_screen.dart';
 
 /// «Все работы» с фильтром по категориям.
 class WorksSection extends StatefulWidget {
-  const WorksSection({super.key, required this.works});
+  const WorksSection({super.key, required this.master});
 
-  final List<Work> works;
+  final Master master;
 
   @override
   State<WorksSection> createState() => _WorksSectionState();
@@ -22,8 +23,8 @@ class _WorksSectionState extends State<WorksSection> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final categories = {for (final work in widget.works) work.category};
-    final works = widget.works.where(
+    final categories = {for (final work in widget.master.works) work.category};
+    final works = widget.master.works.where(
       (work) => _category == null || work.category == _category,
     );
 
@@ -43,7 +44,18 @@ class _WorksSectionState extends State<WorksSection> {
             minItemWidth: 160,
             minColumns: 2,
             rowGap: AppSpacing.xl,
-            children: [for (final work in works) _WorkCard(work: work)],
+            children: [
+              for (final work in works)
+                WorkCard(
+                  work: work,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          WorkScreen(master: widget.master, work: work),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -55,25 +67,4 @@ class _WorksSectionState extends State<WorksSection> {
     selected: category == _category,
     onTap: () => setState(() => _category = category),
   );
-}
-
-class _WorkCard extends StatelessWidget {
-  const _WorkCard({required this.work});
-
-  final Work work;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final price = t('common.price', {'price': t.amount(work.price)});
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppImage(work.image, height: 176),
-        const SizedBox(height: AppSpacing.sm),
-        Text(work.title, style: AppText.label),
-        Text('${t.term(work.term)}, $price', style: AppText.caption),
-      ],
-    );
-  }
 }

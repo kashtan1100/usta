@@ -5,21 +5,17 @@ import '../../ui_kit/ui_kit.dart';
 
 /// Шапка главной. На телефоне поиск под логотипом, шире всё в одну строку.
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({
-    super.key,
-    required this.city,
-    required this.searchController,
-  });
+  const HomeHeader({super.key, required this.city, required this.onSearch});
 
   final String city;
-  final TextEditingController searchController;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
     final isPhone = AppLayout.of(context).isPhone;
-    final search = AppSearchField(
-      controller: searchController,
+    final search = AppSearchButton(
       hint: context.t('home.searchPlaceholder'),
+      onTap: onSearch,
     );
     final cityButton = _CityButton(
       city: city,

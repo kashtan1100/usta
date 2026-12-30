@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
+import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
+import 'package:usta/screens/search/search_screen.dart';
+import 'package:usta/screens/work/work_screen.dart';
 
 /// Открывает экраны на разных размерах. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
@@ -45,13 +48,31 @@ void main() {
         final menu = tester.getCenter(find.text('Профиль'));
         expect(menu.dx < 100, size.width >= 1000);
 
-        await tester.ensureVisible(find.text('Алишер'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Алишер'));
-        await tester.pumpAndSettle();
-        expect(find.byType(MasterScreen), findsOneWidget);
+        Future<void> open(Finder finder, Type screen) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+          expect(find.byType(screen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+
+        await open(find.text('Алишер'), MasterScreen);
         expect(find.text('Позвать мастера'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+
+        await open(find.text('Ванная под ключ'), WorkScreen);
+        expect(find.text('Хочу так же'), findsOneWidget);
+
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+        await open(find.text('Сантехник'), SearchScreen);
+        await open(find.byTooltip('Фильтры'), FiltersScreen);
+        await open(find.text('Есть фото до и после'), FiltersScreen);
+        await open(find.textContaining('Показать'), SearchScreen);
+        await open(find.textContaining('Работы,'), SearchScreen);
+        expect(find.text('Ванная под ключ'), findsOneWidget);
       });
     }
   });

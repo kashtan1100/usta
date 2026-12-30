@@ -19,6 +19,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int _tab = 0;
   int _stars = 4;
   int _step = 1;
+  int? _amount = 500000;
   bool _switch = true;
   bool _isMaster = true;
 
@@ -242,20 +243,31 @@ class _GalleryScreenState extends State<GalleryScreen> {
     ),
   );
 
-  Widget _fields() => const AppSection(
-    title: 'AppTextField, AppSearchField',
+  Widget _fields() => AppSection(
+    title: 'AppTextField, AppAmountField, AppSearchField, AppSearchButton',
     child: Column(
       spacing: AppSpacing.lg,
       children: [
-        AppSearchField(hint: 'Что нужно сделать?'),
-        AppTextField(label: 'Имя и фамилия', hint: 'hint'),
-        AppTextField(label: 'С ошибкой', errorText: 'errorText'),
-        AppTextField(
+        AppSearchButton(hint: 'AppSearchButton', onTap: () {}),
+        const AppSearchField(hint: 'Что нужно сделать?'),
+        const AppSearchField(hint: 'compact: true', compact: true),
+        AppAmountField(
+          label: 'Стоимость, сум',
+          value: _amount,
+          onChanged: (value) => setState(() => _amount = value),
+        ),
+        const AppTextField(label: 'Имя и фамилия', hint: 'hint'),
+        const AppTextField(label: 'С ошибкой', errorText: 'errorText'),
+        const AppTextField(
           label: 'Неактивное',
           hint: 'enabled: false',
           enabled: false,
         ),
-        AppTextField(label: 'Комментарий', hint: 'maxLines: 3', maxLines: 3),
+        const AppTextField(
+          label: 'Комментарий',
+          hint: 'maxLines: 3',
+          maxLines: 3,
+        ),
       ],
     ),
   );

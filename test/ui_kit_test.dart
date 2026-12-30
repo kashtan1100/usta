@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/gallery.dart';
+import 'package:usta/l10n/translations.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
 void main() {
@@ -53,6 +55,51 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('сумма: разряды, курсор, только цифры', (tester) async {
+    int? value;
+    rootBundle.clear();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          Translations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: Translations.supportedLocales,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => AppAmountField(
+              label: 'Сумма',
+              value: value,
+              onChanged: (next) => setState(() => value = next),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    TextEditingValue shown() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.value;
+    String plain() => shown().text.replaceAll(RegExp(r'\s'), ' ');
+
+    await tester.enterText(find.byType(TextField), '1500000');
+    expect(plain(), '1 500 000');
+    expect(value, 1500000);
+
+    // Вставили 2 после первой цифры: курсор остаётся за ней.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '12 500 000',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pump();
+    expect(plain(), '12 500 000');
+    expect(shown().selection.baseOffset, 2);
+
+    await tester.enterText(find.byType(TextField), 'abc');
+    expect(value, isNull);
+  });
+
   testWidgets('размеры как в макете, в том числе на компьютере', (
     tester,
   ) async {
@@ -66,6 +113,8 @@ void main() {
               AppButton(label: 'Кнопка', onPressed: () {}),
               AppChip(label: 'Чип', selected: true, onTap: () {}),
               const AppSearchField(hint: 'Поиск'),
+              const AppSearchField(hint: 'Поиск', compact: true),
+              AppSearchButton(hint: 'Поиск', onTap: () {}),
               const Stack(children: [AppImage('bathroom', height: 100)]),
             ],
           ),
@@ -75,7 +124,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(AppButton)).height, 52);
     expect(tester.getSize(find.byType(AppChip)).height, 44);
-    expect(tester.getSize(find.byType(AppSearchField)).height, 52);
+    expect(tester.getSize(find.byType(AppSearchField).first).height, 52);
+    expect(tester.getSize(find.byType(AppSearchField).last).height, 44);
+    expect(tester.getSize(find.byType(AppSearchButton)).height, 52);
     expect(tester.getSize(find.byType(AppImage)), const Size(800, 100));
     debugDefaultTargetPlatformOverride = null;
   });

@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/photo_cover.dart';
 import 'collection_card.dart';
-import 'master_cover.dart';
 import 'master_summary.dart';
 import 'review_card.dart';
 import 'works_section.dart';
@@ -53,10 +53,9 @@ class MasterScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MasterCover(
-          image: master.cover,
-          height: coverHeight,
+        PhotoCover(
           buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+          child: AppImage(master.cover, height: coverHeight, radius: 0),
         ),
         ColoredBox(
           color: AppColors.surface,
@@ -88,10 +87,9 @@ class MasterScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    MasterCover(
-                      image: master.cover,
-                      height: 220,
+                    PhotoCover(
                       buttonsTop: AppSpacing.page,
+                      child: AppImage(master.cover, height: 220, radius: 0),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -139,7 +137,7 @@ class _MasterDetails extends StatelessWidget {
             ],
           ),
         ),
-        WorksSection(works: master.works),
+        WorksSection(master: master),
         AppSection(
           title: t('master.reviews'),
           actionLabel: t('master.allReviews', {'count': master.reviewsCount}),

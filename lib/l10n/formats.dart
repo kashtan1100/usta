@@ -16,6 +16,16 @@ extension Formats on Translations {
     return format.format(value);
   }
 
+  /// 1500000 → «1 500 000», всегда целиком. Для полей ввода.
+  String number(int value) =>
+      NumberFormat.decimalPattern(locale.languageCode).format(value);
+
+  /// 500000 → «500 тыс.», 1500000 → «1,5 млн». Для чипов.
+  /// Если коротко точно не записать, остаётся целиком: «123 456».
+  String shortAmount(int value) => RegExp(r'^\d{1,3}0*$').hasMatch('$value')
+      ? NumberFormat.compact(locale: locale.languageCode).format(value)
+      : number(value);
+
   /// Меньше суток показываем в часах, иначе в днях.
   String term(Duration value) => value.inDays > 0
       ? this('common.days', {'count': value.inDays})

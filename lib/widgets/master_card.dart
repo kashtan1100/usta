@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../../l10n/formats.dart';
-import '../../l10n/translations.dart';
-import '../../models/master.dart';
-import '../../ui_kit/ui_kit.dart';
-import '../../widgets/master_avatar.dart';
+import '../l10n/formats.dart';
+import '../l10n/translations.dart';
+import '../models/master.dart';
+import '../models/work.dart';
+import '../ui_kit/ui_kit.dart';
+import 'master_avatar.dart';
 
+/// Карточка мастера в каталоге и в поиске.
 class MasterCard extends StatelessWidget {
-  const MasterCard({super.key, required this.master, required this.onTap});
+  const MasterCard({
+    super.key,
+    required this.master,
+    required this.onTap,
+    this.similarWorks,
+  });
 
   final Master master;
+
+  /// Работы, подходящие под запрос. Их фото показываются первыми.
+  final List<Work>? similarWorks;
   final VoidCallback onTap;
 
   @override
@@ -17,6 +27,8 @@ class MasterCard extends StatelessWidget {
     final t = context.t;
     final works = t('common.works', {'count': master.worksCount});
     final reviews = t('common.reviews', {'count': master.reviewsCount});
+    final similar = similarWorks;
+    final photos = {...?similar, ...master.works}.take(3);
 
     return AppCard(
       onTap: onTap,
@@ -32,7 +44,7 @@ class MasterCard extends StatelessWidget {
           Row(
             spacing: AppSpacing.xs,
             children: [
-              for (final work in master.works.take(3))
+              for (final work in photos)
                 Expanded(
                   child: AppImage(
                     work.image,
@@ -45,7 +57,14 @@ class MasterCard extends StatelessWidget {
           Row(
             spacing: AppSpacing.sm,
             children: [
-              Expanded(child: Text('$works, $reviews', style: AppText.caption)),
+              Expanded(
+                child: Text(
+                  similar == null
+                      ? '$works, $reviews'
+                      : t('search.similar', {'count': similar.length}),
+                  style: AppText.caption,
+                ),
+              ),
               Text(
                 t('common.priceFrom', {'price': t.amount(master.priceFrom)}),
                 style: AppText.captionStrong,

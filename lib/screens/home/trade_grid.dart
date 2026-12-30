@@ -4,11 +4,9 @@ import '../../l10n/translations.dart';
 import '../../models/trade.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Плитки профессий. Подсвечена та, что сейчас в поиске, без поиска: «Все».
+/// Плитки профессий, каждая открывает поиск. Подсвечена «Все», как в макете.
 class TradeGrid extends StatelessWidget {
-  const TradeGrid({super.key, required this.query, required this.onSelected});
-
-  final String query;
+  const TradeGrid({super.key, required this.onSelected});
 
   /// null значит «Все».
   final ValueChanged<Trade?> onSelected;
@@ -34,13 +32,12 @@ class TradeGrid extends StatelessWidget {
             _TradeTile(
               icon: trade.icon,
               label: t(trade.labelKey),
-              selected: query == t(trade.labelKey),
               onTap: () => onSelected(trade),
             ),
           _TradeTile(
             icon: AppIcons.more,
             label: t('common.all'),
-            selected: query.isEmpty,
+            highlighted: true,
             onTap: () => onSelected(null),
           ),
         ],
@@ -53,22 +50,21 @@ class _TradeTile extends StatelessWidget {
   const _TradeTile({
     required this.icon,
     required this.label,
-    required this.selected,
     required this.onTap,
+    this.highlighted = false,
   });
 
   final AppIcons icon;
   final String label;
-  final bool selected;
   final VoidCallback onTap;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      selected: selected,
       child: Material(
-        color: selected ? AppColors.primaryLight : AppColors.surface,
+        color: highlighted ? AppColors.primaryLight : AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -83,8 +79,8 @@ class _TradeTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.tiny.copyWith(
-                  color: selected ? AppColors.primaryDark : AppColors.ink,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: highlighted ? AppColors.primaryDark : AppColors.ink,
+                  fontWeight: highlighted ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ],
