@@ -1,0 +1,172 @@
+{
+  "common": {
+    "back": "Назад",
+    "continue": "Продолжить",
+    "save": "Сохранить",
+    "add": "Добавить",
+    "all": "Все",
+    "more": "Ещё",
+    "other": "Другое",
+    "photo": "Фото",
+    "before": "До",
+    "after": "После",
+    "today": "Сегодня",
+    "yesterday": "вчера",
+    "tomorrow": "Завтра",
+    "share": "Поделиться",
+    "priceFrom": "от {price} сум",
+    "price": "{price} сум",
+    "works": "{count, plural, one {# работа} few {# работы} many {# работ} other {# работы}}",
+    "reviews": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}",
+    "years": "{count, plural, one {# год} few {# года} many {# лет} other {# года}}",
+    "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "hours": "{count, plural, one {# час} few {# часа} many {# часов} other {# часа}}"
+  },
+  "nav": {
+    "home": "Главная",
+    "favorites": "Избранное",
+    "chats": "Чаты",
+    "profile": "Профиль"
+  },
+  "trade": {
+    "plumber": "Сантехник",
+    "electrician": "Электрик",
+    "finishing": "Отделка",
+    "tiling": "Плитка",
+    "furniture": "Мебель",
+    "climate": "Климат",
+    "welding": "Сварка"
+  },
+  "home": {
+    "searchPlaceholder": "Что нужно сделать?",
+    "nearby": "Мастера рядом"
+  },
+  "master": {
+    "experience": "опыта",
+    "call": "Позвонить",
+    "message": "Написать",
+    "request": "Позвать мастера",
+    "collections": "Коллекции",
+    "allWorks": "Все работы",
+    "newest": "Новые",
+    "reviews": "Отзывы",
+    "allReviews": "Все {count}",
+    "addFavorite": "В избранное"
+  },
+  "work": {
+    "withMaterials": "работа с материалом",
+    "duration": "от замера до сдачи",
+    "done": "Что сделано",
+    "author": "Кто делал",
+    "moreFrom": "Ещё из коллекции «{collection}»",
+    "wantSame": "Хочу так же"
+  },
+  "field": {
+    "fullName": "Имя и фамилия",
+    "trade": "Профессия",
+    "district": "Район",
+    "priceFrom": "Цена от, сум",
+    "phone": "Номер телефона",
+    "title": "Название",
+    "collection": "Коллекция",
+    "cost": "Стоимость, сум",
+    "term": "Срок",
+    "address": "Адрес",
+    "comment": "Комментарий"
+  },
+  "profile": {
+    "title": "Мой профиль",
+    "preview": "Так вас видят клиенты",
+    "about": "О себе",
+    "myWorks": "Мои работы"
+  },
+  "newWork": {
+    "title": "Новая работа",
+    "addPhoto": "Добавить ещё фото",
+    "newCollection": "Новая",
+    "publish": "Выложить работу"
+  },
+  "role": {
+    "title": "Кто вы?",
+    "hint": "Роль можно сменить позже в профиле",
+    "client": "Я клиент",
+    "clientHint": "Ищу мастера для дома",
+    "master": "Я мастер",
+    "masterHint": "Показываю свои работы"
+  },
+  "login": {
+    "title": "Вход",
+    "hint": "Пришлём код в СМС. Пароль не нужен.",
+    "terms": "Получая код, вы принимаете <link>условия сервиса</link>",
+    "getCode": "Получить код",
+    "codeTitle": "Код из СМС",
+    "codeSent": "Отправили на {phone}",
+    "resendIn": "Новый код можно запросить через {time}",
+    "submit": "Войти"
+  },
+  "masterForm": {
+    "title": "Анкета мастера",
+    "trades": "Чем занимаетесь?",
+    "experience": "Сколько лет опыта?",
+    "expUnder1": "До года",
+    "expOver9": "9 и больше",
+    "districts": "Где работаете",
+    "next": "Дальше: добавить работы"
+  },
+  "search": {
+    "masters": "Мастера, {count}",
+    "works": "Работы, {count}",
+    "similar": "{count, plural, one {# похожая работа} few {# похожие работы} many {# похожих работ} other {# похожей работы}}",
+    "removeFilter": "Убрать фильтр {name}"
+  },
+  "filters": {
+    "title": "Фильтры",
+    "anyTrade": "Любая",
+    "allDistricts": "Все районы",
+    "min": "Минимум",
+    "max": "Максимум",
+    "upTo": "До {price}",
+    "rating": "Рейтинг",
+    "anyRating": "Любой",
+    "ratingFrom": "От {rating}",
+    "beforeAfter": "Есть фото до и после",
+    "freeThisWeek": "Свободен на этой неделе",
+    "reset": "Сбросить",
+    "show": "Показать {count}"
+  },
+  "chat": {
+    "online": "в сети",
+    "aboutWork": "Вы спрашиваете о работе",
+    "placeholder": "Сообщение",
+    "send": "Отправить",
+    "callLog": "Звонок, {duration}"
+  },
+  "call": {
+    "microphone": "Микрофон",
+    "speaker": "Динамик",
+    "chat": "Чат",
+    "end": "Завершить"
+  },
+  "order": {
+    "title": "Заявка мастеру",
+    "what": "Что нужно сделать",
+    "current": "Как сейчас",
+    "when": "Когда",
+    "thisWeek": "На неделе",
+    "notUrgent": "Не срочно",
+    "time": "Во сколько",
+    "submit": "Отправить заявку"
+  },
+  "review": {
+    "title": "Отзыв о работе",
+    "question": "Как прошла работа?",
+    "liked": "Что понравилось",
+    "onTime": "В срок",
+    "clean": "Чисто",
+    "fairPrice": "Честная цена",
+    "polite": "Вежливый",
+    "quality": "Качество",
+    "resultPhoto": "Фото результата",
+    "submit": "Отправить отзыв"
+  }
+}
