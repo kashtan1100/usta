@@ -20,6 +20,8 @@ class AppChip extends StatelessWidget {
 
   final String label;
   final bool selected;
+
+  /// null: выбрать нельзя.
   final VoidCallback? onTap;
 
   @override
@@ -102,6 +104,8 @@ ButtonStyle _chipStyle({
 }) => FilledButton.styleFrom(
   backgroundColor: background,
   foregroundColor: foreground,
+  disabledBackgroundColor: AppColors.track,
+  disabledForegroundColor: AppColors.textSecondary,
   minimumSize: const Size(0, AppSizes.touch),
   padding: padding,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

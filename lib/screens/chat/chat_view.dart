@@ -9,6 +9,7 @@ import '../../models/chat.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
 import '../../widgets/photo_picker.dart';
+import '../../widgets/work_row.dart';
 import '../call/call_screen.dart';
 import '../work/work_screen.dart';
 import 'message_bubble.dart';
@@ -100,36 +101,7 @@ class _ChatViewState extends State<ChatView> {
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.md),
           onTap: _openWork,
-          child: Row(
-            spacing: AppSpacing.lg,
-            children: [
-              SizedBox(
-                width: 60,
-                child: AppImage(
-                  work.image,
-                  height: 60,
-                  radius: AppRadius.image,
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t('chat.aboutWork'), style: AppText.small),
-                    Text(
-                      work.title,
-                      style: AppText.button.copyWith(color: AppColors.ink),
-                    ),
-                  ],
-                ),
-              ),
-              const AppIcon(
-                AppIcons.next,
-                size: 20,
-                color: AppColors.textSecondary,
-              ),
-            ],
-          ),
+          child: WorkRow(work: work, caption: t('chat.aboutWork')),
         ),
       if (messages.isEmpty)
         AppEmpty(

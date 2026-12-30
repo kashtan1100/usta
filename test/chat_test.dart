@@ -279,7 +279,7 @@ void main() {
     await tap(tester, find.text('Завершить'));
   });
 
-  testWidgets('себе не звонят и не пишут', (tester) async {
+  testWidgets('себе не звонят, не пишут и не шлют заявок', (tester) async {
     session
       ..phone = '901234567'
       ..masterForm = const MasterForm(
@@ -303,7 +303,7 @@ void main() {
     await start(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
     await openMaster(tester, 'Шерзод Каримов');
-    for (final label in ['Позвонить', 'Написать']) {
+    for (final label in ['Позвонить', 'Написать', 'Позвать мастера']) {
       expect(
         tester
             .widget<AppButton>(find.widgetWithText(AppButton, label))
@@ -311,5 +311,14 @@ void main() {
         isNull,
       );
     }
+    await tester.ensureVisible(find.text('Душевая'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Душевая'));
+    expect(
+      tester
+          .widget<AppButton>(find.widgetWithText(AppButton, 'Хочу так же'))
+          .onPressed,
+      isNull,
+    );
   });
 }

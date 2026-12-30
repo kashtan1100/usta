@@ -33,6 +33,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Вкладки | `AppSegmented` |
 | Поле, под которым открываются варианты | `AppSelectField` |
 | Поле ввода, сумма, поиск | `AppTextField`, `AppAmountField`, `AppSearchField` |
+| Чипы, фото или звёзды в форме: подпись и ошибка | `AppField`, `AppErrorText` |
+| Прокрутить форму к полю с ошибкой | `scrollToField` |
 | Номер телефона с +998, код из СМС | `AppPhoneField`, `AppCodeField` |
 | Поле сообщения в чате | `AppMessageField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
@@ -65,7 +67,7 @@ flutter run -d chrome -t lib/gallery.dart
 
 ## Новый экран
 
-Файл `lib/screens/review/review_screen.dart`:
+Упрощённый экран отзыва (настоящий в `lib/screens/review/review_screen.dart`):
 
 ```dart
 import 'package:flutter/material.dart';

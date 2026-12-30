@@ -90,15 +90,7 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
     ].firstOrNull;
     if (firstError != null) {
       setState(() => _showErrors = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final field = firstError.currentContext;
-        if (field == null) return;
-        Scrollable.ensureVisible(
-          field,
-          alignment: 0.1,
-          duration: const Duration(milliseconds: 250),
-        );
-      });
+      scrollToField(firstError);
       return;
     }
 

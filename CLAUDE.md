@@ -26,10 +26,11 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/widgets/`: общие виджеты, которым нужны модели. `photo_picker.dart`: заглушка выбора фото
+- `lib/widgets/`: общие виджеты, которым нужны модели. `photo_picker.dart`: заглушка выбора фото, `photo_tiles.dart`: фото в формах
 - `lib/models/`: модели, `lib/data/test_data.dart`: тестовые данные
 - `lib/data/session.dart`: кто вошёл, роль, анкета и работы мастера (в памяти), `lib/data/catalog.dart`: мастера для главной и поиска, `lib/data/auth.dart`: заглушка СМС и проверки кода
-- `lib/data/chats.dart`: переписки (в памяти), `lib/data/test_chats.dart`: тестовые переписки, `lib/data/calls.dart`: заглушка звонка
+- `lib/data/reviews.dart`: отзывы пользователя (в памяти), `lib/data/catalog.dart` добавляет их мастерам и пересчитывает рейтинг
+- `lib/data/chats.dart`: переписки и отправленные заявки (в памяти), `lib/data/test_chats.dart`: тестовые переписки, `lib/data/calls.dart`: заглушка звонка
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales/ru.json`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда
@@ -58,7 +59,7 @@
 | Чаты | `Chats.html` | да |
 | Чат | `Chat.html` | да |
 | Звонок | `Call.html` | да |
-| Заявка | `Order.html` | нет |
-| Отзыв | `Review.html` | нет |
+| Заявка | `Order.html` | да |
+| Отзыв | `Review.html` | да |
 
 `Style.html` и `Logo.html` это справка по стилю и логотипу, экранов для них не нужно.

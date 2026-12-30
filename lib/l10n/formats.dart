@@ -75,14 +75,19 @@ extension Formats on Translations {
 
   /// Заголовок дня в переписке: «Сегодня», «Вчера», «5 декабря».
   String day(DateTime value, {required DateTime now}) {
-    final language = locale.languageCode;
     return switch (_daysBetween(value, now)) {
       <= 0 => this('common.today'),
       1 => toBeginningOfSentenceCase(this('common.yesterday')),
-      _ when value.year == now.year => DateFormat.MMMMd(language).format(value),
-      _ => DateFormat.yMMMMd(language).format(value),
+      _ => date(value, now: now),
     };
   }
+
+  /// «5 декабря», а если год другой, «5 декабря 2025 г.»
+  String date(DateTime value, {required DateTime now}) =>
+      (value.year == now.year
+              ? DateFormat.MMMMd(locale.languageCode)
+              : DateFormat.yMMMMd(locale.languageCode))
+          .format(value);
 
   /// Календарных дней от [value] до [now]. UTC, чтобы не мешал перевод часов.
   int _daysBetween(DateTime value, DateTime now) => DateTime.utc(

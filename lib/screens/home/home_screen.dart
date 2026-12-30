@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
+import '../../data/reviews.dart';
 import '../../data/session.dart';
 import '../../data/test_data.dart';
 import '../../l10n/translations.dart';
@@ -120,9 +121,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(context.t('home.nearby'), style: AppText.title),
             ),
             const SizedBox(height: AppSpacing.lg),
-            // Мастер выложил работу или поменял профиль: каталог обновляется.
+            // Мастер выложил работу, поменял профиль или получил отзыв:
+            // каталог обновляется.
             ListenableBuilder(
-              listenable: session,
+              listenable: Listenable.merge([session, reviews]),
               builder: (context, _) => AppGrid(
                 minItemWidth: 330,
                 gap: AppSpacing.lg,

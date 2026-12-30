@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
+import '../../data/reviews.dart';
 import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -38,7 +39,17 @@ class _SearchScreenState extends State<SearchScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // Отзыв оставили, не закрывая поиск: рейтинг в карточке меняется.
+    reviews.addListener(_onReviews);
+  }
+
+  void _onReviews() => setState(() {});
+
+  @override
   void dispose() {
+    reviews.removeListener(_onReviews);
     _query.dispose();
     super.dispose();
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/photo_picker.dart';
+import '../../widgets/photo_tiles.dart';
 
 /// Фото новой работы: «До», «После» и сколько угодно ещё.
 /// Нажатие на фото меняет его, крестик убирает.
@@ -26,13 +27,10 @@ class PhotosField extends StatelessWidget {
   final ValueChanged<List<String>> onMore;
   final String? errorText;
 
-  Future<void> _pick(
-    BuildContext context,
-    ValueChanged<String> onPicked,
-  ) async {
+  Future<void> _addMore(BuildContext context) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final photo = await pickPhoto(context);
-    if (photo != null && context.mounted) onPicked(photo);
+    if (photo != null && context.mounted) onMore([...more, photo]);
   }
 
   @override
@@ -47,11 +45,10 @@ class PhotosField extends StatelessWidget {
           minItemWidth: 300,
           minColumns: 2,
           children: [
-            _tile(context, t('common.before'), before, onBefore),
-            _tile(context, t('common.after'), after, onAfter, accent: true),
+            _tile(t('common.before'), before, onBefore),
+            _tile(t('common.after'), after, onAfter, accent: true),
             for (final (index, photo) in more.indexed)
               _tile(
-                context,
                 null,
                 photo,
                 (picked) => onMore([
@@ -62,72 +59,30 @@ class PhotosField extends StatelessWidget {
               ),
           ],
         ),
-        if (errorText != null)
-          Text(
-            errorText,
-            style: AppText.small.copyWith(color: AppColors.danger),
-          ),
+        if (errorText != null) AppErrorText(errorText),
         AppButton(
           label: t('newWork.addPhoto'),
           kind: AppButtonKind.secondary,
           icon: AppIcons.plus,
-          onPressed: () => _pick(context, (photo) => onMore([...more, photo])),
+          onPressed: () => _addMore(context),
         ),
       ],
     );
   }
 
   Widget _tile(
-    BuildContext context,
     String? label,
     String? photo,
     ValueChanged<String?> onChanged, {
     bool accent = false,
-  }) {
-    final t = context.t;
-    void pick() => _pick(context, onChanged);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 172 как в макете, на широком экране выше.
-        final height = constraints.maxWidth.clamp(140.0, 240.0);
-        if (photo == null) {
-          return AppPhotoButton(
-            label: label ?? t('common.photo'),
-            height: height,
-            onTap: pick,
-          );
-        }
-        return Stack(
-          children: [
-            AppImageButton(
-              photo,
-              label: label ?? t('common.photo'),
-              height: height,
-              onTap: pick,
-            ),
-            if (label != null)
-              Positioned(
-                left: AppSpacing.md,
-                bottom: AppSpacing.lg,
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: AppPhotoLabel(label, accent: accent),
-                  ),
-                ),
-              ),
-            Positioned(
-              right: AppSpacing.sm,
-              top: AppSpacing.sm,
-              child: AppIconButton(
-                icon: AppIcons.close,
-                label: t('newWork.removePhoto'),
-                onPressed: () => onChanged(null),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  }) => LayoutBuilder(
+    builder: (context, constraints) => PhotoTile(
+      photo: photo,
+      label: label,
+      accent: accent,
+      // 172 как в макете, на широком экране выше.
+      height: constraints.maxWidth.clamp(140.0, 240.0),
+      onChanged: onChanged,
+    ),
+  );
 }

@@ -5,6 +5,7 @@ import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
+import 'package:usta/data/reviews.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
@@ -16,7 +17,9 @@ import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
+import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/profile/profile_screen.dart';
+import 'package:usta/screens/review/review_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
@@ -57,6 +60,7 @@ void main() {
         session.signOut();
         calls.end();
         chats.reset();
+        reviews.reset();
 
         await tester.pumpWidget(const UstaApp());
         await tester.pumpAndSettle();
@@ -80,6 +84,41 @@ void main() {
 
         await open(find.text('Ванная под ключ'), WorkScreen);
         expect(find.text('Хочу так же'), findsOneWidget);
+
+        // Заявка с ошибками, потом заполненная, и отзыв о ней.
+        await open(find.text('Хочу так же'), OrderScreen);
+        await open(find.text('Отправить заявку'), OrderScreen);
+        expect(find.text('Выберите удобное время'), findsOneWidget);
+        await tester.enterText(
+          find.byType(TextField).first,
+          'Ванная под ключ, 5 м². Трубы старые, нужна замена.',
+        );
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Чиланзар, 9-й квартал, дом 12, квартира 45, подъезд 3',
+        );
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 2; i++) {
+          await open(find.byType(AppPhotoButton), OrderScreen);
+          await open(find.byType(AppImageButton).last, OrderScreen);
+        }
+        await open(find.text('Завтра'), OrderScreen);
+        await open(find.text('9–12'), OrderScreen);
+        await open(find.text('Отправить заявку'), ChatScreen);
+        await open(find.text('Оставить отзыв'), ReviewScreen);
+        await open(find.text('Отправить отзыв'), ReviewScreen);
+        expect(find.text('Поставьте оценку'), findsOneWidget);
+        await open(find.bySemanticsLabel('4/5'), ReviewScreen);
+        for (final tag in ['В срок', 'Чисто', 'Качество']) {
+          await open(find.text(tag), ReviewScreen);
+        }
+        await open(find.byType(AppPhotoButton), ReviewScreen);
+        await open(find.byType(AppImageButton).last, ReviewScreen);
+        await open(find.text('Отправить отзыв'), MasterScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), ChatScreen);
+        expect(find.text('Отзыв отправлен'), findsOneWidget);
 
         tester
             .state<NavigatorState>(find.byType(Navigator))

@@ -4,8 +4,10 @@ import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/chat.dart';
 import '../../ui_kit/ui_kit.dart';
+import 'order_bubble.dart';
 
-/// Сообщение в переписке: своё справа, мастера слева, звонок по центру.
+/// Сообщение в переписке: своё справа, мастера слева, звонок по центру,
+/// заявка карточкой.
 class MessageBubble extends StatelessWidget {
   const MessageBubble(this.message, {super.key});
 
@@ -18,18 +20,8 @@ class MessageBubble extends StatelessWidget {
     final side = message.fromMe ? Alignment.centerRight : Alignment.centerLeft;
 
     return switch (message) {
-      TextMessage(:final text) => LayoutBuilder(
-        builder: (context, constraints) => Align(
-          alignment: side,
-          child: ConstrainedBox(
-            // Как в макете: 280 из 358.
-            constraints: BoxConstraints(
-              maxWidth: constraints.maxWidth * 280 / 358,
-            ),
-            child: _text(text, time),
-          ),
-        ),
-      ),
+      TextMessage(:final text) => _aside(side, _text(text, time)),
+      OrderMessage(:final order) => _aside(side, OrderBubble(order)),
       PhotoMessage(:final photo) => Align(
         alignment: side,
         child: Semantics(
@@ -61,6 +53,17 @@ class MessageBubble extends StatelessWidget {
       ),
     };
   }
+
+  /// Не на всю ширину, как в макете: 280 из 358.
+  Widget _aside(Alignment side, Widget child) => LayoutBuilder(
+    builder: (context, constraints) => Align(
+      alignment: side,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 280 / 358),
+        child: child,
+      ),
+    ),
+  );
 
   Widget _text(String text, String time) {
     final fromMe = message.fromMe;

@@ -226,6 +226,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       children: [
         AppChipRow(
           children: [
+            const AppChip(label: 'onTap: null', selected: false, onTap: null),
             for (final day in ['Сегодня', 'Завтра', 'На неделе', 'Не срочно'])
               AppChip(
                 label: day,
@@ -255,7 +256,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Widget _fields() => AppSection(
     title:
-        'AppTextField, AppAmountField, AppSelectField, AppPhoneField, '
+        'AppTextField, AppField, AppAmountField, AppSelectField, AppPhoneField, '
         'AppCodeField, AppSearchField, AppSearchButton, AppMessageField',
     child: Column(
       spacing: AppSpacing.lg,
@@ -283,6 +284,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
               AppChip(label: 'Сантехник', selected: true, onTap: () {}),
             ],
           ),
+        ),
+        AppField(
+          label: 'AppField',
+          errorText: 'errorText',
+          child: AppPhotoButton(label: 'Фото', onTap: () {}),
         ),
         AppPhoneField(label: 'Номер телефона', onChanged: (_) {}),
         AppCodeField(label: 'Код из СМС', controller: _code),

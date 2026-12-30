@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/session.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
@@ -13,6 +14,7 @@ import '../../widgets/master_avatar.dart';
 import '../../widgets/photo_cover.dart';
 import '../../widgets/work_card.dart';
 import '../master/master_screen.dart';
+import '../order/order_screen.dart';
 import 'work_photos.dart';
 
 /// Страница одной работы.
@@ -30,8 +32,13 @@ class WorkScreen extends StatelessWidget {
     final isDesktop = AppLayout.of(context).isDesktop;
     final wantButton = AppButton(
       label: context.t('work.wantSame'),
-      // TODO: заявка мастеру (Order.html).
-      onPressed: () {},
+      onPressed: session.isOwn(master)
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OrderScreen(master: master, work: work),
+              ),
+            ),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

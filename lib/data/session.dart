@@ -78,6 +78,10 @@ class Session extends ChangeNotifier {
     );
   }
 
+  /// Это страница самого вошедшего мастера: себе не звонят, не пишут
+  /// и заявок не отправляют.
+  bool isOwn(Master master) => master.id == ownMaster?.id;
+
   void signOut() {
     role = null;
     phone = null;

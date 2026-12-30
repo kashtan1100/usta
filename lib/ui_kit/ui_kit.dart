@@ -16,6 +16,7 @@ export 'components/app_card.dart';
 export 'components/app_code_field.dart';
 export 'components/app_chips.dart';
 export 'components/app_empty.dart';
+export 'components/app_field.dart';
 export 'components/app_icon.dart';
 export 'components/app_icon_button.dart';
 export 'components/app_image.dart';

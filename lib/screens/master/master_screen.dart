@@ -3,10 +3,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/catalog.dart';
+import '../../data/reviews.dart';
+import '../../data/session.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/photo_cover.dart';
+import '../order/order_screen.dart';
 import 'collection_card.dart';
 import 'master_summary.dart';
 import 'review_card.dart';
@@ -22,12 +26,29 @@ class MasterScreen extends StatelessWidget {
   final Master master;
 
   @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: reviews,
+    builder: (context, _) => _MasterPage(master: currentMaster(master)),
+  );
+}
+
+class _MasterPage extends StatelessWidget {
+  const _MasterPage({required this.master});
+
+  final Master master;
+
+  @override
   Widget build(BuildContext context) {
     final isDesktop = AppLayout.of(context).isDesktop;
     final requestButton = AppButton(
       label: context.t('master.request'),
-      // TODO: заявка мастеру (Order.html).
-      onPressed: () {},
+      onPressed: session.isOwn(master)
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OrderScreen(master: master),
+              ),
+            ),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

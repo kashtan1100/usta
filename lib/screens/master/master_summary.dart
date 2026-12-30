@@ -21,8 +21,7 @@ class MasterSummary extends StatelessWidget {
     final t = context.t;
     final rating = master.rating;
     final experience = t.masterExperience(master);
-    // Мастер смотрит на свою страницу: самому себе не звонят и не пишут.
-    final isOwn = master.id == session.ownMaster?.id;
+    final isOwn = session.isOwn(master);
     final stats = [
       if (rating != null)
         AppStat(

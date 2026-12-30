@@ -60,6 +60,38 @@ class Master {
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);
 
+  /// Мастер вместе с отзывами [added], они встают первыми.
+  ///
+  /// Рейтинг это среднее всех оценок: прежние [reviewsCount] штук со средним
+  /// [rating] и новые. Без новых отзывов ничего не меняется.
+  Master withReviews(List<Review> added) {
+    if (added.isEmpty) return this;
+    final count = reviewsCount + added.length;
+    final sum = added.fold(
+      (rating ?? 0) * reviewsCount,
+      (sum, review) => sum + review.stars,
+    );
+    return Master(
+      id: id,
+      name: name,
+      trades: trades,
+      rating: sum / count,
+      district: district,
+      priceFrom: priceFrom,
+      reviewsCount: count,
+      about: about,
+      cover: cover,
+      collections: collections,
+      works: works,
+      reviews: [...added, ...reviews],
+      searchWords: searchWords,
+      freeThisWeek: freeThisWeek,
+      online: online,
+      experienceYears: experienceYears,
+      experience: experience,
+    );
+  }
+
   bool worksIn(String district) => this.district
       .split(',')
       .any((own) => own.trim().toLowerCase() == district.toLowerCase());
