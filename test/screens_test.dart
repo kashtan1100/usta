@@ -3,7 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
+import 'package:usta/data/calls.dart';
+import 'package:usta/data/chats.dart';
 import 'package:usta/data/session.dart';
+import 'package:usta/screens/call/call_screen.dart';
+import 'package:usta/screens/chat/chat_screen.dart';
+import 'package:usta/screens/chat/chat_view.dart';
+import 'package:usta/screens/chats/chats_screen.dart';
+import 'package:usta/screens/home/home_screen.dart';
 import 'package:usta/screens/login/code_screen.dart';
 import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
@@ -48,6 +55,8 @@ void main() {
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         rootBundle.clear();
         session.signOut();
+        calls.end();
+        chats.reset();
 
         await tester.pumpWidget(const UstaApp());
         await tester.pumpAndSettle();
@@ -87,6 +96,38 @@ void main() {
             .state<NavigatorState>(find.byType(Navigator))
             .popUntil((route) => route.isFirst);
         await tester.pumpAndSettle();
+        await open(find.text('Чаты'), ChatsScreen);
+        await open(find.text('Алишер'), ChatView);
+        await tester.enterText(
+          find.byType(TextField),
+          'Да, подойдёт. Дом 12, квартира 45, код от подъезда 1234, '
+          'позвоните, пожалуйста, за полчаса.',
+        );
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Отправить'), ChatView);
+        await open(find.byTooltip('Позвонить'), CallScreen);
+        await open(find.text('Микрофон'), CallScreen);
+        await open(find.text('Динамик'), CallScreen);
+        await open(find.text('Чат'), ChatScreen);
+        await open(find.byTooltip('Назад'), CallScreen);
+        await open(find.text('Завершить'), ChatView);
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+        await open(find.text('Главная'), HomeScreen);
+
+        // Новая переписка и пустой список.
+        await open(find.text('Жасур'), MasterScreen);
+        await open(find.text('Написать'), ChatScreen);
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        chats.reset([]);
+        await tester.pumpAndSettle();
+        await open(find.text('Чаты'), ChatsScreen);
+        await open(find.text('Найти мастера'), HomeScreen);
+
         await open(find.text('Профиль'), RoleScreen);
         await open(find.text('Продолжить'), PhoneScreen);
         await open(find.text('Получить код'), PhoneScreen);

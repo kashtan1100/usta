@@ -198,29 +198,9 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        spacing: AppSpacing.sm,
-        children: [
-          const AppIcon(
-            AppIcons.search,
-            size: 42,
-            color: AppColors.textSecondary,
-          ),
-          Text(
-            context.t('search.empty'),
-            style: AppText.section,
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            context.t('search.emptyHint'),
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppEmpty(
+    icon: AppIcons.search,
+    title: context.t('search.empty'),
+    hint: context.t('search.emptyHint'),
+  );
 }

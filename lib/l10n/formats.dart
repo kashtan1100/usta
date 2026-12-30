@@ -42,13 +42,52 @@ extension Formats on Translations {
     return '$text';
   }
 
-  /// 42 секунды → «0:42»
-  String clock(Duration value) =>
-      '${value.inMinutes}:'
+  /// 42 секунды → «0:42», с [padded] «00:42».
+  String clock(Duration value, {bool padded = false}) =>
+      '${'${value.inMinutes}'.padLeft(padded ? 2 : 1, '0')}:'
       '${(value.inSeconds % 60).toString().padLeft(2, '0')}';
 
   /// Меньше суток показываем в часах, иначе в днях.
   String term(Duration value) => value.inDays > 0
       ? this('common.days', {'count': value.inDays})
       : this('common.hours', {'count': value.inHours});
+
+  /// Сколько говорили: «3 минуты», меньше минуты «42 секунды».
+  String callDuration(Duration value) => value.inMinutes > 0
+      ? this('common.minutes', {'count': value.inMinutes})
+      : this('common.seconds', {'count': value.inSeconds});
+
+  /// «14:32»
+  String time(DateTime value) =>
+      DateFormat.Hm(locale.languageCode).format(value);
+
+  /// Для списка чатов: «14:32», «вчера», «пн», «5 дек.», «05.12.2025».
+  String shortDate(DateTime value, {required DateTime now}) {
+    final language = locale.languageCode;
+    return switch (_daysBetween(value, now)) {
+      <= 0 => time(value),
+      1 => this('common.yesterday'),
+      < 7 => DateFormat.E(language).format(value),
+      _ when value.year == now.year => DateFormat.MMMd(language).format(value),
+      _ => DateFormat.yMd(language).format(value),
+    };
+  }
+
+  /// Заголовок дня в переписке: «Сегодня», «Вчера», «5 декабря».
+  String day(DateTime value, {required DateTime now}) {
+    final language = locale.languageCode;
+    return switch (_daysBetween(value, now)) {
+      <= 0 => this('common.today'),
+      1 => toBeginningOfSentenceCase(this('common.yesterday')),
+      _ when value.year == now.year => DateFormat.MMMMd(language).format(value),
+      _ => DateFormat.yMMMMd(language).format(value),
+    };
+  }
+
+  /// Календарных дней от [value] до [now]. UTC, чтобы не мешал перевод часов.
+  int _daysBetween(DateTime value, DateTime now) => DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(value.year, value.month, value.day)).inDays;
 }

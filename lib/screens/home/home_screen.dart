@@ -8,6 +8,7 @@ import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_card.dart';
+import '../chats/chats_screen.dart';
 import '../master/master_screen.dart';
 import '../profile/profile_screen.dart';
 import '../role/role_screen.dart';
@@ -16,16 +17,94 @@ import 'home_header.dart';
 import 'home_menu.dart';
 import 'trade_grid.dart';
 
-class HomeScreen extends StatelessWidget {
+/// Главная с меню. Каталог и чаты меняются на месте, меню остаётся видимым.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    void open(Widget screen) =>
-        Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => screen));
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-    final list = SingleChildScrollView(
+class _HomeScreenState extends State<HomeScreen> {
+  bool _isChats = false;
+
+  void _open(Widget screen) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  void _showChats(bool value) => setState(() => _isChats = value);
+
+  @override
+  Widget build(BuildContext context) {
+    // На компьютере меню слева, на телефоне и планшете внизу.
+    final sideMenu = AppLayout.of(context).isDesktop;
+    final menu = HomeMenu(
+      vertical: sideMenu,
+      current: _isChats ? HomeMenuItem.chats : HomeMenuItem.home,
+      onSelected: (item) => switch (item) {
+        HomeMenuItem.home => _showChats(false),
+        HomeMenuItem.chats => _showChats(true),
+        HomeMenuItem.profile => _open(
+          session.isMasterReady ? const ProfileScreen() : const RoleScreen(),
+        ),
+        HomeMenuItem.favorites => null,
+      },
+    );
+    // Обе части остаются в памяти: не теряются прокрутка и открытый чат.
+    final content = IndexedStack(
+      index: _isChats ? 1 : 0,
+      sizing: StackFit.expand,
+      children: [
+        _catalog(),
+        // Над чатами на компьютере стоит шапка, она уже учла отступ сверху.
+        MediaQuery.removePadding(
+          context: context,
+          removeTop: sideMenu,
+          child: ChatsScreen(onFindMaster: () => _showChats(false)),
+        ),
+      ],
+    );
+    // На компьютере шапка общая, иначе меню прыгало бы вверх и вниз.
+    final showHeader = sideMenu || !_isChats;
+
+    return PopScope(
+      // «Назад» на Android из чатов возвращает на главную.
+      canPop: !_isChats,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _showChats(false);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: showHeader
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          body: Column(
+            children: [
+              if (showHeader)
+                HomeHeader(
+                  city: testCity,
+                  onSearch: () => _open(const SearchScreen(autofocus: true)),
+                ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (sideMenu) menu,
+                    // С ключом содержимое переживает смену раскладки.
+                    Expanded(key: const ValueKey('content'), child: content),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: sideMenu ? null : menu,
+        ),
+      ),
+    );
+  }
+
+  Widget _catalog() {
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
       child: AppContent(
         child: Column(
@@ -33,7 +112,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             TradeGrid(
               onSelected: (trade) =>
-                  open(SearchScreen(filters: SearchFilters(trade: trade))),
+                  _open(SearchScreen(filters: SearchFilters(trade: trade))),
             ),
             const SizedBox(height: 24),
             Semantics(
@@ -52,47 +131,13 @@ class HomeScreen extends StatelessWidget {
                   for (final master in catalogMasters)
                     MasterCard(
                       master: master,
-                      onTap: () => open(MasterScreen(master: master)),
+                      onTap: () => _open(MasterScreen(master: master)),
                     ),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
-    // На компьютере меню слева, на телефоне и планшете внизу.
-    final sideMenu = AppLayout.of(context).isDesktop;
-    final menu = HomeMenu(
-      vertical: sideMenu,
-      onProfile: () => open(
-        session.isMasterReady ? const ProfileScreen() : const RoleScreen(),
-      ),
-    );
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: Column(
-          children: [
-            HomeHeader(
-              city: testCity,
-              onSearch: () => open(const SearchScreen(autofocus: true)),
-            ),
-            Expanded(
-              child: sideMenu
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        menu,
-                        Expanded(child: list),
-                      ],
-                    )
-                  : list,
-            ),
-          ],
-        ),
-        bottomNavigationBar: sideMenu ? null : menu,
       ),
     );
   }

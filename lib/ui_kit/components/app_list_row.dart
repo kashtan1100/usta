@@ -13,12 +13,16 @@ class AppListRow extends StatelessWidget {
     required this.subtitle,
     this.leading,
     this.trailing,
+    this.subtitleMaxLines,
   });
 
   final String title;
   final String subtitle;
   final Widget? leading;
   final Widget? trailing;
+
+  /// Если подпись может быть длинной. Лишнее заменит многоточие.
+  final int? subtitleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,14 @@ class AppListRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: AppText.name),
-              Text(subtitle, style: AppText.caption),
+              Text(
+                subtitle,
+                maxLines: subtitleMaxLines,
+                overflow: subtitleMaxLines == null
+                    ? null
+                    : TextOverflow.ellipsis,
+                style: AppText.caption,
+              ),
             ],
           ),
         ),

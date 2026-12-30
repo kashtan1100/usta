@@ -19,11 +19,14 @@ enum AppIcons {
   // Связь
   phone,
   chat,
+  chatFilled,
   send,
   microphone,
+  microphoneOff,
   speaker,
   // Меню и роли
   home,
+  homeOutline,
   profile,
   repair,
   // Профессии

@@ -30,4 +30,7 @@ abstract final class AppWidth {
 
   /// Анкета, фильтры, вход.
   static const form = 640.0;
+
+  /// Экран звонка: три кнопки рядом не должны разъезжаться.
+  static const call = 400.0;
 }

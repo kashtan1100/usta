@@ -25,6 +25,7 @@ const testMasters = [
     district: 'Чиланзар',
     priceFrom: 150000,
     freeThisWeek: true,
+    online: true,
     experienceYears: 9,
     reviewsCount: 126,
     about:

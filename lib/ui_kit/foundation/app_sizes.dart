@@ -45,6 +45,9 @@ abstract final class AppSizes {
   /// Кнопка и поле.
   static const control = 52.0;
 
+  /// Поле сообщения и кнопки в чате.
+  static const message = 48.0;
+
   /// Чип и кнопка с иконкой.
   static const touch = 44.0;
 }

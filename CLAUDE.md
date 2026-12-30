@@ -29,6 +29,7 @@
 - `lib/widgets/`: общие виджеты, которым нужны модели. `photo_picker.dart`: заглушка выбора фото
 - `lib/models/`: модели, `lib/data/test_data.dart`: тестовые данные
 - `lib/data/session.dart`: кто вошёл, роль, анкета и работы мастера (в памяти), `lib/data/catalog.dart`: мастера для главной и поиска, `lib/data/auth.dart`: заглушка СМС и проверки кода
+- `lib/data/chats.dart`: переписки (в памяти), `lib/data/test_chats.dart`: тестовые переписки, `lib/data/calls.dart`: заглушка звонка
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales/ru.json`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда
@@ -54,9 +55,9 @@
 | Анкета мастера | `MasterStep.html` | да |
 | Кабинет мастера | `Profile.html` | да |
 | Новая работа | `NewWork.html` | да |
-| Чаты | `Chats.html` | нет |
-| Чат | `Chat.html` | нет |
-| Звонок | `Call.html` | нет |
+| Чаты | `Chats.html` | да |
+| Чат | `Chat.html` | да |
+| Звонок | `Call.html` | да |
 | Заявка | `Order.html` | нет |
 | Отзыв | `Review.html` | нет |
 

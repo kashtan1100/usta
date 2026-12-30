@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../data/session.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
+import '../call/call_screen.dart';
+import '../chat/chat_screen.dart';
 
 /// Имя, показатели, описание и кнопки связи.
 class MasterSummary extends StatelessWidget {
@@ -18,6 +21,8 @@ class MasterSummary extends StatelessWidget {
     final t = context.t;
     final rating = master.rating;
     final experience = t.masterExperience(master);
+    // Мастер смотрит на свою страницу: самому себе не звонят и не пишут.
+    final isOwn = master.id == session.ownMaster?.id;
     final stats = [
       if (rating != null)
         AppStat(
@@ -65,13 +70,12 @@ class MasterSummary extends StatelessWidget {
         Row(
           spacing: AppSpacing.md,
           children: [
-            // TODO: звонок и чат пока без действия.
             Expanded(
               child: AppButton(
                 kind: AppButtonKind.secondary,
                 icon: AppIcons.phone,
                 label: t('master.call'),
-                onPressed: () {},
+                onPressed: isOwn ? null : () => openCall(context, master),
               ),
             ),
             Expanded(
@@ -79,7 +83,13 @@ class MasterSummary extends StatelessWidget {
                 kind: AppButtonKind.secondary,
                 icon: AppIcons.chat,
                 label: t('master.message'),
-                onPressed: () {},
+                onPressed: isOwn
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ChatScreen(master: master),
+                        ),
+                      ),
               ),
             ),
           ],

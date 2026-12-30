@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:usta/l10n/formats.dart';
 import 'package:usta/l10n/translations.dart';
 
@@ -32,6 +33,28 @@ void main() {
     });
     expect(t.word('common.works', 48), 'работ');
     expect(t.word('common.works', 31), 'работа');
+  });
+
+  test('время в чатах', () async {
+    await initializeDateFormatting('ru');
+    // Среда.
+    final now = DateTime(2026, 3, 4, 0, 30);
+    String short(DateTime date) => plain(t.shortDate(date, now: now));
+    String day(DateTime date) => plain(t.day(date, now: now));
+
+    expect(short(DateTime(2026, 3, 4, 0, 5)), '00:05');
+    expect(short(DateTime(2026, 3, 3, 23, 59)), 'вчера');
+    expect(short(DateTime(2026, 3, 2)), 'пн');
+    expect(short(DateTime(2026, 2, 25)), '25 февр.');
+    expect(short(DateTime(2025, 12, 5)), '05.12.2025');
+    expect(day(now), 'Сегодня');
+    expect(day(DateTime(2026, 3, 3)), 'Вчера');
+    expect(day(DateTime(2026, 3, 2)), '2 марта');
+    expect(day(DateTime(2025, 12, 5)), '5 декабря 2025 г.');
+
+    expect(t.callDuration(const Duration(minutes: 3, seconds: 9)), '3 минуты');
+    expect(t.callDuration(const Duration(seconds: 42)), '42 секунды');
+    expect(t.clock(const Duration(seconds: 42), padded: true), '00:42');
   });
 
   test('цены, рейтинг и сроки', () {

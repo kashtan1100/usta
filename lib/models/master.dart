@@ -20,6 +20,7 @@ class Master {
     required this.reviews,
     this.searchWords = const [],
     this.freeThisWeek = false,
+    this.online = false,
     this.experienceYears,
     this.experience,
   });
@@ -48,6 +49,9 @@ class Master {
   /// Другие названия профессии, по которым мастера тоже надо находить.
   final List<String> searchWords;
   final bool freeThisWeek;
+
+  /// Сейчас в сети.
+  final bool online;
 
   /// Опыт: точное число лет или вариант из анкеты.
   final int? experienceYears;

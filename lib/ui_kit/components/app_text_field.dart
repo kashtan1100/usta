@@ -403,6 +403,49 @@ class AppSearchField extends StatelessWidget {
   }
 }
 
+/// Поле сообщения на белой панели, 48. Растёт вместе с текстом.
+/// Enter отправляет, курсор остаётся в поле.
+class AppMessageField extends StatelessWidget {
+  const AppMessageField({
+    super.key,
+    required this.hint,
+    required this.controller,
+    required this.onSubmitted,
+    this.onChanged,
+  });
+
+  final String hint;
+  final TextEditingController controller;
+  final VoidCallback onSubmitted;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      minLines: 1,
+      maxLines: 4,
+      // С типом multiline Enter переносил бы строку.
+      keyboardType: TextInputType.text,
+      textInputAction: TextInputAction.send,
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: onChanged,
+      onEditingComplete: () {},
+      onSubmitted: (_) => onSubmitted(),
+      style: AppText.input,
+      decoration: _decoration(hint: hint).copyWith(
+        isDense: true,
+        fillColor: AppColors.background,
+        // 13 + строка 22 + 13 = высота 48.
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 13,
+        ),
+      ),
+    );
+  }
+}
+
 /// Выглядит как поле поиска, но это кнопка: открывает экран поиска.
 class AppSearchButton extends StatelessWidget {
   const AppSearchButton({super.key, required this.hint, required this.onTap});

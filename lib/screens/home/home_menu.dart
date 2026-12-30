@@ -3,32 +3,43 @@ import 'package:flutter/material.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 
+/// Пункты меню. Название берётся из переводов по имени.
+/// У открытого раздела иконка залита.
+enum HomeMenuItem {
+  home(AppIcons.homeOutline, AppIcons.home),
+  favorites(AppIcons.heart, AppIcons.heart),
+  chats(AppIcons.chat, AppIcons.chatFilled),
+  profile(AppIcons.profile, AppIcons.profile);
+
+  const HomeMenuItem(this.icon, this.selectedIcon);
+
+  final AppIcons icon;
+  final AppIcons selectedIcon;
+}
+
 /// Главное меню: внизу на телефоне, слева ([vertical]) на компьютере.
 class HomeMenu extends StatelessWidget {
-  const HomeMenu({super.key, required this.onProfile, this.vertical = false});
+  const HomeMenu({
+    super.key,
+    required this.current,
+    required this.onSelected,
+    this.vertical = false,
+  });
 
-  final VoidCallback onProfile;
+  final HomeMenuItem current;
+  final ValueChanged<HomeMenuItem> onSelected;
   final bool vertical;
-
-  static const _current = 'home';
-  static const _items = {
-    'home': AppIcons.home,
-    'favorites': AppIcons.heart,
-    'chats': AppIcons.chat,
-    'profile': AppIcons.profile,
-  };
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      for (final MapEntry(:key, value: icon) in _items.entries)
+      for (final item in HomeMenuItem.values)
         _MenuItem(
-          icon: icon,
-          label: context.t('nav.$key'),
-          selected: key == _current,
-          // TODO: чаты (Chats.html) и избранное (макета нет),
-          // пока не нажимаются.
-          onTap: key == 'profile' ? onProfile : null,
+          icon: item == current ? item.selectedIcon : item.icon,
+          label: context.t('nav.${item.name}'),
+          selected: item == current,
+          // TODO: избранное (макета нет), пока не нажимается.
+          onTap: item == HomeMenuItem.favorites ? null : () => onSelected(item),
         ),
     ];
 

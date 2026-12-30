@@ -23,10 +23,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
   bool _switch = true;
   bool _isMaster = true;
   final _code = TextEditingController(text: '481');
+  final _message = TextEditingController();
 
   @override
   void dispose() {
     _code.dispose();
+    _message.dispose();
     super.dispose();
   }
 
@@ -254,13 +256,20 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget _fields() => AppSection(
     title:
         'AppTextField, AppAmountField, AppSelectField, AppPhoneField, '
-        'AppCodeField, AppSearchField, AppSearchButton',
+        'AppCodeField, AppSearchField, AppSearchButton, AppMessageField',
     child: Column(
       spacing: AppSpacing.lg,
       children: [
         AppSearchButton(hint: 'AppSearchButton', onTap: () {}),
         const AppSearchField(hint: 'Что нужно сделать?'),
         const AppSearchField(hint: 'compact: true', compact: true),
+        AppCard(
+          child: AppMessageField(
+            hint: 'AppMessageField',
+            controller: _message,
+            onSubmitted: _message.clear,
+          ),
+        ),
         AppAmountField(
           label: 'Стоимость, сум',
           value: _amount,
@@ -327,7 +336,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _cards() => const AppSection(
-    title: 'AppCard, AppListRow, AppAvatar',
+    title: 'AppCard, AppListRow, AppAvatar, AppEmpty',
     child: Column(
       spacing: AppSpacing.md,
       children: [
@@ -340,6 +349,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           ),
         ),
         AppCard(
+          selected: true,
           child: AppListRow(
             leading: AppAvatar(name: 'Бахтиёр Тошев', tone: AppAvatarTone.blue),
             title: 'Бахтиёр Тошев',
@@ -354,6 +364,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
             subtitle: 'Плитка, Сергели',
             trailing: AppStars(4),
           ),
+        ),
+        AppEmpty(
+          icon: AppIcons.chat,
+          title: 'AppEmpty',
+          hint: 'Что делать дальше',
         ),
       ],
     ),

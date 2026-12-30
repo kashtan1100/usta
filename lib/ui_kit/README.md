@@ -34,11 +34,13 @@ flutter run -d chrome -t lib/gallery.dart
 | Поле, под которым открываются варианты | `AppSelectField` |
 | Поле ввода, сумма, поиск | `AppTextField`, `AppAmountField`, `AppSearchField` |
 | Номер телефона с +998, код из СМС | `AppPhoneField`, `AppCodeField` |
+| Поле сообщения в чате | `AppMessageField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
 | Крупный выбор (роль) | `AppOptionCard` |
 | Карточка | `AppCard` |
 | Строка с аватаром | `AppListRow`, `AppAvatar` |
+| Пусто: чатов нет, ничего не нашли | `AppEmpty` |
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
