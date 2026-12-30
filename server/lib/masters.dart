@@ -2,6 +2,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'db.dart';
 import 'http.dart';
+import 'reviews.dart';
 import 'schedule.dart';
 
 /// Каталог мастеров. Рейтинг всегда из `master_ratings`, его никто не правит.
@@ -47,6 +48,11 @@ Future<List<Row>> _loadMasters(Session db, int? id) => db.rows(
          coalesce(r.on_time, 0) AS "onTime", coalesce(r.late, 0) AS late,
          coalesce(r.no_show, 0) AS "noShow",
          coalesce(r.no_answer, 0) AS "noAnswer",
+         (SELECT count(*)::int FROM bookings
+           WHERE master_id = m.id AND status = 'done') AS "doneCount",
+         (SELECT count(*)::int FROM disputes d
+           JOIN bookings b ON b.id = d.booking_id
+           WHERE b.master_id = m.id AND d.winner IS NULL) AS "openDisputes",
          coalesce(w.items, '[]') AS works, coalesce(v.items, '[]') AS reviews
   FROM masters m
   LEFT JOIN master_ratings r ON r.master_id = m.id
@@ -56,12 +62,9 @@ Future<List<Row>> _loadMasters(Session db, int? id) => db.rows(
   ) w ON true
   LEFT JOIN LATERAL (
     SELECT jsonb_agg(item) AS items FROM (
-      SELECT jsonb_build_object(
-        'author', u.name, 'stars', r.stars, 'text', r.text, 'tags', r.tags,
-        'photos', r.photos, 'at', r.created_at) AS item
+      SELECT $reviewJson AS item
       FROM reviews r
       JOIN bookings b ON b.id = r.booking_id
-      JOIN users u ON u.id = b.client_id
       WHERE b.master_id = m.id
       ORDER BY (r.text <> '') DESC, r.created_at DESC LIMIT 20
     ) latest

@@ -89,6 +89,25 @@ extension Fields on Map<String, dynamic> {
   }
 }
 
+/// Номер из строки запроса. null, если его нет.
+int? queryId(Request request, String key) {
+  final value = request.url.queryParameters[key];
+  if (value == null) return null;
+  return int.tryParse(value) ?? (throw ApiError.badRequest);
+}
+
+/// Сколько строк в одной странице списка. Запрашивать на одну больше.
+const pageSize = 20;
+
+/// Страница списка: `next` передать в `before`, null значит дальше пусто.
+Row page(List<Row> rows, Object Function(Row last) cursor) {
+  final items = rows.take(pageSize).toList();
+  return {
+    'items': items,
+    'next': rows.length > pageSize ? cursor(items.last) : null,
+  };
+}
+
 String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
 
 String? _tokenHash(Request request) {

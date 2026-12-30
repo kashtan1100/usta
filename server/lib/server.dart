@@ -10,6 +10,7 @@ import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
 import 'masters.dart';
+import 'reviews.dart';
 import 'schedule.dart';
 import 'sms.dart';
 import 'telegram.dart';
@@ -34,6 +35,7 @@ Handler createHandler(
   addMasterRoutes(router, db, clock);
   addScheduleRoutes(router, db, clock);
   addBookingRoutes(router, db, clock);
+  addReviewRoutes(router, db);
   addAccountRoutes(router, db, clock);
   addAuthRoutes(
     router,
