@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+
+import '../foundation/app_colors.dart';
+import '../foundation/app_sizes.dart';
+import '../foundation/app_text.dart';
+
+/// Строка с переключателем. Нажимается вся строка.
+class AppSwitchRow extends StatelessWidget {
+  const AppSwitchRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: value,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              spacing: AppSpacing.lg,
+              children: [
+                Expanded(child: Text(label, style: AppText.input)),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 52,
+                  height: 32,
+                  padding: const EdgeInsets.all(3),
+                  alignment: value
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  decoration: BoxDecoration(
+                    color: value ? AppColors.primary : AppColors.switchOff,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const SizedBox.square(
+                    dimension: 26,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

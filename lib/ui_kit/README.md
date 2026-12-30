@@ -1,0 +1,113 @@
+# UI kit Usta
+
+Здесь стили и готовые компоненты. Экраны собираются из них, поэтому везде выглядят одинаково.
+
+Посмотреть всё вживую:
+
+```
+flutter run -d chrome -t lib/gallery.dart
+```
+
+## Правила
+
+1. В экранах один импорт кита: `import '../../ui_kit/ui_kit.dart';`
+2. Цвета только из `AppColors`, тексты из `AppText`, отступы из `AppSpacing`.
+3. Тексты интерфейса только по ключу: `context.t('master.call')`. Ключи в `design/locales/ru.json`.
+4. Главная кнопка (`primary`) на экране одна, остальные `secondary`.
+5. Нажимаемое не меньше 44 в высоту. Ширину кнопкам и чипам не задавать: перевод может быть длиннее.
+6. Нужно что-то похожее на готовый компонент: сначала добавить ему параметр, а не делать копию.
+
+## Что взять
+
+| Нужно | Компонент |
+|---|---|
+| Экран с «Назад», заголовком и кнопкой внизу | `AppPage` |
+| Раздел с заголовком и ссылкой справа | `AppSection` |
+| Кнопка: главная, вторая, опасная, ожидание | `AppButton` |
+| Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
+| Белая панель внизу | `AppBottomBar` |
+| Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
+| Включённый фильтр с крестиком | `AppFilterChip` |
+| Вкладки | `AppSegmented` |
+| Поле ввода, поиск | `AppTextField`, `AppSearchField` |
+| Да или нет | `AppSwitchRow` |
+| Крупный выбор (роль) | `AppOptionCard` |
+| Карточка | `AppCard` |
+| Строка с аватаром | `AppListRow`, `AppAvatar` |
+| Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
+| Показатель «48 работ» | `AppStat` |
+| Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
+| Картинка, добавить фото | `AppImage`, `AppPhotoButton` |
+| Шаги анкеты | `AppSteps` |
+| Сетка в две колонки | `AppTwoColumns` |
+| Иконка | `AppIcon(AppIcons.phone)` |
+
+## Новый экран
+
+Файл `lib/screens/review/review_screen.dart`:
+
+```dart
+import 'package:flutter/material.dart';
+
+import '../../l10n/translations.dart';
+import '../../ui_kit/ui_kit.dart';
+
+class ReviewScreen extends StatefulWidget {
+  const ReviewScreen({super.key});
+
+  @override
+  State<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends State<ReviewScreen> {
+  int _stars = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AppPage(
+      title: t('review.title'),
+      bottom: AppButton(
+        label: t('review.submit'),
+        // Пока нет оценки, кнопка неактивна.
+        onPressed: _stars == 0 ? null : () => Navigator.of(context).pop(),
+      ),
+      children: [
+        AppSection(
+          title: t('review.question'),
+          child: Center(
+            child: AppStarsInput(
+              value: _stars,
+              onChanged: (value) => setState(() => _stars = value),
+            ),
+          ),
+        ),
+        AppTextField(label: t('field.comment'), maxLines: 3),
+      ],
+    );
+  }
+}
+```
+
+Открыть его:
+
+```dart
+Navigator.of(context).push(
+  MaterialPageRoute<void>(builder: (_) => const ReviewScreen()),
+);
+```
+
+## Добавить своё
+
+**Иконка.** Положить `имя.svg` (24×24) в `assets/icons`, добавить `имя` в `AppIcons` в `components/app_icon.dart`.
+
+**Цвет или стиль текста.** Добавить в `foundation/app_colors.dart` или `foundation/app_text.dart` с комментарием, где он нужен. Поменять цвет во всём приложении можно там же, одной строкой.
+
+**Компонент.**
+1. Создать файл в `components/`, название начинать с `App`.
+2. Добавить `export` в `ui_kit.dart`.
+3. Показать его в `gallery/gallery_screen.dart`.
+
+Кит не знает про мастеров и заказы, он получает готовые строки. Виджет, которому нужна модель (например `MasterAvatar`), кладут в `lib/widgets`, а если он нужен одному экрану, то рядом с этим экраном.
+
+После изменений запустить `flutter analyze` и `flutter test`.

@@ -1,0 +1,35 @@
+/// UI kit приложения Usta. В экранах достаточно одного импорта:
+///
+/// ```dart
+/// import '../../ui_kit/ui_kit.dart';
+/// ```
+///
+/// Как пользоваться: README.md в этой папке.
+/// Посмотреть вживую: `flutter run -d chrome -t lib/gallery.dart`.
+library;
+
+export 'components/app_avatar.dart';
+export 'components/app_badges.dart';
+export 'components/app_bottom_bar.dart';
+export 'components/app_button.dart';
+export 'components/app_card.dart';
+export 'components/app_chips.dart';
+export 'components/app_icon.dart';
+export 'components/app_icon_button.dart';
+export 'components/app_image.dart';
+export 'components/app_list_row.dart';
+export 'components/app_option_card.dart';
+export 'components/app_page.dart';
+export 'components/app_photo_button.dart';
+export 'components/app_section.dart';
+export 'components/app_segmented.dart';
+export 'components/app_stars.dart';
+export 'components/app_stat.dart';
+export 'components/app_steps.dart';
+export 'components/app_switch_row.dart';
+export 'components/app_text_field.dart';
+export 'components/app_two_columns.dart';
+export 'foundation/app_colors.dart';
+export 'foundation/app_sizes.dart';
+export 'foundation/app_text.dart';
+export 'foundation/app_theme.dart';
