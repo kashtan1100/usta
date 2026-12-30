@@ -4,23 +4,26 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'account.dart';
 import 'auth.dart';
+import 'bookings.dart';
 import 'config.dart';
 import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
 import 'masters.dart';
+import 'schedule.dart';
 import 'sms.dart';
 import 'telegram.dart';
 
 /// Все адреса сервера. Новый раздел: свой файл в `lib` и строка здесь.
 ///
-/// [telegram] запускает тот, кто его создал. [sms] и [google] нужны тестам.
+/// [telegram] запускает тот, кто его создал. [sms], [google] и [clock] нужны тестам.
 Handler createHandler(
   Pool<void> db,
   Config config, {
   TelegramBot? telegram,
   SmsSender? sms,
   GoogleLogin? google,
+  Clock clock = DateTime.now,
 }) {
   final logins = Logins(db);
   final router = Router(notFoundHandler: (_) => throw ApiError.notFound);
@@ -28,8 +31,10 @@ Handler createHandler(
     await db.execute('SELECT 1');
     return json({'ok': true});
   });
-  addMasterRoutes(router, db);
-  addAccountRoutes(router, db);
+  addMasterRoutes(router, db, clock);
+  addScheduleRoutes(router, db, clock);
+  addBookingRoutes(router, db, clock);
+  addAccountRoutes(router, db, clock);
   addAuthRoutes(
     router,
     logins,
@@ -37,6 +42,7 @@ Handler createHandler(
     sms: sms ?? smsFrom(config),
     telegram: telegram,
     google: google ?? GoogleLogin(config, logins),
+    clock: clock,
   );
   return const Pipeline()
       .addMiddleware(apiMiddleware())

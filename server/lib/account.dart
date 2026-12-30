@@ -5,6 +5,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'db.dart';
 import 'http.dart';
 import 'masters.dart';
+import 'schedule.dart';
 
 const roles = {'client', 'master'};
 
@@ -17,7 +18,7 @@ const _experience = {'under1', 'from1to3', 'from4to8', 'over9'};
 
 /// Пока фото это рисунки из приложения, чужих имён быть не может.
 /// Когда появится загрузка фото, проверять здесь, что файл загрузил сам мастер.
-const _images = {
+const images = {
   'before', 'bathroom', 'bathroom_cover', 'shower', 'sink', //
   'faucet', 'boiler', 'panel', 'lamps', 'sockets',
 };
@@ -25,11 +26,11 @@ const _images = {
 /// Свой аккаунт. Чей он, решает только ключ входа: номера человека
 /// в запросах нет, поэтому чужие данные изменить нельзя.
 /// Каждый адрес отвечает аккаунтом целиком.
-void addAccountRoutes(Router router, Pool<void> db) {
+void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
   router.get(
     '/me',
     (Request request) async =>
-        json(await loadMe(db, await requireUser(request, db))),
+        json(await loadMe(db, await requireUser(request, db), clock())),
   );
 
   // Роль, имя или и то и другое.
@@ -45,7 +46,7 @@ void addAccountRoutes(Router router, Pool<void> db) {
         'id': user,
       },
     );
-    return json(await loadMe(db, user));
+    return json(await loadMe(db, user, clock()));
   });
 
   // Анкета мастера: первая и все правки.
@@ -82,22 +83,20 @@ void addAccountRoutes(Router router, Pool<void> db) {
         {'name': name, 'id': user},
       );
     });
-    return json(await loadMe(db, user));
+    return json(await loadMe(db, user, clock()));
   });
 
   router.post('/me/works', (Request request) async {
     final user = await requireUser(request, db);
     final body = await readJson(request);
-    final before = body['before'] == null
-        ? null
-        : body.oneOf('before', _images);
+    final before = body['before'] == null ? null : body.oneOf('before', images);
     final more = body.texts('morePhotos');
-    if (!_images.containsAll(more)) throw ApiError.badRequest;
+    if (!images.containsAll(more)) throw ApiError.badRequest;
     final values = {
       'id': user,
       'title': body.text('title', max: 60),
       'category': body.text('category', max: 30),
-      'image': body.oneOf('image', _images),
+      'image': body.oneOf('image', images),
       'before': before,
       'more': textArray(more),
       'term': body.integer('termHours', min: 1, max: 24 * 999),
@@ -112,12 +111,12 @@ void addAccountRoutes(Router router, Pool<void> db) {
       FROM masters WHERE id = @id RETURNING id
       ''', values);
     if (added == null) throw const ApiError(409, 'noMaster');
-    return json(await loadMe(db, user));
+    return json(await loadMe(db, user, clock()));
   });
 }
 
 /// Кто вошёл: роль, имя, способы входа и анкета с работами, если она есть.
-Future<Row> loadMe(Session db, int user) async {
+Future<Row> loadMe(Session db, int user, DateTime now) async {
   final row = await db.row(
     '''
     SELECT u.id, u.role, u.name, coalesce((
@@ -129,5 +128,5 @@ Future<Row> loadMe(Session db, int user) async {
     {'id': user},
   );
   if (row == null) throw ApiError.unauthorized;
-  return {...row, 'master': (await loadMasters(db, id: user)).firstOrNull};
+  return {...row, 'master': (await loadMasters(db, now, id: user)).firstOrNull};
 }

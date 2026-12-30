@@ -6,6 +6,7 @@ import 'config.dart';
 import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
+import 'schedule.dart';
 import 'sms.dart';
 import 'telegram.dart';
 
@@ -22,6 +23,7 @@ void addAuthRoutes(
   required SmsSender? sms,
   required TelegramBot? telegram,
   required GoogleLogin google,
+  required Clock clock,
 }) {
   final db = logins.db;
   bool isReady(String provider) => switch (provider) {
@@ -90,13 +92,13 @@ void addAuthRoutes(
     final body = await readJson(request);
     final role = body['role'] == null ? null : body.oneOf('role', roles);
     final (:token, :user) = await logins.signIn(await check(body), role);
-    return json({'token': token, 'me': await loadMe(db, user)});
+    return json({'token': token, 'me': await loadMe(db, user, clock())});
   });
 
   router.post('/auth/link', (Request request) async {
     final user = await requireUser(request, db);
     await logins.link(user, await check(await readJson(request)));
-    return json(await loadMe(db, user));
+    return json(await loadMe(db, user, clock()));
   });
 
   router.post('/auth/signout', (Request request) async {

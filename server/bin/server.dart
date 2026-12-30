@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:shelf/shelf_io.dart';
+import 'package:usta_server/bookings.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/logins.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   final token = config.telegramToken;
   final telegram = token == null ? null : TelegramBot(token, Logins(db));
   if (telegram != null) unawaited(telegram.run());
+  watchOverdue(db);
   // Только этот компьютер. Эмулятор Android ходит сюда по адресу 10.0.2.2.
   final server = await serve(
     createHandler(db, config, telegram: telegram),

@@ -2,14 +2,15 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'db.dart';
 import 'http.dart';
+import 'schedule.dart';
 
 /// Каталог мастеров. Рейтинг всегда из `master_ratings`, его никто не правит.
-void addMasterRoutes(Router router, Session db) {
+void addMasterRoutes(Router router, Session db, Clock clock) {
   // Без работ мастер в каталоге не виден.
-  router.get('/masters', (_) async => json(await loadMasters(db)));
+  router.get('/masters', (_) async => json(await loadMasters(db, clock())));
 
   router.get('/masters/<id|[0-9]+>', (_, String id) async {
-    final found = await loadMasters(db, id: int.parse(id));
+    final found = await loadMasters(db, clock(), id: int.parse(id));
     if (found.isEmpty) throw ApiError.notFound;
     return json(found.single);
   });
@@ -17,7 +18,26 @@ void addMasterRoutes(Router router, Session db) {
 
 /// Мастера с работами, рейтингом и последними отзывами.
 /// С [id] один мастер, даже если работ у него ещё нет.
-Future<List<Row>> loadMasters(Session db, {int? id}) => db.rows(
+Future<List<Row>> loadMasters(Session db, DateTime now, {int? id}) async {
+  final masters = await _loadMasters(db, id);
+  final free = await freeThisWeek(db, [
+    for (final master in masters) master['id'] as int,
+  ], now);
+  return [
+    for (final master in masters)
+      {...master, 'freeThisWeek': free.contains(master['id'])},
+  ];
+}
+
+/// Работа в том виде, в каком её ждёт приложение. Для запроса из `works`.
+const workJson = '''
+  jsonb_build_object(
+      'id', id, 'title', title, 'category', category, 'image', image,
+      'before', before, 'morePhotos', more_photos, 'termHours', term_hours,
+      'price', price, 'place', place, 'done', done
+    )''';
+
+Future<List<Row>> _loadMasters(Session db, int? id) => db.rows(
   '''
   SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
          m.experience, m.districts, m.price_from AS "priceFrom", m.about,
@@ -31,11 +51,7 @@ Future<List<Row>> loadMasters(Session db, {int? id}) => db.rows(
   FROM masters m
   LEFT JOIN master_ratings r ON r.master_id = m.id
   LEFT JOIN LATERAL (
-    SELECT jsonb_agg(jsonb_build_object(
-      'id', id, 'title', title, 'category', category, 'image', image,
-      'before', before, 'morePhotos', more_photos, 'termHours', term_hours,
-      'price', price, 'place', place, 'done', done
-    ) ORDER BY created_at DESC, id DESC) AS items
+    SELECT jsonb_agg($workJson ORDER BY created_at DESC, id DESC) AS items
     FROM works WHERE master_id = m.id
   ) w ON true
   LEFT JOIN LATERAL (
