@@ -30,68 +30,59 @@ class MasterSummary extends StatelessWidget {
       ),
     ];
 
-    return ColoredBox(
-      color: AppColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.page,
-          vertical: AppSpacing.xl,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Row(
+          spacing: 14,
           children: [
-            Row(
-              spacing: 14,
-              children: [
-                MasterAvatar(master, size: 68),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(master.name, style: AppText.title),
-                      Text(
-                        '${t(master.trade.labelKey)}, ${master.district}',
-                        style: AppText.body.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+            MasterAvatar(master, size: 68),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(master.name, style: AppText.title),
+                  Text(
+                    '${t(master.trade.labelKey)}, ${master.district}',
+                    style: AppText.body.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.sm,
-              children: [for (final stat in stats) Expanded(child: stat)],
-            ),
-            Text(master.about, style: AppText.body),
-            Row(
-              spacing: AppSpacing.md,
-              children: [
-                // TODO: звонок и чат пока без действия.
-                Expanded(
-                  child: AppButton(
-                    kind: AppButtonKind.secondary,
-                    icon: AppIcons.phone,
-                    label: t('master.call'),
-                    onPressed: () {},
-                  ),
-                ),
-                Expanded(
-                  child: AppButton(
-                    kind: AppButtonKind.secondary,
-                    icon: AppIcons.chat,
-                    label: t('master.message'),
-                    onPressed: () {},
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
-      ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.sm,
+          children: [for (final stat in stats) Expanded(child: stat)],
+        ),
+        Text(master.about, style: AppText.body),
+        Row(
+          spacing: AppSpacing.md,
+          children: [
+            // TODO: звонок и чат пока без действия.
+            Expanded(
+              child: AppButton(
+                kind: AppButtonKind.secondary,
+                icon: AppIcons.phone,
+                label: t('master.call'),
+                onPressed: () {},
+              ),
+            ),
+            Expanded(
+              child: AppButton(
+                kind: AppButtonKind.secondary,
+                icon: AppIcons.chat,
+                label: t('master.message'),
+                onPressed: () {},
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -128,11 +128,11 @@ abstract final class AppText {
     color: AppColors.textSecondary,
   );
 
-  /// 12/16, 500. Нижнее меню, плитки профессий.
+  /// 13/16, 500. Нижнее меню, плитки профессий. Мельче 13 кириллицу не делать.
   static const tiny = TextStyle(
     fontFamily: family,
-    fontSize: 12,
-    height: 16 / 12,
+    fontSize: 13,
+    height: 16 / 13,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
     color: AppColors.ink,

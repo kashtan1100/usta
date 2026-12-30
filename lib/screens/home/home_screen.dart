@@ -6,8 +6,8 @@ import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../master/master_screen.dart';
-import 'bottom_menu.dart';
 import 'home_header.dart';
+import 'home_menu.dart';
 import 'master_card.dart';
 import 'trade_grid.dart';
 
@@ -36,6 +36,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final list = ValueListenableBuilder(
+      valueListenable: _search,
+      builder: (context, value, _) => _buildList(value.text.trim()),
+    );
+    // На компьютере меню слева, на телефоне и планшете внизу.
+    final sideMenu = AppLayout.of(context).isDesktop;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -43,14 +50,19 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             HomeHeader(city: testCity, searchController: _search),
             Expanded(
-              child: ValueListenableBuilder(
-                valueListenable: _search,
-                builder: (context, value, _) => _buildList(value.text.trim()),
-              ),
+              child: sideMenu
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const HomeMenu(vertical: true),
+                        Expanded(child: list),
+                      ],
+                    )
+                  : list,
             ),
           ],
         ),
-        bottomNavigationBar: const BottomMenu(),
+        bottomNavigationBar: sideMenu ? null : const HomeMenu(),
       ),
     );
   }
@@ -61,35 +73,42 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((master) => master.matches(query, t(master.trade.labelKey)))
         .toList();
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.page,
-        vertical: AppSpacing.xl,
-      ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        TradeGrid(
-          query: query,
-          // Профессия подставляется в поиск, «Все» его очищает.
-          onSelected: (trade) =>
-              _search.text = trade == null ? '' : t(trade.labelKey),
+      child: AppContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TradeGrid(
+              query: query,
+              // Профессия подставляется в поиск, «Все» его очищает.
+              onSelected: (trade) =>
+                  _search.text = trade == null ? '' : t(trade.labelKey),
+            ),
+            const SizedBox(height: 24),
+            Semantics(
+              header: true,
+              child: Text(
+                query.isEmpty
+                    ? t('home.nearby')
+                    : t('search.masters', {'count': masters.length}),
+                style: AppText.title,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppGrid(
+              minItemWidth: 330,
+              gap: AppSpacing.lg,
+              rowGap: AppSpacing.lg,
+              children: [
+                for (final master in masters)
+                  MasterCard(master: master, onTap: () => _openMaster(master)),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 24),
-        Semantics(
-          header: true,
-          child: Text(
-            query.isEmpty
-                ? t('home.nearby')
-                : t('search.masters', {'count': masters.length}),
-            style: AppText.title,
-          ),
-        ),
-        for (final master in masters)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.lg),
-            child: MasterCard(master: master, onTap: () => _openMaster(master)),
-          ),
-      ],
+      ),
     );
   }
 }

@@ -9,6 +9,8 @@ class CollectionCard extends StatelessWidget {
 
   final WorkCollection collection;
 
+  static const _gap = 4.0;
+
   @override
   Widget build(BuildContext context) {
     final [large, ...small] = collection.images;
@@ -18,23 +20,37 @@ class CollectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            spacing: 4,
-            children: [
-              Expanded(
-                flex: 2,
-                child: AppImage(large, height: 84, radius: AppRadius.image),
-              ),
-              Expanded(
-                child: Column(
-                  spacing: 4,
-                  children: [
-                    for (final image in small.take(2))
-                      AppImage(image, height: 40, radius: AppRadius.small),
-                  ],
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // 84 как в макете, на широкой карточке картинки выше.
+              final height = (constraints.maxWidth * 0.45).clamp(84.0, 180.0);
+              return Row(
+                spacing: _gap,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: AppImage(
+                      large,
+                      height: height,
+                      radius: AppRadius.image,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      spacing: _gap,
+                      children: [
+                        for (final image in small.take(2))
+                          AppImage(
+                            image,
+                            height: (height - _gap) / 2,
+                            radius: AppRadius.small,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),

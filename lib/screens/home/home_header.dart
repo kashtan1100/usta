@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 
+/// Шапка главной. На телефоне поиск под логотипом, шире всё в одну строку.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
@@ -15,42 +16,81 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isPhone = AppLayout.of(context).isPhone;
+    final search = AppSearchField(
+      controller: searchController,
+      hint: context.t('home.searchPlaceholder'),
+    );
+    final cityButton = _CityButton(
+      city: city,
+      // TODO: выбор города, когда появится экран.
+      onPressed: () {},
+    );
+
     return Material(
       color: AppColors.primary,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          MediaQuery.paddingOf(context).top + AppSpacing.sm,
-          AppSpacing.page,
-          AppSpacing.xl,
+        padding: EdgeInsets.only(
+          top:
+              MediaQuery.paddingOf(context).top +
+              (isPhone ? AppSpacing.sm : AppSpacing.page),
+          bottom: isPhone ? AppSpacing.xl : AppSpacing.page,
         ),
-        child: Column(
-          spacing: 16,
-          children: [
-            Row(
-              spacing: AppSpacing.sm,
-              children: [
-                const AppIcon(AppIcons.logo, size: 34),
-                Expanded(
-                  child: Text(
-                    'usta', // логотип, не переводится
-                    style: AppText.display.copyWith(color: AppColors.surface),
-                  ),
+        child: AppContent(
+          maxWidth: double.infinity,
+          child: isPhone
+              ? Column(
+                  spacing: 16,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(child: _Logo()),
+                        cityButton,
+                      ],
+                    ),
+                    search,
+                  ],
+                )
+              : Row(
+                  spacing: 24,
+                  children: [
+                    const _Logo(),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppWidth.form,
+                          ),
+                          child: search,
+                        ),
+                      ),
+                    ),
+                    cityButton,
+                  ],
                 ),
-                _CityButton(
-                  city: city,
-                  // TODO: выбор города, когда появится экран.
-                  onPressed: () {},
-                ),
-              ],
-            ),
-            AppSearchField(
-              controller: searchController,
-              hint: context.t('home.searchPlaceholder'),
-            ),
-          ],
         ),
       ),
+    );
+  }
+}
+
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.sm,
+      children: [
+        const AppIcon(AppIcons.logo, size: 34),
+        Text(
+          'usta', // логотип, не переводится
+          style: AppText.display.copyWith(color: AppColors.surface),
+        ),
+      ],
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +12,10 @@ import 'master_summary.dart';
 import 'review_card.dart';
 import 'works_section.dart';
 
+/// Страница мастера.
+///
+/// На телефоне и планшете всё одной колонкой, кнопка заявки внизу.
+/// На компьютере слева карточка мастера с кнопками, справа его работы.
 class MasterScreen extends StatelessWidget {
   const MasterScreen({super.key, required this.master});
 
@@ -17,62 +23,135 @@ class MasterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
+    final isDesktop = AppLayout.of(context).isDesktop;
+    final requestButton = AppButton(
+      label: context.t('master.request'),
+      // TODO: заявка мастеру (Order.html).
+      onPressed: () {},
+    );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         body: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MasterCover(image: master.cover),
-              MasterSummary(master: master),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.page,
-                  vertical: 24,
-                ),
+          child: isDesktop ? _desktop(context, requestButton) : _phone(context),
+        ),
+        bottomNavigationBar: isDesktop
+            ? null
+            : AppBottomBar(child: requestButton),
+      ),
+    );
+  }
+
+  Widget _phone(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    // Пропорции обложки из макета, но не больше 40% высоты экрана.
+    final coverHeight = min(
+      screen.width * 240 / 390,
+      max(160.0, screen.height * 0.4),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MasterCover(
+          image: master.cover,
+          height: coverHeight,
+          buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
+        ),
+        ColoredBox(
+          color: AppColors.surface,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: AppContent(child: MasterSummary(master: master)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: AppContent(child: _MasterDetails(master: master)),
+        ),
+      ],
+    );
+  }
+
+  Widget _desktop(BuildContext context, Widget requestButton) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: AppContent(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
+          children: [
+            SizedBox(
+              width: 360,
+              child: AppCard(
+                padding: EdgeInsets.zero,
                 child: Column(
-                  spacing: AppSpacing.section,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppSection(
-                      title: t('master.collections'),
-                      child: AppTwoColumns(
-                        children: [
-                          for (final collection in master.collections)
-                            CollectionCard(collection: collection),
-                        ],
-                      ),
+                    MasterCover(
+                      image: master.cover,
+                      height: 220,
+                      buttonsTop: AppSpacing.page,
                     ),
-                    WorksSection(works: master.works),
-                    AppSection(
-                      title: t('master.reviews'),
-                      actionLabel: t('master.allReviews', {
-                        'count': master.reviewsCount,
-                      }),
-                      // TODO: добавить onAction, когда появится список отзывов.
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Column(
-                        spacing: AppSpacing.lg,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: AppSpacing.md,
                         children: [
-                          for (final review in master.reviews)
-                            ReviewCard(review: review),
+                          MasterSummary(master: master),
+                          requestButton,
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
+            ),
+            Expanded(child: _MasterDetails(master: master)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Коллекции, работы и отзывы.
+class _MasterDetails extends StatelessWidget {
+  const _MasterDetails({required this.master});
+
+  final Master master;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Column(
+      spacing: AppSpacing.section,
+      children: [
+        AppSection(
+          title: t('master.collections'),
+          child: AppGrid(
+            minItemWidth: 300,
+            minColumns: 2,
+            children: [
+              for (final collection in master.collections)
+                CollectionCard(collection: collection),
             ],
           ),
         ),
-        bottomNavigationBar: AppBottomBar(
-          child: AppButton(
-            label: t('master.request'),
-            // TODO: заявка мастеру (Order.html).
-            onPressed: () {},
+        WorksSection(works: master.works),
+        AppSection(
+          title: t('master.reviews'),
+          actionLabel: t('master.allReviews', {'count': master.reviewsCount}),
+          // TODO: добавить onAction, когда появится список отзывов.
+          child: Column(
+            spacing: AppSpacing.lg,
+            children: [
+              for (final review in master.reviews) ReviewCard(review: review),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

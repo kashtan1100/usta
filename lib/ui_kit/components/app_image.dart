@@ -22,6 +22,8 @@ class AppImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
+      // С обычной обрезкой на Android под картинкой видна тонкая линия.
+      clipBehavior: Clip.antiAliasWithSaveLayer,
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         width: double.infinity,

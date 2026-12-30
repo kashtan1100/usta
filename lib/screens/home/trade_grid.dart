@@ -16,32 +16,35 @@ class TradeGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return GridView(
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        // 84 как в макете, но растёт вместе с размером шрифта в системе.
-        mainAxisExtent: 68 + MediaQuery.textScalerOf(context).scale(16),
-      ),
-      children: [
-        for (final trade in Trade.values)
-          _TradeTile(
-            icon: trade.icon,
-            label: t(trade.labelKey),
-            selected: query == t(trade.labelKey),
-            onTap: () => onSelected(trade),
-          ),
-        _TradeTile(
-          icon: AppIcons.more,
-          label: t('common.all'),
-          selected: query.isEmpty,
-          onTap: () => onSelected(null),
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          // Все восемь в один ряд, если помещаются с подписями.
+          crossAxisCount: constraints.maxWidth < 720 ? 4 : 8,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          // 84 как в макете, но растёт вместе с размером шрифта в системе.
+          mainAxisExtent: 68 + MediaQuery.textScalerOf(context).scale(16),
         ),
-      ],
+        children: [
+          for (final trade in Trade.values)
+            _TradeTile(
+              icon: trade.icon,
+              label: t(trade.labelKey),
+              selected: query == t(trade.labelKey),
+              onTap: () => onSelected(trade),
+            ),
+          _TradeTile(
+            icon: AppIcons.more,
+            label: t('common.all'),
+            selected: query.isEmpty,
+            onTap: () => onSelected(null),
+          ),
+        ],
+      ),
     );
   }
 }

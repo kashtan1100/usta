@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/translations.dart';
@@ -78,10 +80,17 @@ class AppChipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(spacing: AppSpacing.sm, children: children),
+    return ScrollConfiguration(
+      // Чтобы на компьютере строку можно было тянуть мышью.
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: PointerDeviceKind.values.toSet(),
+        scrollbars: false,
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(spacing: AppSpacing.sm, children: children),
+      ),
     );
   }
 }

@@ -39,7 +39,9 @@ class _WorksSectionState extends State<WorksSection> {
               for (final category in categories) _chip(category, category),
             ],
           ),
-          AppTwoColumns(
+          AppGrid(
+            minItemWidth: 160,
+            minColumns: 2,
             rowGap: AppSpacing.xl,
             children: [for (final work in works) _WorkCard(work: work)],
           ),

@@ -66,7 +66,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
     };
     return AppSection(
       title: 'AppColors',
-      child: AppTwoColumns(
+      child: AppGrid(
+        minItemWidth: 160,
+        minColumns: 2,
         children: [
           for (final MapEntry(key: name, value: color) in colors.entries)
             Row(
@@ -350,7 +352,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
           ],
         ),
-        AppTwoColumns(
+        AppGrid(
+          minItemWidth: 160,
+          minColumns: 2,
           children: [
             const Stack(
               children: [

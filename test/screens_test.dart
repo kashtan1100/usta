@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:usta/app.dart';
+import 'package:usta/screens/master/master_screen.dart';
+
+/// Открывает экраны на разных размерах. Если что-то не поместилось,
+/// Flutter сообщает об ошибке, и тест падает.
+void main() {
+  const screens = {
+    'маленький телефон': (Size(320, 568), EdgeInsets.zero),
+    'Android': (Size(412, 915), EdgeInsets.only(top: 24, bottom: 24)),
+    'iPhone': (Size(393, 852), EdgeInsets.only(top: 59, bottom: 34)),
+    'iPhone на боку': (
+      Size(852, 393),
+      EdgeInsets.only(left: 59, right: 59, bottom: 21),
+    ),
+    'планшет': (Size(768, 1024), EdgeInsets.only(top: 24, bottom: 20)),
+    'ноутбук': (Size(1280, 720), EdgeInsets.zero),
+    'большой монитор': (Size(1920, 1080), EdgeInsets.zero),
+  };
+
+  screens.forEach((name, screen) {
+    for (final textScale in [1.0, 1.5]) {
+      testWidgets('$name, шрифт x$textScale', (tester) async {
+        final (size, insets) = screen;
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        tester.view.padding = FakeViewPadding(
+          left: insets.left,
+          top: insets.top,
+          right: insets.right,
+          bottom: insets.bottom,
+        );
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        rootBundle.clear();
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Меню слева только на компьютере.
+        final menu = tester.getCenter(find.text('Профиль'));
+        expect(menu.dx < 100, size.width >= 1000);
+
+        await tester.ensureVisible(find.text('Алишер'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Алишер'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MasterScreen), findsOneWidget);
+        expect(find.text('Позвать мастера'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}
