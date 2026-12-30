@@ -7,28 +7,45 @@ import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../models/master.dart';
+import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_answer.dart';
 import '../../widgets/live_bookings.dart';
 import '../../widgets/master_avatar.dart';
+import '../../widgets/review_card.dart';
 import '../../widgets/work_row.dart';
 import '../chat/chat_screen.dart';
+import '../dispute/dispute_screen.dart';
 import '../master/master_screen.dart';
+import '../order/order_screen.dart';
+import '../review/review_screen.dart';
 import '../work/work_screen.dart';
+import 'arrival_form.dart';
 
 /// Одна запись: что с ней сейчас, кто, когда, где и что сделать. Макета нет.
-/// Обновляется сама, пока открыта.
-class BookingScreen extends StatelessWidget {
+/// Обновляется сама, пока открыта. Какие кнопки показать, решает сервер:
+/// `booking.can(...)`.
+class BookingScreen extends StatefulWidget {
   const BookingScreen(this.booking, {super.key});
 
   /// Какой она была, когда открывали.
   final Booking booking;
 
   @override
+  State<BookingScreen> createState() => _BookingScreenState();
+}
+
+class _BookingScreenState extends State<BookingScreen> {
+  /// Самая свежая. Старой записи в общем списке может не быть,
+  /// поэтому помним её сами.
+  late Booking _booking = widget.booking;
+
+  @override
   Widget build(BuildContext context) => LiveBookings(
     child: ListenableBuilder(
       listenable: Listenable.merge([bookings, catalog]),
-      builder: (_, _) => _BookingPage(bookings.byId(booking.id) ?? booking),
+      builder: (_, _) =>
+          _BookingPage(_booking = bookings.byId(_booking.id) ?? _booking),
     ),
   );
 }
@@ -43,66 +60,96 @@ class _BookingPage extends StatefulWidget {
 }
 
 class _BookingPageState extends State<_BookingPage> {
-  bool _cancelling = false;
+  /// Что сейчас отправляем.
+  BookingAction? _sending;
 
   Booking get _booking => widget.booking;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_booking.toMe) catalog.ensure(_booking.masterId);
+  }
 
   void _open(Widget screen) =>
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
-  Future<void> _cancel() async {
+  /// Спрашивает, меняет запись и говорит, что получилось.
+  Future<void> _confirm(
+    BookingAction action, {
+    required String title,
+    required String text,
+    required String label,
+    required String success,
+    required Future<Booking> Function(Booking booking) change,
+  }) async {
+    if (_sending != null) return;
     final t = context.t;
     final confirmed = await showAppConfirm(
       context,
-      title: t('booking.cancelTitle'),
-      text: t('booking.cancelText'),
-      confirmLabel: t('booking.cancel'),
+      title: t(title),
+      text: t(text),
+      confirmLabel: t(label),
       cancelLabel: t('common.back'),
+      isDanger: action != BookingAction.finish,
     );
     if (!confirmed || !mounted) return;
-    setState(() => _cancelling = true);
+    setState(() => _sending = action);
     final message = await changeBooking(
       t,
-      () => bookings.cancel(_booking),
-      success: 'booking.cancelled',
+      () => change(_booking),
+      success: success,
     );
     if (!mounted) return;
-    setState(() => _cancelling = false);
+    setState(() => _sending = null);
     showAppMessage(context, message);
   }
 
-  /// Мастер из каталога: без него не открыть ни страницу, ни чат.
-  Master? get _master {
-    for (final master in catalogMasters) {
-      if (master.id == _booking.masterId) return master;
-    }
-    return null;
-  }
+  void _cancel() => _confirm(
+    BookingAction.cancel,
+    title: 'booking.cancelTitle',
+    text: 'booking.cancelText',
+    label: 'booking.cancel',
+    success: 'booking.cancelled',
+    change: bookings.cancel,
+  );
+
+  void _finish() => _confirm(
+    BookingAction.finish,
+    title: 'booking.finishTitle',
+    text: _booking.toMe ? 'booking.finishToMe' : 'booking.finishMine',
+    label: 'booking.finish',
+    success: 'booking.finished',
+    change: bookings.finish,
+  );
+
+  void _noShow() => _confirm(
+    BookingAction.noShow,
+    title: 'booking.noShowTitle',
+    text: 'booking.noShowText',
+    label: 'booking.noShow',
+    success: 'booking.noShowSent',
+    change: bookings.noShow,
+  );
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final master = _booking.toMe ? null : _master;
+    // Без мастера не открыть ни страницу, ни чат, ни отзыв.
+    final master = _booking.toMe ? null : catalog.byId(_booking.masterId);
     final work = _booking.work;
     final code = _booking.arrivalCode;
+    final review = _booking.review;
 
     return AppPage(
       title: t('booking.title'),
       gap: AppSpacing.lg,
-      bottom: _booking.toMe && _booking.isWaiting
-          ? BookingAnswer(_booking)
-          : _booking.canCancel(DateTime.now())
-          ? AppButton(
-              label: t('booking.cancel'),
-              kind: AppButtonKind.secondary,
-              loading: _cancelling,
-              onPressed: _cancel,
-            )
-          : null,
+      bottom: _bottom(master),
       children: [
         _status(),
         if (code != null) _code(code),
+        if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
         _person(master),
         if (master != null)
           AppButton(
@@ -111,6 +158,7 @@ class _BookingPageState extends State<_BookingPage> {
             icon: AppIcons.chat,
             onPressed: () => _open(ChatScreen(master: master)),
           ),
+        if (review != null) ReviewCard(review: review),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,6 +167,7 @@ class _BookingPageState extends State<_BookingPage> {
               _line(t('order.what'), _booking.task),
               if (_booking.address.isNotEmpty)
                 _line(t('field.address'), _booking.address),
+              ..._times(),
               if (_booking.photos.isNotEmpty) _photos(),
             ],
           ),
@@ -139,15 +188,63 @@ class _BookingPageState extends State<_BookingPage> {
     );
   }
 
+  /// Кнопки внизу: главная справа. Приход подтверждают в [ArrivalForm].
+  Widget? _bottom(Master? master) {
+    final t = context.t;
+    AppButton button(
+      BookingAction action,
+      String label,
+      VoidCallback onPressed, {
+      bool main = false,
+    }) => AppButton(
+      label: t(label),
+      kind: main ? AppButtonKind.primary : AppButtonKind.secondary,
+      loading: _sending == action,
+      onPressed: onPressed,
+    );
+
+    if (_booking.toMe && _booking.isWaiting) return BookingAnswer(_booking);
+    final buttons = [
+      if (_booking.can(BookingAction.cancel))
+        button(BookingAction.cancel, 'booking.cancel', _cancel),
+      if (_booking.can(BookingAction.dispute))
+        button(
+          BookingAction.dispute,
+          'dispute.open',
+          () => _open(DisputeScreen(_booking)),
+        ),
+      if (_booking.can(BookingAction.noShow))
+        button(BookingAction.noShow, 'booking.noShow', _noShow),
+      if (_booking.can(BookingAction.finish))
+        button(BookingAction.finish, 'booking.finish', _finish, main: true),
+      if (master != null && !_booking.status.isActive)
+        AppButton(
+          label: t('booking.again'),
+          kind: _booking.can(BookingAction.review)
+              ? AppButtonKind.secondary
+              : AppButtonKind.primary,
+          onPressed: () => _open(OrderScreen(master: master)),
+        ),
+      if (master != null && _booking.can(BookingAction.review))
+        button(
+          BookingAction.review,
+          'review.leave',
+          () => _open(ReviewScreen(master: master, booking: _booking)),
+          main: true,
+        ),
+    ];
+    return switch (buttons) {
+      [] => null,
+      [final only] => only,
+      _ => Row(
+        spacing: AppSpacing.md,
+        children: [for (final button in buttons) Expanded(child: button)],
+      ),
+    };
+  }
+
   Widget _status() {
     final t = context.t;
-    final note = t.bookingNote(_booking);
-    final hint = switch (_booking.status) {
-      BookingStatus.pending =>
-        _booking.toMe ? 'booking.answerMeHint' : 'booking.answerByHint',
-      BookingStatus.declined when !_booking.toMe => 'booking.declinedHint',
-      _ => null,
-    };
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,34 +256,32 @@ class _BookingPageState extends State<_BookingPage> {
             '${_booking.window}',
             style: AppText.section,
           ),
-          if (note != null) Text(note, style: AppText.body),
-          if (hint != null) Text(t(hint), style: AppText.caption),
+          for (final hint in t.bookingHints(_booking))
+            Text(hint, style: AppText.body),
         ],
       ),
     );
   }
 
+  /// Код крупно: его читают вслух или показывают с телефона.
   Widget _code(String code) {
     final t = context.t;
     return AppCard(
       selected: true,
-      child: Row(
-        spacing: AppSpacing.lg,
+      child: Column(
+        spacing: AppSpacing.xxs,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t('booking.code'), style: AppText.name),
-                Text(t('booking.codeHint'), style: AppText.caption),
-              ],
-            ),
-          ),
+          Text(t('booking.code'), style: AppText.name),
           Text(
             code,
             // Читать по цифрам, а не как число.
             semanticsLabel: code.split('').join(' '),
-            style: AppText.display.copyWith(color: AppColors.primaryDark),
+            style: AppText.code,
+          ),
+          Text(
+            t('booking.codeWhy'),
+            textAlign: TextAlign.center,
+            style: AppText.caption,
           ),
         ],
       ),
@@ -215,6 +310,31 @@ class _BookingPageState extends State<_BookingPage> {
               ),
       ),
     );
+  }
+
+  /// Когда пришёл и когда закончил.
+  List<Widget> _times() {
+    final t = context.t;
+    String at(DateTime value) {
+      final local = toTashkent(value);
+      return '${t.date(local, now: toTashkent(DateTime.now()))}, '
+          '${t.time(local)}';
+    }
+
+    final arrived = _booking.arrivedAt;
+    final finished = _booking.finishedAt;
+    return [
+      if (arrived != null)
+        _line(
+          t('booking.arrival'),
+          _booking.isLate == null
+              ? at(arrived)
+              : t(_booking.isLate! ? 'booking.late' : 'booking.onTime', {
+                  'time': at(arrived),
+                }),
+        ),
+      if (finished != null) _line(t('booking.finishedAt'), at(finished)),
+    ];
   }
 
   Widget _photos() => Semantics(

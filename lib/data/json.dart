@@ -2,6 +2,7 @@ import '../models/account.dart';
 import '../models/booking.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
+import '../models/rating.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
 import '../models/trade.dart';
@@ -9,7 +10,8 @@ import '../models/user_role.dart';
 import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
-/// `masters.dart`, `account.dart`, `bookings.dart` и `schedule.dart`.
+/// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`
+/// и `schedule.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -34,8 +36,18 @@ Master masterFromJson(Json json) {
     collections: _collections(works),
     works: works,
     reviews: [
-      for (final review in json['reviews'] as List) _review(review as Json),
+      for (final review in json['reviews'] as List)
+        reviewFromJson(review as Json),
     ],
+    // Аккаунт, который запомнила прежняя версия приложения, этого не знает.
+    stats: MasterStats(
+      done: json['doneCount'] as int? ?? 0,
+      onTime: json['onTime'] as int? ?? 0,
+      late: json['late'] as int? ?? 0,
+      noShow: json['noShow'] as int? ?? 0,
+      noAnswer: json['noAnswer'] as int? ?? 0,
+      openDisputes: json['openDisputes'] as int? ?? 0,
+    ),
     searchWords: _strings(json['searchWords']),
     freeThisWeek: json['freeThisWeek'] as bool,
   );
@@ -93,9 +105,12 @@ List<Booking> bookingsFromJson(dynamic json) => [
 
 Booking bookingFromJson(Json json) {
   final work = json['work'] as Json?;
+  final dispute = json['dispute'] as Json?;
+  final review = json['review'] as Json?;
+  final toMe = json['side'] == 'master';
   return Booking(
     id: json['id'] as int,
-    toMe: json['side'] == 'master',
+    toMe: toMe,
     status: json['status'] == 'no_show'
         ? BookingStatus.noShow
         : BookingStatus.values.byName(json['status'] as String),
@@ -112,8 +127,55 @@ Booking bookingFromJson(Json json) {
     clientName: json['clientName'] as String,
     arrivalCode: json['arrivalCode'] as String?,
     work: work == null ? null : _work(work),
+    actions: {
+      for (final action in BookingAction.values)
+        if ((json['actions'] as List).contains(action.path)) action,
+    },
+    arrivedAt: _time(json['arrivedAt']),
+    isLate: switch (json['arrival']) {
+      'late' => true,
+      'on_time' => false,
+      _ => null,
+    },
+    finishedAt: _time(json['finishedAt']),
+    arriveFrom: _time(json['arriveFrom']),
+    onTimeUntil: _time(json['onTimeUntil']),
+    noShowFrom: _time(json['noShowFrom']),
+    disputeBy: _time(json['disputeBy']),
+    reviewBy: _time(json['reviewBy']),
+    dispute: dispute == null
+        ? null
+        : Dispute(
+            reason: dispute['reason'] as String,
+            masterWon: _masterWon(dispute['winner']),
+          ),
+    review: review == null ? null : reviewFromJson(review, isMine: !toMe),
   );
 }
+
+BookingMonth bookingMonthFromJson(Json json) => BookingMonth(
+  items: bookingsFromJson(json['items']),
+  first: json['first'] == null ? null : _day(json['first']),
+  last: json['last'] == null ? null : _day(json['last']),
+);
+
+RatingEvent ratingEventFromJson(Json json) => RatingEvent(
+  bookingId: json['bookingId'] as int,
+  kind: json['kind'] as String,
+  about: json['about'] as String,
+  stars: (json['stars'] as num?)?.toDouble(),
+  at: DateTime.parse(json['at'] as String),
+  clientName: json['clientName'] as String,
+  counted: json['counted'] as bool,
+  disputed: json['disputed'] as bool,
+  masterWon: _masterWon(json['winner']),
+  delta: (json['delta'] as num?)?.toDouble(),
+);
+
+bool? _masterWon(dynamic winner) => winner == null ? null : winner == 'master';
+
+DateTime? _time(dynamic text) =>
+    text == null ? null : DateTime.parse(text as String);
 
 FreeSlots freeSlotsFromJson(Json json) => FreeSlots(
   from: _day(json['from']),
@@ -154,16 +216,25 @@ Work _work(Json json) => Work(
   done: _strings(json['done']),
 );
 
-Review _review(Json json) {
+/// С [isMine] это отзыв самого вошедшего.
+Review reviewFromJson(Json json, {bool isMine = false}) {
   final tags = ReviewTag.values.asNameMap();
   return Review(
-    author: json['author'] as String,
+    author: isMine ? null : json['author'] as String,
     stars: json['stars'] as int,
     text: json['text'] as String,
     tags: [for (final tag in _strings(json['tags'])) ?tags[tag]],
     photos: _strings(json['photos']),
+    at: _time(json['at']),
   );
 }
+
+Json reviewToJson(Review review) => {
+  'stars': review.stars,
+  'text': review.text,
+  'tags': [for (final tag in review.tags) tag.name],
+  'photos': review.photos,
+};
 
 /// Коллекции это работы с одинаковой категорией, сначала свежие.
 List<WorkCollection> _collections(List<Work> works) {

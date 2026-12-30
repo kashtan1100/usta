@@ -9,7 +9,7 @@ Api api = Api();
 
 /// Отказ сервера или обрыв связи. Текст: `t.error(...)`.
 class ApiException implements Exception {
-  const ApiException(this.code, {this.wait});
+  const ApiException(this.code, {this.wait, this.left});
 
   /// До сервера не достучались.
   static const offline = 'offline';
@@ -21,6 +21,9 @@ class ApiException implements Exception {
 
   /// Сколько подождать, если просим слишком часто.
   final Duration? wait;
+
+  /// Сколько попыток осталось.
+  final int? left;
 
   @override
   String toString() => 'ApiException($code)';
@@ -82,6 +85,7 @@ class Api {
       throw ApiException(
         code,
         wait: wait is int ? Duration(seconds: wait) : null,
+        left: json['left'] is int ? json['left'] as int : null,
       );
     }
     throw const ApiException(ApiException.server);

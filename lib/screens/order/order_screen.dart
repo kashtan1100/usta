@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../data/api.dart';
 import '../../data/bookings.dart';
 import '../../data/schedule.dart';
+import '../../data/session.dart';
 import '../../l10n/booking_labels.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
@@ -25,6 +26,9 @@ import '../login/phone_screen.dart';
 ///
 /// Свободное время обновляется, пока форма открыта: его могут занять.
 ///
+/// Имя спрашивает один раз: пока его нет в аккаунте. Иначе мастер не знал бы,
+/// к кому едет.
+///
 /// Фото можно не добавлять. Ошибки появляются после первого нажатия
 /// «Отправить» и пропадают, как только поле исправили.
 class OrderScreen extends StatefulWidget {
@@ -42,11 +46,13 @@ class OrderScreen extends StatefulWidget {
 class _OrderScreenState extends State<OrderScreen> {
   final _task = TextEditingController();
   final _address = TextEditingController();
+  final _name = TextEditingController();
 
   // Чтобы прокрутить к первой ошибке.
   final _taskKey = GlobalKey();
   final _dayKey = GlobalKey();
   final _timeKey = GlobalKey();
+  final _nameKey = GlobalKey();
   final _addressKey = GlobalKey();
 
   List<String> _photos = const [];
@@ -72,6 +78,7 @@ class _OrderScreenState extends State<OrderScreen> {
     _refresh.cancel();
     _task.dispose();
     _address.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -99,6 +106,10 @@ class _OrderScreenState extends State<OrderScreen> {
   String? get _addressError =>
       _address.text.trim().isEmpty ? 'order.addressError' : null;
 
+  bool get _asksName => session.account?.name.trim().isEmpty ?? true;
+  String? get _nameError =>
+      _asksName && _name.text.trim().isEmpty ? 'profile.nameError' : null;
+
   String? _shown(String? error) =>
       _showErrors && error != null ? context.t(error) : null;
 
@@ -109,6 +120,7 @@ class _OrderScreenState extends State<OrderScreen> {
       if (_taskError != null) _taskKey,
       if (_dayError != null) _dayKey,
       if (_timeError != null) _timeKey,
+      if (_nameError != null) _nameKey,
       if (_addressError != null) _addressKey,
     ].firstOrNull;
     if (firstError != null) {
@@ -124,6 +136,8 @@ class _OrderScreenState extends State<OrderScreen> {
     setState(() => _sending = true);
     final Booking booking;
     try {
+      // Вошли в аккаунт, где имя уже есть: его и оставляем.
+      if (_asksName) await session.setName(_name.text.trim());
       booking = await bookings.create(
         master: widget.master,
         work: widget.work,
@@ -193,6 +207,26 @@ class _OrderScreenState extends State<OrderScreen> {
           ),
         ),
         ..._when(),
+        if (_asksName)
+          Column(
+            key: _nameKey,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.sm,
+            children: [
+              AppTextField(
+                label: t('account.name'),
+                controller: _name,
+                errorText: _shown(_nameError),
+                keyboardType: TextInputType.name,
+                autofillHints: const [AutofillHints.name],
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                onChanged: (_) => setState(() {}),
+              ),
+              Text(t('booking.nameHint'), style: AppText.caption),
+            ],
+          ),
         AppTextField(
           key: _addressKey,
           label: t('field.address'),

@@ -22,6 +22,9 @@ class AppCalendar extends StatefulWidget {
     required this.isSelected,
     required this.onTap,
     this.isMarked,
+    this.month,
+    this.onMonthChanged,
+    this.today,
   });
 
   final DateTime first;
@@ -35,12 +38,21 @@ class AppCalendar extends StatefulWidget {
   /// Точка под числом: в этот день что-то есть.
   final bool Function(DateTime day)? isMarked;
 
+  /// С какого месяца открыть. Без него это первый, где есть что выбрать.
+  final DateTime? month;
+
+  /// Перелистнули на этот месяц, здесь его первое число.
+  final ValueChanged<DateTime>? onMonthChanged;
+
+  /// Обводится кружком. Нужно там, где листают и прошлые дни.
+  final DateTime? today;
+
   @override
   State<AppCalendar> createState() => _AppCalendarState();
 }
 
 class _AppCalendarState extends State<AppCalendar> {
-  late DateTime _month = _firstUseful();
+  late DateTime _month = widget.month ?? _firstUseful();
 
   /// Месяц, где есть что выбрать: в конце месяца это уже следующий.
   DateTime _firstUseful() {
@@ -134,7 +146,10 @@ class _AppCalendarState extends State<AppCalendar> {
           icon: icon,
           label: context.t(labelKey),
           kind: AppIconButtonKind.muted,
-          onPressed: () => setState(() => _month = _shifted(months)),
+          onPressed: () {
+            setState(() => _month = _shifted(months));
+            widget.onMonthChanged?.call(_month);
+          },
         );
 
   Widget _day(DateTime day) {
@@ -164,6 +179,18 @@ class _AppCalendarState extends State<AppCalendar> {
           child: Stack(
             alignment: Alignment.center,
             children: [
+              if (day == widget.today && !selected)
+                const SizedBox.square(
+                  dimension: 38,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.fromBorderSide(
+                        BorderSide(color: AppColors.primary, width: 1.5),
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
               if (selected)
                 const SizedBox.square(
                   dimension: 38,

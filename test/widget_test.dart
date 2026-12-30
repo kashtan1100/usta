@@ -174,7 +174,8 @@ void main() {
     await tester.tap(find.text('Алишер'));
     await tester.pumpAndSettle();
     expect(find.byType(MasterScreen), findsOneWidget);
-    expect(find.text('126 отзывов'), findsOneWidget);
+    // В шапке и в блоке «Рейтинг».
+    expect(find.text('126 отзывов'), findsNWidgets(2));
     expect(find.text('9 и больше'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(AppChip, 'Кухни'));

@@ -16,9 +16,11 @@ class Review {
     required this.text,
     this.tags = const [],
     this.photos = const [],
+    this.at,
   });
 
-  /// null: отзыв оставил сам пользователь. Имени клиента приложение не знает.
+  /// null: отзыв самого пользователя, подпись «Вы».
+  /// Пусто: клиент не назвал имя.
   final String? author;
   final int stars;
 
@@ -28,4 +30,7 @@ class Review {
 
   /// Фото результата, имена рисунков для `AppImage`.
   final List<String> photos;
+
+  /// Когда оставили. null у отзыва, который ещё не отправили.
+  final DateTime? at;
 }

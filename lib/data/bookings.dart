@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/booking.dart';
 import '../models/master.dart';
+import '../models/review.dart';
 import '../models/work.dart';
 import 'api.dart';
+import 'catalog.dart';
 import 'json.dart';
+import 'paged.dart';
 import 'schedule.dart';
 import 'session.dart';
 
@@ -64,6 +69,40 @@ class Bookings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Одна запись, даже если её нет в [list]: например, старая.
+  Future<Booking> find(int id) async =>
+      byId(id) ??
+      bookingFromJson(await session.request('GET', '/bookings/$id') as Json);
+
+  /// Все записи за [month] с одной стороны, для календаря.
+  Future<BookingMonth> loadMonth(DateTime month, {required bool toMe}) async =>
+      bookingMonthFromJson(
+        await session.request(
+          'GET',
+          '/bookings/month?side=${_side(toMe)}'
+              '&month=${dayText(month).substring(0, 7)}',
+        ) as Json,
+      );
+
+  /// Закрытые записи, сначала новые. С [onlyDone] только законченные.
+  Future<ListPage<Booking>> loadHistory(
+    Object? before, {
+    required bool toMe,
+    required bool onlyDone,
+  }) async {
+    final json = await session.request(
+      'GET',
+      '/bookings/history?side=${_side(toMe)}&done=$onlyDone'
+          '${before == null ? '' : '&before=$before'}',
+    ) as Json;
+    return (
+      items: bookingsFromJson(json['items']),
+      next: json['next'] as Object?,
+    );
+  }
+
+  static String _side(bool toMe) => toMe ? 'master' : 'client';
+
   /// Заявка мастеру на окно [hour] в этот [day].
   Future<Booking> create({
     required Master master,
@@ -84,13 +123,49 @@ class Bookings extends ChangeNotifier {
   });
 
   Future<Booking> accept(Booking booking) =>
-      _send('/bookings/${booking.id}/accept');
+      _act(booking, BookingAction.accept);
 
   Future<Booking> decline(Booking booking) =>
-      _send('/bookings/${booking.id}/decline');
+      _act(booking, BookingAction.decline);
 
   Future<Booking> cancel(Booking booking) =>
-      _send('/bookings/${booking.id}/cancel');
+      _act(booking, BookingAction.cancel);
+
+  /// Мастер на месте и ввёл код клиента.
+  Future<Booking> arrive(Booking booking, String code) =>
+      _act(booking, BookingAction.arrive, {'code': code});
+
+  Future<Booking> finish(Booking booking) =>
+      _act(booking, BookingAction.finish);
+
+  Future<Booking> noShow(Booking booking) =>
+      _act(booking, BookingAction.noShow);
+
+  Future<Booking> dispute(Booking booking, String reason) =>
+      _act(booking, BookingAction.dispute, {'reason': reason});
+
+  Future<Booking> review(Booking booking, Review review) =>
+      _act(booking, BookingAction.review, reviewToJson(review));
+
+  Future<Booking> _act(
+    Booking booking,
+    BookingAction action, [
+    Map<String, Object?>? body,
+  ]) async {
+    final changed = await _send('/bookings/${booking.id}/${action.path}', body);
+    // От этого меняется рейтинг: в каталоге, на странице и в кабинете.
+    if (const {
+      BookingAction.arrive,
+      BookingAction.finish,
+      BookingAction.noShow,
+      BookingAction.dispute,
+      BookingAction.review,
+    }.contains(action)) {
+      unawaited(catalog.load());
+      if (booking.toMe) unawaited(session.refresh());
+    }
+    return changed;
+  }
 
   Future<Booking> _send(String path, [Map<String, Object?>? body]) async {
     final owner = session.account?.id;

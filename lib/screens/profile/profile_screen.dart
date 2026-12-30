@@ -14,6 +14,7 @@ import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
 import '../master/master_screen.dart';
 import '../new_work/new_work_screen.dart';
+import '../rating/rating_screen.dart';
 import '../schedule/schedule_screen.dart';
 import '../work/work_screen.dart';
 
@@ -96,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         bottom: saveButton,
         children: [
           _preview(master),
-          _schedule(),
+          _links(),
           _about(),
           _works(master),
           ..._account,
@@ -118,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 spacing: AppSpacing.section,
                 children: [
                   _preview(master),
-                  _schedule(),
+                  _links(),
                   _about(saveButton),
                   ..._account,
                 ],
@@ -151,19 +152,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _schedule() => AppCard(
-    onTap: () => _open(const ScheduleScreen()),
-    child: AppListRow(
-      leading: const AppIcon(AppIcons.calendar, color: AppColors.textSecondary),
-      title: context.t('schedule.title'),
-      subtitle: context.t('schedule.hint'),
-      trailing: const AppIcon(
-        AppIcons.next,
-        size: 20,
-        color: AppColors.textSecondary,
+  Widget _links() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpacing.md,
+    children: [
+      _link(
+        AppIcons.star,
+        'rating.mine',
+        'rating.mineHint',
+        const RatingScreen(),
       ),
-    ),
+      _link(
+        AppIcons.calendar,
+        'schedule.title',
+        'schedule.hint',
+        const ScheduleScreen(),
+      ),
+    ],
   );
+
+  Widget _link(AppIcons icon, String title, String hint, Widget screen) =>
+      AppCard(
+        onTap: () => _open(screen),
+        child: AppListRow(
+          leading: AppIcon(icon, color: AppColors.textSecondary),
+          title: context.t(title),
+          subtitle: context.t(hint),
+          trailing: const AppIcon(
+            AppIcons.next,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      );
 
   Widget _about([Widget? saveButton]) {
     final t = context.t;

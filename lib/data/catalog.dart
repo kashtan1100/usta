@@ -3,13 +3,16 @@ import 'package:flutter/foundation.dart';
 import '../models/master.dart';
 import 'api.dart';
 import 'json.dart';
-import 'reviews.dart';
 
 /// Мастера с сервера. Экраны показывают их через `CatalogView`.
 final catalog = Catalog();
 
 class Catalog extends ChangeNotifier {
   List<Master>? _masters;
+
+  /// Мастера, которых в каталоге нет: все работы убрали. Нужны, чтобы
+  /// открыть его страницу или оставить отзыв из записи.
+  final _hidden = <int, Master>{};
   ApiException? _error;
   int _request = 0;
 
@@ -41,25 +44,41 @@ class Catalog extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Мастер по номеру. null, если его ещё не загрузили: тогда [ensure].
+  Master? byId(int id) {
+    for (final master in _masters ?? const <Master>[]) {
+      if (master.id == id) return master;
+    }
+    return _hidden[id];
+  }
+
+  /// Загружает мастера, если без него не обойтись, а в каталоге его нет.
+  /// Не получилось: останется как было.
+  Future<void> ensure(int id) async {
+    if (byId(id) != null) return;
+    try {
+      _hidden[id] = masterFromJson(
+        await api.send('GET', '/masters/$id') as Json,
+      );
+      notifyListeners();
+    } on ApiException {
+      return;
+    }
+  }
+
   /// Для тестов.
   void reset() {
     _request++;
+    _hidden.clear();
     _masters = null;
     _error = null;
     notifyListeners();
   }
 }
 
-/// Загруженные мастера, отзывы пользователя уже учтены.
-/// Чтобы экран обновлялся, слушать `catalog` и `reviews`.
-List<Master> get catalogMasters => [
-  for (final master in catalog.masters ?? const <Master>[])
-    master.withReviews(reviews.forMaster(master.id)),
-];
+/// Загруженные мастера. Чтобы экран обновлялся, слушать `catalog`.
+List<Master> get catalogMasters => catalog.masters ?? const [];
 
 /// Тот же мастер со свежими данными. Нужен там, где мастера получили раньше:
 /// из переписки или заявки.
-Master currentMaster(Master master) => catalogMasters.firstWhere(
-  (current) => current.id == master.id,
-  orElse: () => master,
-);
+Master currentMaster(Master master) => catalog.byId(master.id) ?? master;

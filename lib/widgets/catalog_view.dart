@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
-import '../data/reviews.dart';
 import '../l10n/error_labels.dart';
 import '../l10n/translations.dart';
 import '../models/master.dart';
@@ -16,7 +15,7 @@ class CatalogView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([catalog, reviews]),
+    listenable: catalog,
     builder: (context, _) {
       final t = context.t;
       if (catalog.masters != null) return builder(context, catalogMasters);

@@ -39,6 +39,12 @@ class FakeServer {
   /// Записи: и свои, и к вошедшему мастеру.
   final bookings = <Map<String, dynamic>>[];
 
+  /// Код, который клиент называет мастеру.
+  static const arrivalCode = '0482';
+
+  /// Что повлияло на рейтинг вошедшего мастера, как в ответе сервера.
+  final ratingEvents = <Map<String, dynamic>>[];
+
   /// Окна, занятые другими клиентами: «2027-01-05 9».
   final taken = <String>{};
 
@@ -88,16 +94,20 @@ class FakeServer {
     bool auto = false,
     int master = 3,
     Duration answer = const Duration(minutes: 42, seconds: 30),
+    List<String>? actions,
     Map<String, dynamic> body = const {},
   }) {
     final start = windowStart(day(days), hour);
+    final end = start.add(const Duration(hours: 3));
+    String after(Duration time) => end.add(time).toIso8601String();
+    final isAccepted = status == 'accepted';
     final booking = {
       'id': bookings.length + 1,
       'side': toMe ? 'master' : 'client',
       'status': status,
       'autoAccepted': auto,
       'startsAt': start.toIso8601String(),
-      'endsAt': start.add(const Duration(hours: 3)).toIso8601String(),
+      'endsAt': end.toIso8601String(),
       'respondBy': DateTime.now().toUtc().add(answer).toIso8601String(),
       'task': 'Течёт кран на кухне',
       'photos': <String>[],
@@ -106,8 +116,25 @@ class FakeServer {
       'masterName': toMe ? me!['name'] : testMasters[master].name,
       'clientId': toMe ? 5 : 999,
       'clientName': toMe ? 'Нигора' : '',
-      'arrivalCode': !toMe && status == 'accepted' ? '0482' : null,
+      'arrivalCode': !toMe && isAccepted ? arrivalCode : null,
       'work': null,
+      // Какие кнопки показать, решает сервер. Без [actions] самое простое.
+      'actions':
+          actions ??
+          [
+            if (!toMe && (isAccepted || status == 'pending')) 'cancel',
+            if (!toMe && status == 'done') 'review',
+          ],
+      'arrival': null,
+      'arrivedAt': null,
+      'finishedAt': status == 'done' ? after(Duration.zero) : null,
+      'arriveFrom': isAccepted ? after(const Duration(hours: -4)) : null,
+      'onTimeUntil': isAccepted ? after(const Duration(minutes: 15)) : null,
+      'noShowFrom': isAccepted ? after(const Duration(minutes: 30)) : null,
+      'disputeBy': status == 'no_show' ? after(const Duration(days: 2)) : null,
+      'reviewBy': status == 'done' ? after(const Duration(days: 14)) : null,
+      'dispute': null,
+      'review': null,
       ...body,
     };
     bookings.add(booking);
@@ -161,6 +188,9 @@ class FakeServer {
     if (error != null) failWith = null;
 
     Object? result;
+    // Что ещё сервер добавляет к отказу.
+    var details = const <String, Object>{};
+    final query = request.url.queryParameters;
     switch (requests.last) {
       case _ when error != null:
         break;
@@ -217,6 +247,29 @@ class FakeServer {
               },
           ],
         };
+      case final path when path.endsWith('/reviews'):
+        final id = int.parse(request.url.path.split('/')[2]);
+        final all = [
+          for (final master in masters)
+            if (master['id'] == id) ...master['reviews'] as List,
+        ];
+        result = {
+          'items': [
+            for (final review in all)
+              if (query['stars'] == null ||
+                  '${review['stars']}' == query['stars'])
+                review,
+          ],
+          'next': null,
+          'byStars': {
+            for (final stars in {for (final review in all) review['stars']})
+              '$stars': all.where((r) => r['stars'] == stars).length,
+          },
+        };
+      case final path when RegExp(r'^GET /masters/\d+$').hasMatch(path):
+        result = masters.firstWhere(
+          (master) => path.endsWith('/${master['id']}'),
+        );
       case _ when !signedIn:
         error = 'unauthorized';
       case 'POST /auth/link':
@@ -238,6 +291,39 @@ class FakeServer {
         result = me;
       case 'GET /bookings':
         result = bookings;
+      case 'GET /bookings/month':
+        final month = [
+          for (final booking in _side(query['side']!))
+            if (dayText(dayOf(DateTime.parse(booking['startsAt'] as String)))
+                .startsWith(query['month']!))
+              booking,
+        ];
+        result = {'items': month, 'first': null, 'last': null};
+      case 'GET /bookings/history':
+        // По две на странице, чтобы было что листать.
+        final closed = [
+          for (final booking in _side(query['side']!))
+            if (query['done'] == 'true'
+                ? booking['status'] == 'done'
+                : !const {
+                    'pending',
+                    'accepted',
+                    'working',
+                  }.contains(booking['status']))
+              booking,
+        ]..sort((a, b) => '${b['startsAt']}'.compareTo('${a['startsAt']}'));
+        final from = query['before'] == null
+            ? 0
+            : closed.indexWhere((b) => '${b['id']}' == query['before']) + 1;
+        final items = closed.skip(from).take(2).toList();
+        result = {
+          'items': items,
+          'next': closed.length > from + 2 ? items.last['id'] : null,
+        };
+      case 'GET /me/rating':
+        result = {'items': ratingEvents, 'next': null};
+      case final path when RegExp(r'^GET /bookings/\d+$').hasMatch(path):
+        result = bookings[int.parse(path.split('/').last) - 1];
       case 'POST /bookings':
         final start = '${body['day']} ${body['hour']}';
         if (taken.contains(start)) {
@@ -268,18 +354,53 @@ class FakeServer {
       case final path when path.startsWith('POST /bookings/'):
         final [_, _, id, action] = request.url.path.split('/');
         final booking = bookings[int.parse(id) - 1];
-        booking['status'] = const {
-          'accept': 'accepted',
-          'decline': 'declined',
-          'cancel': 'cancelled',
-        }[action];
+        if (action == 'arrive' && body['code'] != arrivalCode) {
+          error = 'wrongArrivalCode';
+          details = {'left': 4};
+          break;
+        }
+        final toMe = booking['side'] == 'master';
+        final now = DateTime.now().toUtc().toIso8601String();
+        booking['status'] =
+            const {
+              'accept': 'accepted',
+              'decline': 'declined',
+              'cancel': 'cancelled',
+              'arrive': 'working',
+              'finish': 'done',
+              'no-show': 'no_show',
+            }[action] ??
+            booking['status'];
         booking['arrivalCode'] = null;
+        booking['actions'] = [
+          if (action == 'arrive') 'finish',
+          if (action == 'finish' && !toMe) 'review',
+        ];
+        switch (action) {
+          case 'arrive':
+            booking.addAll({'arrival': 'on_time', 'arrivedAt': now});
+          case 'finish':
+            booking.addAll({'finishedAt': now, 'reviewBy': now});
+          case 'dispute':
+            booking['dispute'] = {'reason': body['reason'], 'winner': null};
+          case 'review':
+            final review = {...body, 'author': me!['name'], 'at': now};
+            booking['review'] = review;
+            final master = masters.firstWhere(
+              (master) => master['id'] == booking['masterId'],
+            );
+            master['reviewsCount'] = (master['reviewsCount'] as int) + 1;
+            master['rating'] = 4.2;
+            (master['reviews'] as List).insert(0, review);
+        }
         result = booking;
       default:
         error = 'notFound';
     }
     return http.Response.bytes(
-      utf8.encode(jsonEncode(error == null ? result : {'error': error})),
+      utf8.encode(
+        jsonEncode(error == null ? result : {'error': error, ...details}),
+      ),
       switch (error) {
         null => 200,
         'unauthorized' => 401,
@@ -299,6 +420,9 @@ class FakeServer {
     ],
     'waitingDays': <String>[],
   };
+
+  Iterable<Map<String, dynamic>> _side(String side) =>
+      bookings.where((booking) => booking['side'] == side);
 
   List<Map<String, dynamic>> _works(int master) => [
     for (final json in masters)
@@ -347,6 +471,12 @@ class FakeServer {
     'rating': master.rating,
     'reviewsCount': master.reviewsCount,
     'freeThisWeek': master.freeThisWeek,
+    'doneCount': master.reviewsCount + 3,
+    'onTime': master.reviewsCount,
+    'late': 2,
+    'noShow': 1,
+    'noAnswer': 1,
+    'openDisputes': 0,
     'works': [
       for (final (index, work) in master.works.indexed)
         {

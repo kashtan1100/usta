@@ -1,27 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/bookings.dart';
 import 'package:usta/data/calls.dart';
-import 'package:usta/data/catalog.dart';
 import 'package:usta/data/chats.dart';
-import 'package:usta/data/reviews.dart';
 import 'package:usta/data/schedule.dart';
-import 'package:usta/data/session.dart';
 import 'package:usta/data/test_data.dart';
-import 'package:usta/models/master_form.dart';
-import 'package:usta/models/booking.dart';
-import 'package:usta/models/review.dart';
-import 'package:usta/models/trade.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
-import 'package:usta/screens/master/review_card.dart';
+import 'package:usta/widgets/review_card.dart';
 import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/review/review_screen.dart';
+import 'package:usta/screens/reviews/reviews_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
@@ -29,7 +21,6 @@ import 'fake_server.dart';
 
 void main() {
   final alisher = testMasters[0];
-  final jasur = testMasters[3];
 
   late FakeServer server;
 
@@ -37,27 +28,7 @@ void main() {
     server = await FakeServer.install();
     calls.end();
     chats.reset();
-    reviews.reset();
   });
-
-  var bookingId = 0;
-  Booking booking() => Booking(
-    id: ++bookingId,
-    toMe: false,
-    status: BookingStatus.done,
-    autoAccepted: false,
-    starts: DateTime.utc(2027, 1, 5, 4),
-    ends: DateTime.utc(2027, 1, 5, 7),
-    respondBy: DateTime.utc(2027, 1, 4, 7),
-    task: 'Течёт кран',
-    address: 'Чиланзар, дом 12',
-    masterId: jasur.id,
-    masterName: jasur.name,
-    clientId: 999,
-    clientName: '',
-  );
-
-  Review review(int stars) => Review(author: null, stars: stars, text: '');
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
@@ -89,52 +60,6 @@ void main() {
   bool selected(WidgetTester tester, String chip) =>
       tester.widget<AppChip>(find.widgetWithText(AppChip, chip)).selected;
 
-  test('рейтинг: среднее прежних и новых оценок', () async {
-    await catalog.load();
-    // 22 отзыва со средним 4,3.
-    expect((jasur.rating, jasur.reviewsCount), (4.3, 22));
-    reviews.send(booking(), review(1));
-    var current = currentMaster(jasur);
-    expect(current.reviewsCount, 23);
-    expect(current.rating, closeTo((4.3 * 22 + 1) / 23, 1e-9));
-
-    reviews.send(booking(), review(5));
-    // Повторный пересчёт прежние отзывы второй раз не прибавляет.
-    current = currentMaster(currentMaster(jasur));
-    expect(current.reviewsCount, 24);
-    expect(current.rating, closeTo((4.3 * 22 + 1 + 5) / 24, 1e-9));
-    expect(current.reviews.map((review) => review.stars), [5, 1, 4]);
-
-    // Остальных мастеров это не касается.
-    expect(currentMaster(alisher).reviewsCount, alisher.reviewsCount);
-  });
-
-  test('рейтинг: первый отзыв нового мастера', () async {
-    await server.signIn(
-      form: const MasterForm(
-        trades: {Trade.plumber},
-        experience: Experience.from1to3,
-        fullName: 'Шерзод Каримов',
-        districts: 'Чиланзар',
-        priceFrom: 150000,
-      ),
-    );
-    final master = session.ownMaster!;
-    expect(master.withReviews(const []).rating, isNull);
-    final rated = master.withReviews([review(4)]);
-    expect((rated.rating, rated.reviewsCount), (4.0, 1));
-  });
-
-  test('на одну запись один отзыв', () async {
-    await catalog.load();
-    final one = booking();
-    reviews
-      ..send(one, review(5))
-      ..send(one, review(1));
-    expect(reviews.forBooking(one)!.stars, 5);
-    expect(currentMaster(jasur).reviewsCount, 23);
-  });
-
   Finder day(int days) => find.byKey(ValueKey(FakeServer.day(days)));
 
   /// Календарь открывается на месяце с первым свободным днём.
@@ -151,6 +76,7 @@ void main() {
       'Напишите, что нужно сделать',
       'Выберите, когда нужен мастер',
       'Выберите удобное время',
+      'Напишите имя',
       'Напишите адрес',
     ];
     for (final error in errors) {
@@ -164,6 +90,7 @@ void main() {
     expect(server.requests, isNot(contains('POST /bookings')));
 
     await type(tester, 'Что нужно сделать', 'Течёт кран');
+    await type(tester, 'Как вас зовут', 'Нигора');
     await type(tester, 'Адрес', 'Чиланзар, дом 12');
     await pickDay(tester, 1);
     expect(find.textContaining('Мастер ответит до'), findsNothing);
@@ -199,6 +126,7 @@ void main() {
     expect(find.text('Мойка и смеситель'), findsOneWidget);
 
     await type(tester, 'Что нужно сделать', ' Такую же мойку ');
+    await type(tester, 'Как вас зовут', ' Нигора ');
     await type(tester, 'Адрес', 'Чиланзар, дом 12');
     await pickDay(tester, 1);
     await tap(tester, find.text('9–12'));
@@ -223,6 +151,9 @@ void main() {
     await tester.enterText(find.byType(TextField), FakeServer.code);
     await tester.pumpAndSettle();
     expect(find.byType(OrderScreen), findsOneWidget);
+    // Имя сохранилось в аккаунте, второй раз не спрашиваем.
+    expect(server.me!['name'], 'Нигора');
+    expect(find.text('Как вас зовут'), findsNothing);
     expect(find.text('Это время уже заняли. Выберите другое'), findsOneWidget);
     expect(selected(tester, '9–12'), isFalse);
     expect(find.text(' Такую же мойку '), findsOneWidget);
@@ -262,22 +193,21 @@ void main() {
     expect(find.byType(AppCalendar), findsOneWidget);
   });
 
-  testWidgets('отзыв: на страницу мастера и в каталог', (tester) async {
-    final done = booking();
+  testWidgets('отзыв: на сервер, на страницу мастера и в каталог', (
+    tester,
+  ) async {
+    await server.signIn();
+    server.me!['name'] = 'Нигора';
+    server.addBooking(status: 'done', days: -1);
     await start(tester);
-    unawaited(
-      tester
-          .state<NavigatorState>(find.byType(Navigator))
-          .push(
-            MaterialPageRoute<void>(
-              builder: (_) => ReviewScreen(master: jasur, booking: done),
-            ),
-          ),
-    );
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('Записи'));
+    expect(find.text('Можно оставить отзыв'), findsOneWidget);
+    await tap(tester, find.text('Работа закончена'));
+    await tap(tester, find.text('Оставить отзыв'));
+    expect(find.byType(ReviewScreen), findsOneWidget);
     await tap(tester, find.text('Отправить отзыв'));
     expect(find.text('Поставьте оценку'), findsOneWidget);
-    expect(currentMaster(jasur).reviewsCount, 22);
+    expect(server.requests, isNot(contains('POST /bookings/1/review')));
 
     await tap(tester, find.bySemanticsLabel('1/5'));
     expect(find.text('Поставьте оценку'), findsNothing);
@@ -288,26 +218,70 @@ void main() {
     await type(tester, 'Комментарий', ' Кран снова течёт. ');
     await tap(tester, find.byType(AppPhotoButton));
     await tap(tester, find.bySemanticsLabel('Фото 5'));
+
+    // Нет связи: написанное на месте.
+    server.offline = true;
+    await tap(tester, find.text('Отправить отзыв'));
+    expect(find.text('Нет связи с сервером'), findsOneWidget);
+    expect(find.text(' Кран снова течёт. '), findsOneWidget);
+    server.offline = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Отправить отзыв'));
 
+    expect(server.bookings.single['review'], {
+      'stars': 1,
+      'text': 'Кран снова течёт.',
+      'tags': ['onTime', 'polite'],
+      'photos': ['faucet'],
+      'author': 'Нигора',
+      'at': anything,
+    });
     expect(find.byType(MasterScreen), findsOneWidget);
     expect(find.text('Отзыв отправлен'), findsOneWidget);
-    expect(find.text('4,2'), findsOneWidget);
-    expect(find.text('23 отзыва'), findsOneWidget);
+    expect(find.text('4,2'), findsNWidgets(2));
     expect(find.text('Все 23'), findsOneWidget);
     final card = find.byType(ReviewCard).first;
-    for (final text in ['Вы', 'В срок, Вежливый', 'Кран снова течёт.']) {
+    for (final text in ['Нигора', 'В срок, Вежливый', 'Кран снова течёт.']) {
       expect(
         find.descendant(of: card, matching: find.text(text)),
         findsOneWidget,
       );
     }
-    expect(find.text('Азиз'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
+    // В записи отзыв свой, второй раз его не оставить.
     await tap(tester, find.byTooltip('Назад'));
-    expect(find.textContaining('23 отзыва'), findsOneWidget);
-    expect(find.text('4,2'), findsOneWidget);
+    expect(find.text('Оставить отзыв'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(ReviewCard), matching: find.text('Вы')),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Записаться снова'));
+    expect(find.byType(OrderScreen), findsOneWidget);
+    expect(find.text('Как вас зовут'), findsNothing);
+  });
+
+  testWidgets('все отзывы: разбивка и выбор по оценке', (tester) async {
+    (server.masters.last['reviews'] as List).add({
+      'author': '',
+      'stars': 2,
+      'text': 'Долго ждали',
+      'tags': <String>[],
+      'photos': <String>[],
+    });
+    await start(tester);
+    await tap(tester, find.text('Жасур'));
+    await tap(tester, find.text('Все 22'));
+    expect(find.byType(ReviewsScreen), findsOneWidget);
+    expect(find.byType(ReviewCard), findsNWidgets(2));
+    // Без имени пишем просто «Клиент».
+    expect(find.text('Клиент'), findsOneWidget);
+    await tap(tester, find.bySemanticsLabel('Только с оценкой 2: 1'));
+    expect(find.byType(ReviewCard), findsOneWidget);
+    expect(find.text('Долго ждали'), findsOneWidget);
+    await tap(tester, find.bySemanticsLabel('Только с оценкой 2: 1'));
+    expect(find.byType(ReviewCard), findsNWidgets(2));
   });
 }

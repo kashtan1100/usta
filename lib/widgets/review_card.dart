@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../l10n/translations.dart';
-import '../../models/review.dart';
-import '../../ui_kit/ui_kit.dart';
+import '../l10n/formats.dart';
+import '../l10n/translations.dart';
+import '../models/review.dart';
+import '../models/schedule.dart';
+import '../ui_kit/ui_kit.dart';
 
+/// Отзыв: кто, когда, сколько звёзд и что написал.
 class ReviewCard extends StatelessWidget {
   const ReviewCard({super.key, required this.review});
 
@@ -12,6 +15,8 @@ class ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final at = review.at;
+    final author = review.author ?? t('review.you');
     return AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -21,9 +26,19 @@ class ReviewCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  review.author ?? t('review.you'),
-                  style: AppText.label,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      author.isEmpty ? t('booking.client') : author,
+                      style: AppText.label,
+                    ),
+                    if (at != null)
+                      Text(
+                        t.date(toTashkent(at), now: toTashkent(DateTime.now())),
+                        style: AppText.small,
+                      ),
+                  ],
                 ),
               ),
               AppStars(review.stars),

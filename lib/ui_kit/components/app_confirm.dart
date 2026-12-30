@@ -7,12 +7,14 @@ import 'app_button.dart';
 
 /// Вопрос перед действием, которое нельзя отменить: выйти, удалить.
 /// Возвращает true, только если нажали [confirmLabel].
+/// [isDanger]: false, если в самом действии ничего плохого нет.
 Future<bool> showAppConfirm(
   BuildContext context, {
   required String title,
   required String text,
   required String confirmLabel,
   required String cancelLabel,
+  bool isDanger = true,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -39,7 +41,7 @@ Future<bool> showAppConfirm(
               const SizedBox(height: AppSpacing.sm),
               AppButton(
                 label: confirmLabel,
-                kind: AppButtonKind.danger,
+                kind: isDanger ? AppButtonKind.danger : AppButtonKind.primary,
                 onPressed: () => Navigator.of(context).pop(true),
               ),
               AppButton(

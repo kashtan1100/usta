@@ -19,6 +19,16 @@ abstract final class AppText {
     color: AppColors.ink,
   );
 
+  /// 44/52, 800, с промежутками. Код, который читают вслух с экрана.
+  static const code = TextStyle(
+    fontFamily: family,
+    fontSize: 44,
+    height: 52 / 44,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 10,
+    color: AppColors.primaryDark,
+  );
+
   /// 22/28, 700. Заголовок экрана.
   static const title = TextStyle(
     fontFamily: family,

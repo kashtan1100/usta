@@ -46,6 +46,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |
 | Ждём ответа, показать пока нечего | `AppLoading` |
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
+| Сколько каких оценок, с выбором | `AppRatingBars` |
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
 | Состояние: «Ждёт ответа», «Подтверждена» | `AppStatusLabel` |

@@ -4,17 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
-import '../../data/reviews.dart';
 import '../../data/session.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
+import '../../widgets/rating_summary.dart';
+import '../../widgets/review_card.dart';
 import '../order/order_screen.dart';
+import '../reviews/reviews_screen.dart';
 import 'collection_card.dart';
 import 'master_summary.dart';
-import 'review_card.dart';
 import 'works_section.dart';
 
 /// Страница мастера.
@@ -28,7 +29,7 @@ class MasterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([catalog, reviews]),
+    listenable: catalog,
     builder: (context, _) => _MasterPage(master: currentMaster(master)),
   );
 }
@@ -139,7 +140,7 @@ class _MasterPage extends StatelessWidget {
   }
 }
 
-/// Коллекции, работы и отзывы.
+/// Коллекции, работы, рейтинг и отзывы.
 class _MasterDetails extends StatelessWidget {
   const _MasterDetails({required this.master});
 
@@ -167,11 +168,16 @@ class _MasterDetails extends StatelessWidget {
             ),
           ),
         WorksSection(master: master),
+        AppSection(title: t('filters.rating'), child: RatingSummary(master)),
         if (master.reviews.isNotEmpty)
           AppSection(
             title: t('master.reviews'),
             actionLabel: t('master.allReviews', {'count': master.reviewsCount}),
-            // TODO: добавить onAction, когда появится список отзывов.
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ReviewsScreen(master: master),
+              ),
+            ),
             child: Column(
               spacing: AppSpacing.lg,
               children: [

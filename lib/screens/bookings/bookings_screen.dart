@@ -7,12 +7,17 @@ import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/booking_card.dart';
 import '../booking/booking_screen.dart';
+import '../history/history_screen.dart';
 import '../login/phone_screen.dart';
-import 'booking_card.dart';
+import 'journal_calendar.dart';
 
 /// Раздел «Записи». Показывается внутри главной, она же его и обновляет.
 /// Макета нет.
+///
+/// Сначала то, на что нужно ответить, потом календарь: кто и когда приходит.
+/// На компьютере календарь слева, записи справа.
 ///
 /// У кого есть анкета мастера, видит две вкладки: заявки к нему и свои.
 /// Это не зависит от роли: клиенты записываются к мастеру, даже когда он сам
@@ -30,8 +35,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
   /// Выбранная вкладка. null: какая подходит роли.
   bool? _toMe;
 
+  /// Остальные недавние есть в истории.
+  static const _recentShown = 4;
+
   void _open(Booking booking) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+
+  void _openHistory({required bool toMe}) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => HistoryScreen(toMe: toMe)));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -128,34 +139,105 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   onPressed: widget.onFindMaster,
                 ),
         ),
+        // Здесь только последний месяц, раньше записи могли быть.
+        _history(toMe: toMe),
       ];
     }
     final now = DateTime.now();
     final waiting = own.where((booking) => booking.isWaiting).toList();
     // Первой та, на которую отвечать раньше.
     if (toMe) waiting.sort((a, b) => a.respondBy.compareTo(b.respondBy));
+    final attention = own.where((booking) => booking.needsMe(now)).toList();
     final upcoming = own
-        .where((booking) => !booking.isWaiting && booking.isCurrent(now))
+        .where(
+          (booking) =>
+              !booking.isWaiting &&
+              !booking.needsMe(now) &&
+              booking.status.isActive,
+        )
         .toList();
     final recent =
         own
-            .where((booking) => !booking.isWaiting && !booking.isCurrent(now))
+            .where(
+              (booking) => !booking.status.isActive && !booking.needsMe(now),
+            )
             .toList()
           ..sort((a, b) => b.starts.compareTo(a.starts));
-    return [
-      // Показываем прежние записи, но честно говорим, что они не свежие.
-      if (error != null) AppErrorText(t.error(error)),
-      ..._section(toMe ? 'booking.new' : 'booking.waiting', waiting),
+
+    // Показываем прежние записи, но честно говорим, что они не свежие.
+    final failed = [if (error != null) AppErrorText(t.error(error))];
+    final urgent = [
+      ..._section('booking.attention', attention),
+      if (toMe) ..._section('booking.new', waiting),
+    ];
+    final others = [
+      if (!toMe) ..._section('booking.waiting', waiting),
       ..._section('booking.upcoming', upcoming),
-      ..._section('booking.recent', recent),
+      ..._section(
+        'booking.recent',
+        recent.take(_recentShown).toList(),
+        // Видны не все, остальные в истории: число бы путало.
+        hasCount: false,
+      ),
+      _history(toMe: toMe),
+    ];
+    final calendar = JournalCalendar(
+      // У каждой вкладки свои записи и свой выбранный день.
+      key: ValueKey((toMe, session.account?.id)),
+      toMe: toMe,
+      onOpen: _open,
+    );
+    if (!AppLayout.of(context).isDesktop) {
+      return [...failed, ...urgent, calendar, ...others];
+    }
+    return [
+      ...failed,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.section,
+        children: [
+          SizedBox(width: 360, child: calendar),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.xl,
+              children: [...urgent, ...others],
+            ),
+          ),
+        ],
+      ),
     ];
   }
 
-  List<Widget> _section(String titleKey, List<Booking> list) => [
+  Widget _history({required bool toMe}) {
+    final t = context.t;
+    return AppCard(
+      onTap: () => _openHistory(toMe: toMe),
+      child: AppListRow(
+        leading: const AppIcon(
+          AppIcons.calendar,
+          color: AppColors.textSecondary,
+        ),
+        title: t('history.title'),
+        subtitle: t(toMe ? 'history.toMeHint' : 'history.mineHint'),
+        trailing: const AppIcon(
+          AppIcons.next,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _section(
+    String titleKey,
+    List<Booking> list, {
+    bool hasCount = true,
+  }) => [
     if (list.isNotEmpty)
       AppSection(
         title: context.t(titleKey),
-        count: list.length,
+        count: hasCount ? list.length : null,
         child: AppGrid(
           minItemWidth: 330,
           gap: AppSpacing.lg,

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../l10n/booking_labels.dart';
-import '../../l10n/translations.dart';
-import '../../models/booking.dart';
-import '../../ui_kit/ui_kit.dart';
-import '../../widgets/booking_answer.dart';
-import '../../widgets/master_avatar.dart';
+import '../l10n/booking_labels.dart';
+import '../l10n/translations.dart';
+import '../models/booking.dart';
+import '../ui_kit/ui_kit.dart';
+import 'booking_answer.dart';
+import 'master_avatar.dart';
 
-/// Запись в списке. У новой заявки мастера сразу кнопки ответа.
+/// Запись в списке. У новой заявки мастера сразу кнопки ответа,
+/// у законченной видно оценку.
 class BookingCard extends StatelessWidget {
   const BookingCard({super.key, required this.booking, required this.onTap});
 
@@ -18,6 +19,8 @@ class BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final note = t.bookingNote(booking);
+    final review = booking.review;
+    final name = booking.toMe ? t.clientName(booking) : booking.masterName;
     return AppCard(
       onTap: onTap,
       child: Column(
@@ -35,20 +38,15 @@ class BookingCard extends StatelessWidget {
             ],
           ),
           AppListRow(
-            leading: booking.toMe
-                ? MasterAvatar.person(
-                    id: booking.clientId,
-                    name: t.clientName(booking),
-                    size: 44,
-                  )
-                : MasterAvatar.person(
-                    id: booking.masterId,
-                    name: booking.masterName,
-                    size: 44,
-                  ),
-            title: booking.toMe ? t.clientName(booking) : booking.masterName,
+            leading: MasterAvatar.person(
+              id: booking.toMe ? booking.clientId : booking.masterId,
+              name: name,
+              size: 44,
+            ),
+            title: name,
             subtitle: booking.task,
             subtitleMaxLines: 2,
+            trailing: review == null ? null : AppStars(review.stars),
           ),
           if (note != null) Text(note, style: AppText.caption),
           if (booking.toMe && booking.isWaiting) BookingAnswer(booking),

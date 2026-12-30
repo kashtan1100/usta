@@ -30,7 +30,8 @@ class AppSection extends StatelessWidget {
     final actionLabel = this.actionLabel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.lg,
+      // Ссылка сама высотой 44, лишний отступ под ней не нужен.
+      spacing: actionLabel == null ? AppSpacing.lg : AppSpacing.xxs,
       children: [
         Row(
           children: [
@@ -48,9 +49,16 @@ class AppSection extends StatelessWidget {
             if (actionLabel != null)
               InkWell(
                 onTap: onAction,
-                child: Text(
-                  actionLabel,
-                  style: AppText.label.copyWith(color: AppColors.primary),
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.touch,
+                    minWidth: AppSizes.touch,
+                  ),
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    actionLabel,
+                    style: AppText.label.copyWith(color: AppColors.primary),
+                  ),
                 ),
               ),
           ],

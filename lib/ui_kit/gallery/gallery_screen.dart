@@ -18,6 +18,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   final _filters = ['Чиланзар', 'От 4,5'];
   int _tab = 0;
   int _stars = 4;
+  int? _onlyStars;
   int _step = 1;
   DateTime _date = DateTime.utc(2027, 1, 12);
   int? _amount = 500000;
@@ -106,6 +107,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget _texts() {
     const styles = {
       'display': AppText.display,
+      'code': AppText.code,
       'title': AppText.title,
       'section': AppText.section,
       'stat': AppText.stat,
@@ -346,7 +348,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget _calendar() {
     final first = DateTime.utc(2027, 1, 5);
     return AppSection(
-      title: 'AppCalendar, AppStatusLabel',
+      title: 'AppCalendar, AppStatusLabel, AppRatingBars',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.lg,
@@ -368,6 +370,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
               AppStatusLabel('Мастер отказал', tone: AppStatusTone.bad),
               AppStatusLabel('Вы отменили', tone: AppStatusTone.neutral),
             ],
+          ),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: AppRatingBars(
+              counts: const {5: 95, 4: 26, 3: 4, 1: 1},
+              selected: _onlyStars,
+              onChanged: (stars) => setState(() => _onlyStars = stars),
+              label: (stars) => 'Только с оценкой $stars',
+            ),
           ),
         ],
       ),

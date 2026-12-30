@@ -5,12 +5,9 @@ import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
-import 'package:usta/data/reviews.dart';
 import 'package:usta/data/catalog.dart';
-import 'package:usta/models/booking.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/trade.dart';
-import 'package:usta/data/test_data.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/screens/bookings/bookings_screen.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
@@ -28,6 +25,10 @@ import 'package:usta/screens/new_work/new_work_screen.dart';
 import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/profile/profile_screen.dart';
 import 'package:usta/screens/review/review_screen.dart';
+import 'package:usta/screens/reviews/reviews_screen.dart';
+import 'package:usta/screens/rating/rating_screen.dart';
+import 'package:usta/screens/history/history_screen.dart';
+import 'package:usta/screens/dispute/dispute_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
@@ -90,7 +91,6 @@ void main() {
         final server = await FakeServer.install(role: null);
         calls.end();
         chats.reset();
-        reviews.reset();
 
         Future<void> open(Finder finder, Type screen) =>
             openScreen(tester, finder, screen);
@@ -130,6 +130,11 @@ void main() {
           await open(find.byType(AppPhotoButton), OrderScreen);
           await open(find.byType(AppImageButton).last, OrderScreen);
         }
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Абдурахмон Мирзаахмедов',
+        );
+        await tester.pumpAndSettle();
         await open(find.byKey(ValueKey(FakeServer.day(1))), OrderScreen);
         await open(find.text('9–12'), OrderScreen);
         expect(find.textContaining('Мастер ответит до'), findsOneWidget);
@@ -139,29 +144,8 @@ void main() {
             .popUntil((route) => route.isFirst);
         await tester.pumpAndSettle();
 
-        // Отзыв: в приложении к нему пока ничего не ведёт.
-        tester
-            .state<NavigatorState>(find.byType(Navigator))
-            .push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ReviewScreen(master: testMasters.first, booking: _done),
-              ),
-            )
-            .ignore();
-        await tester.pumpAndSettle();
-        await open(find.text('Отправить отзыв'), ReviewScreen);
-        expect(find.text('Поставьте оценку'), findsOneWidget);
-        await open(find.bySemanticsLabel('4/5'), ReviewScreen);
-        for (final tag in ['В срок', 'Чисто', 'Качество']) {
-          await open(find.text(tag), ReviewScreen);
-        }
-        await open(find.byType(AppPhotoButton), ReviewScreen);
-        await open(find.byType(AppImageButton).last, ReviewScreen);
-        await open(find.text('Отправить отзыв'), MasterScreen);
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-
+        await open(find.text('Алишер'), MasterScreen);
+        await open(find.text('Все 126'), ReviewsScreen);
         tester
             .state<NavigatorState>(find.byType(Navigator))
             .popUntil((route) => route.isFirst);
@@ -322,7 +306,63 @@ void main() {
           ..addBooking(days: 3, body: task)
           ..addBooking(status: 'accepted', days: 5)
           ..addBooking(status: 'declined', days: 6)
-          ..addBooking(status: 'no_show', days: -2);
+          ..addBooking(status: 'no_show', days: -2)
+          // Все случаи после начала окна.
+          ..addBooking(
+            toMe: true,
+            status: 'accepted',
+            days: -1,
+            actions: ['arrive'],
+          )
+          ..addBooking(
+            toMe: true,
+            status: 'no_show',
+            days: -2,
+            actions: ['dispute'],
+          )
+          ..addBooking(toMe: true, status: 'closed', days: -4)
+          ..addBooking(
+            toMe: true,
+            status: 'done',
+            days: -5,
+            body: {
+              ...task,
+              'arrival': 'late',
+              'arrivedAt': FakeServer.day(-5).toIso8601String(),
+              'review': {
+                'author': 'Нигора',
+                'stars': 5,
+                'text': 'Всё хорошо, спасибо',
+                'tags': ['onTime'],
+                'photos': <String>[],
+              },
+            },
+          )
+          ..addBooking(
+            status: 'accepted',
+            days: -1,
+            actions: ['finish', 'no-show'],
+          )
+          ..ratingEvents.addAll([
+            for (final (kind, delta) in [
+              ('review', 0.04),
+              ('no_show', -0.31),
+              ('on_time', 0.001),
+              ('new_rule', null),
+            ])
+              {
+                'bookingId': 11,
+                'kind': kind,
+                'about': 'Новое правило с сервера',
+                'stars': 5,
+                'at': FakeServer.day(-5).toIso8601String(),
+                'clientName': kind == 'late' ? '' : 'Абдурахмон',
+                'counted': delta != null,
+                'disputed': false,
+                'winner': null,
+                'delta': delta,
+              },
+          ]);
         Future<void> open(Finder finder, Type screen) =>
             openScreen(tester, finder, screen);
 
@@ -338,7 +378,7 @@ void main() {
         await open(find.byTooltip('Назад'), BookingsScreen);
 
         await open(find.text('Мои заявки'), BookingsScreen);
-        await open(find.text('Подтверждена'), BookingScreen);
+        await open(find.text('Подтверждена').last, BookingScreen);
         expect(find.text('0482'), findsOneWidget);
         await open(find.text('Отменить запись'), Dialog);
         await open(
@@ -351,7 +391,80 @@ void main() {
         await open(find.text('Ждёт ответа'), BookingScreen);
         await open(find.byTooltip('Назад'), BookingsScreen);
 
+        // Приход, завершение, неявка и спор глазами мастера.
+        await open(find.text('Ко мне'), BookingsScreen);
+        await open(
+          find.text('Введите код клиента, если вы на месте'),
+          BookingScreen,
+        );
+        await open(find.text('Подтвердить приход'), BookingScreen);
+        expect(find.text('Введите 4 цифры'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '1111');
+        await open(find.text('Подтвердить приход'), BookingScreen);
+        expect(find.textContaining('Осталось 4 попытки'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), FakeServer.arrivalCode);
+        await open(find.text('Подтвердить приход'), BookingScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.text('Работа закончена'), Dialog);
+        await open(
+          find.widgetWithText(AppButton, 'Работа закончена').last,
+          BookingScreen,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingsScreen);
+        await open(find.textContaining('оспорьте до'), BookingScreen);
+        await open(find.text('Оспорить неявку'), DisputeScreen);
+        await open(find.text('Отправить'), DisputeScreen);
+        expect(find.text('Напишите, что произошло'), findsWidgets);
+        await tester.enterText(
+          find.byType(TextField),
+          'Приехал в 10:20, звонил в дверь и по телефону, никто не открыл',
+        );
+        await open(find.text('Отправить'), BookingScreen);
+        expect(find.text('Идёт спор'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingsScreen);
+        await open(find.text('История'), HistoryScreen);
+        await open(find.text('Показать ещё'), HistoryScreen);
+        await open(find.text('Законченные'), HistoryScreen);
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
+        // Клиент: время прошло, потом отзыв и календарь.
+        await open(find.text('Мои заявки'), BookingsScreen);
+        await open(find.byKey(ValueKey(FakeServer.day(0))), BookingsScreen);
+        await open(find.text('Отметьте, как всё прошло').first, BookingScreen);
+        await open(find.text('Мастер не пришёл'), Dialog);
+        await open(find.widgetWithText(AppButton, 'Назад'), BookingScreen);
+        await open(find.text('Работа закончена'), Dialog);
+        await open(
+          find.widgetWithText(AppButton, 'Работа закончена').last,
+          BookingScreen,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.text('Оставить отзыв'), ReviewScreen);
+        await open(find.text('Отправить отзыв'), ReviewScreen);
+        expect(find.text('Поставьте оценку'), findsOneWidget);
+        await open(find.bySemanticsLabel('4/5'), ReviewScreen);
+        for (final tag in ['В срок', 'Чисто', 'Качество']) {
+          await open(find.text(tag), ReviewScreen);
+        }
+        await open(find.byType(AppPhotoButton), ReviewScreen);
+        await open(find.byType(AppImageButton).last, ReviewScreen);
+        await open(find.text('Отправить отзыв'), MasterScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingScreen);
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
         await open(find.text('Профиль'), ProfileScreen);
+        await open(find.text('Мой рейтинг'), RatingScreen);
+        await open(find.text('Отзыв клиента, 5'), BookingScreen);
+        await open(find.byTooltip('Назад'), RatingScreen);
+        await open(find.byTooltip('Назад'), ProfileScreen);
         await open(find.text('Моё расписание'), ScheduleScreen);
         for (final window in ['9–12', '12–15', '15–18', '18–21']) {
           await open(find.text(window).first, ScheduleScreen);
@@ -364,20 +477,3 @@ void main() {
     }
   });
 }
-
-final _done = Booking(
-  id: 1,
-  toMe: false,
-  status: BookingStatus.done,
-  autoAccepted: false,
-  starts: DateTime.utc(2027, 1, 5, 4),
-  ends: DateTime.utc(2027, 1, 5, 7),
-  respondBy: DateTime.utc(2027, 1, 4, 7),
-  task: 'Течёт кран',
-  address: 'Чиланзар, дом 12',
-  masterId: testMasters.first.id,
-  masterName: testMasters.first.name,
-  clientId: 999,
-  clientName: '',
-  work: testMasters.first.works.first,
-);

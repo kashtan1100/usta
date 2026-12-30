@@ -12,7 +12,7 @@ import 'package:usta/models/schedule.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/models/user_role.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
-import 'package:usta/screens/bookings/booking_card.dart';
+import 'package:usta/widgets/booking_card.dart';
 import 'package:usta/screens/home/home_menu.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
@@ -207,6 +207,109 @@ void main() {
     await tap(tester, find.text('Мои заявки'));
     expect(find.byType(BookingCard), findsOneWidget);
     expect(find.text('Жасур'), findsOneWidget);
+  });
+
+  testWidgets('мастер: код прихода и конец работы', (tester) async {
+    await server.signIn(form: form);
+    final booking = server.addBooking(
+      toMe: true,
+      status: 'accepted',
+      days: 0,
+      actions: ['arrive'],
+    );
+    await start(tester);
+    await openTab(tester);
+    expect(find.text('Нужно ваше действие'), findsOneWidget);
+    await tap(tester, find.byType(BookingCard));
+
+    // Неполный код на сервер не уходит: число попыток ограничено.
+    await tester.enterText(find.byType(TextField), '12');
+    await tap(tester, find.text('Подтвердить приход'));
+    expect(find.text('Введите 4 цифры'), findsOneWidget);
+    expect(server.requests, isNot(contains('POST /bookings/1/arrive')));
+
+    await tester.enterText(find.byType(TextField), '1111');
+    await tap(tester, find.text('Подтвердить приход'));
+    expect(find.textContaining('Осталось 4 попытки'), findsOneWidget);
+    expect(booking['status'], 'accepted');
+
+    await tester.enterText(find.byType(TextField), FakeServer.arrivalCode);
+    await tap(tester, find.text('Подтвердить приход'));
+    expect(booking['status'], 'working');
+    expect(find.text('Приход засчитан вовремя'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await wait(tester);
+
+    await tap(tester, find.text('Работа закончена'));
+    await tap(tester, find.widgetWithText(AppButton, 'Работа закончена').last);
+    expect(booking['status'], 'done');
+    expect(find.text('Оставить отзыв'), findsNothing);
+    await wait(tester);
+  });
+
+  testWidgets('клиент: мастер не пришёл', (tester) async {
+    await server.signIn();
+    final booking = server.addBooking(
+      status: 'accepted',
+      days: -1,
+      actions: ['finish', 'no-show'],
+    );
+    await start(tester);
+    await openTab(tester);
+    await tap(tester, find.byType(BookingCard));
+    await tap(tester, find.text('Мастер не пришёл'));
+    await tap(tester, find.widgetWithText(AppButton, 'Назад'));
+    expect(booking['status'], 'accepted');
+    await tap(tester, find.text('Мастер не пришёл'));
+    await tap(tester, find.widgetWithText(AppButton, 'Мастер не пришёл').last);
+    expect(booking['status'], 'no_show');
+    expect(find.text('Неявка учтена в рейтинге мастера'), findsOneWidget);
+    expect(find.text('Записаться снова'), findsOneWidget);
+    expect(find.text('Оставить отзыв'), findsNothing);
+    await wait(tester);
+  });
+
+  testWidgets('календарь показывает записи выбранного дня', (tester) async {
+    await server.signIn();
+    server.addBooking(status: 'done', days: 0);
+    await start(tester);
+    await openTab(tester);
+    expect(find.byType(BookingCard), findsOneWidget);
+    final today = find.byKey(ValueKey(FakeServer.day(0)));
+    await tap(tester, today);
+    expect(find.byType(BookingCard), findsNWidgets(2));
+    await tap(tester, today);
+    expect(find.byType(BookingCard), findsOneWidget);
+  });
+
+  testWidgets('мастер видит, что повлияло на рейтинг', (tester) async {
+    await server.signIn(form: form);
+    server.addBooking(toMe: true, status: 'no_show', days: -1);
+    for (final (kind, disputed, winner, delta) in [
+      ('late', false, null, -0.12),
+      ('no_show', true, null, null),
+      ('no_show', true, 'master', null),
+    ]) {
+      server.ratingEvents.add({
+        'bookingId': 1,
+        'kind': kind,
+        'about': '',
+        'stars': 1,
+        'at': FakeServer.day(-1).toIso8601String(),
+        'clientName': 'Нигора',
+        'counted': delta != null,
+        'disputed': disputed,
+        'winner': winner,
+        'delta': delta,
+      });
+    }
+    await start(tester);
+    await tap(tester, find.text('Профиль'));
+    await tap(tester, find.text('Мой рейтинг'));
+    expect(find.text('Вы опоздали'), findsOneWidget);
+    expect(find.text('−0,12'), findsOneWidget);
+    expect(find.text('идёт спор'), findsOneWidget);
+    expect(find.text('неявка снята'), findsOneWidget);
   });
 
   testWidgets('в роли клиента мастер всё равно видит заявки к себе', (
