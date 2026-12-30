@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/test_data.dart';
+import '../../data/catalog.dart';
 import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -44,7 +44,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   SearchResults _find(SearchFilters filters) => SearchResults.find(
-    testMasters,
+    catalogMasters,
     query: _query.text,
     filters: filters,
     tradeLabel: (trade) => context.t(trade.labelKey),

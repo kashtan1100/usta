@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/formats.dart';
+import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../models/work.dart';
@@ -71,7 +72,8 @@ class WorkScreen extends StatelessWidget {
             child: Column(
               spacing: AppSpacing.section,
               children: [
-                _DoneSection(work: work),
+                if (work.done.isNotEmpty) _DoneSection(work: work),
+                if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
                 _AuthorSection(master: master),
                 _MoreSection(master: master, work: work),
               ],
@@ -105,7 +107,8 @@ class WorkScreen extends StatelessWidget {
                       child: WorkPhotos(work: work, height: photoHeight),
                     ),
                   ),
-                  _DoneSection(work: work),
+                  if (work.done.isNotEmpty) _DoneSection(work: work),
+                  if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
                   _MoreSection(master: master, work: work),
                 ],
               ),
@@ -146,6 +149,7 @@ class _WorkSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final place = work.place;
     final stats = [
       AppStat(
         value: t('common.price', {'price': t.amount(work.price)}),
@@ -157,11 +161,13 @@ class _WorkSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(header: true, child: Text(work.title, style: AppText.title)),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          work.place,
-          style: AppText.body.copyWith(color: AppColors.textSecondary),
-        ),
+        if (place != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            place,
+            style: AppText.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: AppSpacing.page),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,6 +218,27 @@ class _DoneSection extends StatelessWidget {
   }
 }
 
+/// Фото, которые не попали в пару «До» и «После».
+class _PhotosSection extends StatelessWidget {
+  const _PhotosSection({required this.work});
+
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSection(
+      title: context.t('common.photo'),
+      child: AppGrid(
+        minItemWidth: 160,
+        minColumns: 2,
+        children: [
+          for (final photo in work.morePhotos) AppImage(photo, height: 172),
+        ],
+      ),
+    );
+  }
+}
+
 class _AuthorSection extends StatelessWidget {
   const _AuthorSection({required this.master});
 
@@ -230,7 +257,7 @@ class _AuthorSection extends StatelessWidget {
         child: AppListRow(
           leading: MasterAvatar(master),
           title: master.name,
-          subtitle: '${t(master.trade.labelKey)}, $works',
+          subtitle: [...t.masterTrades(master), works].join(', '),
           trailing: const AppIcon(
             AppIcons.next,
             size: 20,

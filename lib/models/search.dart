@@ -44,9 +44,9 @@ class SearchFilters {
   );
 
   bool _allowsMaster(Master master) =>
-      (trade == null || master.trade == trade) &&
-      (district == null || master.district == district) &&
-      master.rating >= (ratingMin ?? 0) &&
+      (trade == null || master.trades.contains(trade)) &&
+      (district == null || master.worksIn(district!)) &&
+      (ratingMin == null || (master.rating ?? 0) >= ratingMin!) &&
       (!freeThisWeek || master.freeThisWeek);
 
   bool _allowsPrice(int price) =>
@@ -75,12 +75,12 @@ class SearchResults {
     final works = <FoundWork>[];
 
     for (final master in source.where(filters._allowsMaster)) {
-      final label = tradeLabel(master.trade);
-      final byMaster = master.matches(query, label);
+      final labels = master.trades.map(tradeLabel).toList();
+      final byMaster = master.matches(query, labels);
       final found = [
         for (final work in master.works)
           if ((!filters.beforeAfter || work.before != null) &&
-              master.matches(query, label, work: work))
+              master.matches(query, labels, work: work))
             work,
       ];
 

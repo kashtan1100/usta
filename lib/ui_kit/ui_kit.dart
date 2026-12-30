@@ -19,6 +19,7 @@ export 'components/app_icon.dart';
 export 'components/app_icon_button.dart';
 export 'components/app_image.dart';
 export 'components/app_list_row.dart';
+export 'components/app_message.dart';
 export 'components/app_option_card.dart';
 export 'components/app_page.dart';
 export 'components/app_photo_button.dart';

@@ -12,18 +12,23 @@ class AppPhotoButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.height = 108,
+    this.accent = false,
   });
 
   final String label;
   final VoidCallback onTap;
   final double height;
 
+  /// Медовая: главная плитка в сетке работ.
+  final bool accent;
+
   @override
   Widget build(BuildContext context) {
+    final foreground = accent ? AppColors.onAccent : AppColors.primaryDark;
     return Semantics(
       button: true,
       child: Material(
-        color: AppColors.primaryLight,
+        color: accent ? AppColors.accent : AppColors.primaryLight,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -36,17 +41,16 @@ class AppPhotoButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: AppSpacing.xs,
                 children: [
-                  const AppIcon(
-                    AppIcons.plus,
-                    size: 26,
-                    color: AppColors.primaryDark,
-                  ),
+                  AppIcon(AppIcons.plus, size: 26, color: foreground),
                   Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: AppText.captionStrong.copyWith(
-                        color: AppColors.primaryDark,
+                    // На узкой плитке с крупным шрифтом слово не рвётся.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: AppText.captionStrong.copyWith(
+                          color: foreground,
+                        ),
                       ),
                     ),
                   ),

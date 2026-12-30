@@ -9,6 +9,7 @@ import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../login/phone_screen.dart';
 import '../master_form/master_form_screen.dart';
+import '../profile/profile_screen.dart';
 
 /// Выбор роли. Клиент возвращается на главную, мастер идёт на вход.
 ///
@@ -36,9 +37,11 @@ class _RoleScreenState extends State<RoleScreen> {
     if (session.isSignedIn) session.role = UserRole.master;
     navigator.push(
       MaterialPageRoute<void>(
-        // TODO: если анкета заполнена, открывать кабинет (Profile.html).
-        builder: (_) =>
-            session.isSignedIn ? const MasterFormScreen() : const PhoneScreen(),
+        builder: (_) => switch (session) {
+          Session(isSignedIn: false) => const PhoneScreen(),
+          Session(isMasterReady: true) => const ProfileScreen(),
+          _ => const MasterFormScreen(),
+        },
       ),
     );
   }

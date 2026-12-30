@@ -26,10 +26,12 @@ flutter run -d chrome -t lib/gallery.dart
 | Раздел с заголовком и ссылкой справа | `AppSection` |
 | Кнопка: главная, вторая, опасная, ожидание | `AppButton` |
 | Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
+| Сообщение внизу: «Сохранено» | `showAppMessage` |
 | Белая панель внизу | `AppBottomBar` |
 | Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
 | Включённый фильтр с крестиком | `AppFilterChip` |
 | Вкладки | `AppSegmented` |
+| Поле, под которым открываются варианты | `AppSelectField` |
 | Поле ввода, сумма, поиск | `AppTextField`, `AppAmountField`, `AppSearchField` |
 | Номер телефона с +998, код из СМС | `AppPhoneField`, `AppCodeField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
@@ -40,7 +42,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
-| Картинка, добавить фото | `AppImage`, `AppPhotoButton` |
+| Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
 | Шаги анкеты | `AppSteps` |
 | Сетка, колонки по ширине экрана | `AppGrid` |
 | Содержимое по центру на большом экране | `AppContent` |

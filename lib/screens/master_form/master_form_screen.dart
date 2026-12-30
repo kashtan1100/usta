@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../data/session.dart';
 import '../../l10n/translations.dart';
 import '../../models/master_form.dart';
-import '../../models/trade.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/trade_chips.dart';
+import '../new_work/new_work_screen.dart';
+import '../profile/profile_screen.dart';
 
-/// Анкета мастера, первый шаг из трёх. Дальше идут работы (NewWork.html).
+/// Анкета мастера, первый шаг из трёх. Дальше идут работы ([NewWorkScreen]).
 /// Ответы сразу попадают в [session], «Назад» ничего не теряет.
 class MasterFormScreen extends StatefulWidget {
   const MasterFormScreen({super.key});
@@ -30,15 +32,14 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
 
   void _set(MasterForm form) => setState(() => session.masterForm = form);
 
-  void _toggleTrade(Trade trade) {
-    final trades = {..._form.trades};
-    if (!trades.remove(trade)) trades.add(trade);
-    _set(_form.copyWith(trades: trades));
-  }
-
   void _next() {
-    // TODO: открывать новую работу (NewWork.html). Пока её нет, на главную.
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    // Под новой работой лежит кабинет: туда ведут и «Назад», и «Выложить».
+    Navigator.of(context)
+      ..pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+        (route) => route.isFirst,
+      )
+      ..push(MaterialPageRoute<void>(builder: (_) => const NewWorkScreen()));
   }
 
   @override
@@ -53,27 +54,25 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
       ),
       children: [
         const AppSteps(current: 1, total: 3),
-        _chips(t('masterForm.trades'), [
-          for (final trade in Trade.values)
-            AppChip(
-              label: t(trade.labelKey),
-              selected: _form.trades.contains(trade),
-              onTap: () => _toggleTrade(trade),
-            ),
-          AppChip(
-            label: t('common.other'),
-            selected: _form.otherTrade,
-            onTap: () => _set(_form.copyWith(otherTrade: !_form.otherTrade)),
+        AppSection(
+          title: t('masterForm.trades'),
+          child: TradeChips(form: _form, onChanged: _set),
+        ),
+        AppSection(
+          title: t('masterForm.experience'),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final experience in Experience.values)
+                AppChip(
+                  label: experience.range ?? t(experience.labelKey!),
+                  selected: _form.experience == experience,
+                  onTap: () => _set(_form.copyWith(experience: experience)),
+                ),
+            ],
           ),
-        ]),
-        _chips(t('masterForm.experience'), [
-          for (final experience in Experience.values)
-            AppChip(
-              label: experience.range ?? t(experience.labelKey!),
-              selected: _form.experience == experience,
-              onTap: () => _set(_form.copyWith(experience: experience)),
-            ),
-        ]),
+        ),
         AppTextField(
           label: t('field.fullName'),
           controller: _name,
@@ -98,13 +97,4 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
       ],
     );
   }
-
-  Widget _chips(String title, List<Widget> chips) => AppSection(
-    title: title,
-    child: Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: chips,
-    ),
-  );
 }

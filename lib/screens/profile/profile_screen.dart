@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+
+import '../../data/session.dart';
+import '../../l10n/translations.dart';
+import '../../models/master.dart';
+import '../../models/master_form.dart';
+import '../../ui_kit/ui_kit.dart';
+import '../../widgets/master_card.dart';
+import '../../widgets/trade_chips.dart';
+import '../master/master_screen.dart';
+import '../new_work/new_work_screen.dart';
+import '../work/work_screen.dart';
+
+/// Кабинет мастера. Открывать, только если `session.isMasterReady`.
+///
+/// На телефоне и планшете всё одной колонкой, «Сохранить» внизу.
+/// На компьютере слева карточка и данные, справа работы.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  /// Правки, клиенты увидят их после «Сохранить».
+  late MasterForm _form = session.masterForm;
+  late final _name = TextEditingController(text: _form.fullName);
+  late final _districts = TextEditingController(text: _form.districts);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _districts.dispose();
+    super.dispose();
+  }
+
+  void _set(MasterForm form) => setState(() => _form = form);
+
+  void _open(Widget screen) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  void _save() {
+    // Ошибки уже видны под полями.
+    if (!_form.isComplete) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    session.masterForm = _form;
+    showAppMessage(context, context.t('profile.saved'));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final master = session.ownMaster;
+      // Вышли из аккаунта, пока экран ещё закрывается.
+      if (master == null) return const Scaffold();
+      return _page(context, master);
+    },
+  );
+
+  Widget _page(BuildContext context, Master master) {
+    final t = context.t;
+    final isDesktop = AppLayout.of(context).isDesktop;
+    final saveButton = AppButton(label: t('common.save'), onPressed: _save);
+
+    if (!isDesktop) {
+      return AppPage(
+        title: t('profile.title'),
+        bottom: saveButton,
+        children: [_preview(master), _about(), _works(master)],
+      );
+    }
+    return AppPage(
+      title: t('profile.title'),
+      maxWidth: AppWidth.page,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.section,
+          children: [
+            SizedBox(
+              width: 400,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.section,
+                children: [_preview(master), _about(saveButton)],
+              ),
+            ),
+            Expanded(child: _works(master)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _preview(Master master) {
+    final isNew = master.works.isEmpty;
+    return AppSection(
+      title: context.t('profile.preview'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          MasterCard(
+            master: master,
+            // Без работ на странице мастера смотреть нечего.
+            onTap: isNew ? null : () => _open(MasterScreen(master: master)),
+          ),
+          if (isNew)
+            Text(context.t('profile.previewEmpty'), style: AppText.caption),
+        ],
+      ),
+    );
+  }
+
+  Widget _about([Widget? saveButton]) {
+    final t = context.t;
+    String? error(bool wrong, String key) => wrong ? t(key) : null;
+
+    return AppSection(
+      title: t('profile.about'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          AppTextField(
+            label: t('field.fullName'),
+            controller: _name,
+            errorText: error(
+              _form.fullName.trim().isEmpty,
+              'profile.nameError',
+            ),
+            keyboardType: TextInputType.name,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            onChanged: (text) => _set(_form.copyWith(fullName: text)),
+          ),
+          AppSelectField(
+            label: t('field.trade'),
+            value: [
+              for (final trade in _form.trades) t(trade.labelKey),
+              if (_form.otherTrade) t('common.other'),
+            ].join(', '),
+            errorText: error(
+              _form.trades.isEmpty && !_form.otherTrade,
+              'profile.tradeError',
+            ),
+            child: TradeChips(form: _form, onChanged: _set),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.md,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  label: t('field.district'),
+                  controller: _districts,
+                  errorText: error(
+                    _form.districts.trim().isEmpty,
+                    'profile.districtError',
+                  ),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (text) => _set(_form.copyWith(districts: text)),
+                ),
+              ),
+              Expanded(
+                child: AppAmountField(
+                  label: t('field.priceFrom'),
+                  value: _form.priceFrom,
+                  errorText: error(
+                    (_form.priceFrom ?? 0) == 0,
+                    'profile.priceError',
+                  ),
+                  onChanged: (value) =>
+                      _set(_form.copyWith(priceFrom: () => value)),
+                ),
+              ),
+            ],
+          ),
+          ?saveButton,
+        ],
+      ),
+    );
+  }
+
+  Widget _works(Master master) {
+    // Плитка почти квадратная, как в макете: 114×112.
+    Widget tile(Widget Function(double height) builder) => LayoutBuilder(
+      builder: (_, constraints) => builder(constraints.maxWidth * 112 / 114),
+    );
+
+    return AppSection(
+      title: context.t('profile.myWorks'),
+      count: master.works.isEmpty ? null : master.worksCount,
+      child: AppGrid(
+        minItemWidth: 130,
+        minColumns: 3,
+        gap: AppSpacing.sm,
+        rowGap: AppSpacing.sm,
+        children: [
+          tile(
+            (height) => AppPhotoButton(
+              label: context.t('common.add'),
+              accent: true,
+              height: height,
+              onTap: () => _open(const NewWorkScreen()),
+            ),
+          ),
+          for (final work in master.works)
+            tile(
+              (height) => AppImageButton(
+                work.image,
+                label: work.title,
+                height: height,
+                onTap: () => _open(WorkScreen(master: master, work: work)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -253,8 +253,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Widget _fields() => AppSection(
     title:
-        'AppTextField, AppAmountField, AppPhoneField, AppCodeField, '
-        'AppSearchField, AppSearchButton',
+        'AppTextField, AppAmountField, AppSelectField, AppPhoneField, '
+        'AppCodeField, AppSearchField, AppSearchButton',
     child: Column(
       spacing: AppSpacing.lg,
       children: [
@@ -265,6 +265,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
           label: 'Стоимость, сум',
           value: _amount,
           onChanged: (value) => setState(() => _amount = value),
+        ),
+        AppSelectField(
+          label: 'Профессия',
+          value: 'Сантехник',
+          child: Wrap(
+            children: [
+              AppChip(label: 'Сантехник', selected: true, onTap: () {}),
+            ],
+          ),
         ),
         AppPhoneField(label: 'Номер телефона', onChanged: (_) {}),
         AppCodeField(label: 'Код из СМС', controller: _code),
@@ -364,6 +373,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
           kind: AppButtonKind.secondary,
           onPressed: () => setState(() => _step = _step % 3 + 1),
         ),
+        Builder(
+          builder: (context) => AppButton(
+            label: 'showAppMessage',
+            kind: AppButtonKind.secondary,
+            onPressed: () => showAppMessage(context, 'Изменения сохранены'),
+          ),
+        ),
         const Row(
           children: [
             Expanded(
@@ -398,6 +414,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ],
             ),
             AppPhotoButton(label: 'Фото', onTap: () {}),
+            AppPhotoButton(label: 'accent', accent: true, onTap: () {}),
           ],
         ),
       ],

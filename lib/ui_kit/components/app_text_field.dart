@@ -24,6 +24,7 @@ class AppTextField extends StatelessWidget {
     this.enabled = true,
     this.autofocus = false,
     this.prefix,
+    this.suffix,
     this.autofillHints,
     this.textCapitalization = TextCapitalization.none,
     this.textInputAction,
@@ -37,6 +38,9 @@ class AppTextField extends StatelessWidget {
 
   /// Неизменяемое начало, например «+998 ».
   final String? prefix;
+
+  /// Что-нибудь справа внутри поля, например единицы.
+  final Widget? suffix;
   final String? errorText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
@@ -84,6 +88,10 @@ class AppTextField extends StatelessWidget {
             decoration: _decoration(hint: hint, errorText: errorText).copyWith(
               prefixText: prefix,
               prefixStyle: AppText.input,
+              suffixIcon: suffix,
+              suffixIconConstraints: const BoxConstraints(
+                minHeight: AppSizes.control,
+              ),
               // Иначе начало видно, только когда поле нажали.
               floatingLabelBehavior: FloatingLabelBehavior.always,
             ),
@@ -102,6 +110,7 @@ class AppAmountField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.hint,
+    this.errorText,
   });
 
   final String label;
@@ -110,6 +119,7 @@ class AppAmountField extends StatefulWidget {
   final int? value;
   final ValueChanged<int?> onChanged;
   final String? hint;
+  final String? errorText;
 
   @override
   State<AppAmountField> createState() => _AppAmountFieldState();
@@ -147,6 +157,7 @@ class _AppAmountFieldState extends State<AppAmountField> {
     return AppTextField(
       label: widget.label,
       hint: widget.hint,
+      errorText: widget.errorText,
       controller: _controller,
       keyboardType: TextInputType.number,
       inputFormatters: [_AmountFormatter(context.t.number)],
@@ -201,6 +212,85 @@ TextEditingValue _withSpaces(TextEditingValue typed, String text) {
     text: text,
     selection: TextSelection.collapsed(offset: offset),
   );
+}
+
+/// Выглядит как поле, но не печатается: нажатие открывает или прячет
+/// варианты [child] под ним.
+class AppSelectField extends StatefulWidget {
+  const AppSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.child,
+    this.errorText,
+  });
+
+  final String label;
+
+  /// Что выбрано, готовой строкой.
+  final String value;
+  final String? errorText;
+
+  /// Обычно `Wrap` с `AppChip`.
+  final Widget child;
+
+  @override
+  State<AppSelectField> createState() => _AppSelectFieldState();
+}
+
+class _AppSelectFieldState extends State<AppSelectField> {
+  bool _open = false;
+
+  void _toggle() => setState(() => _open = !_open);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          label: '${widget.label}, ${widget.value}',
+          onTap: _toggle,
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.xs,
+            children: [
+              Text(
+                widget.label,
+                style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+              ),
+              InkWell(
+                onTap: _toggle,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                child: InputDecorator(
+                  decoration: _decoration(errorText: widget.errorText).copyWith(
+                    suffixIconConstraints: const BoxConstraints(),
+                    suffixIcon: Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.lg),
+                      child: RotatedBox(
+                        quarterTurns: _open ? 3 : 1,
+                        child: const AppIcon(
+                          AppIcons.next,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: Text(widget.value, style: AppText.input),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_open) widget.child,
+      ],
+    );
+  }
 }
 
 /// Номер телефона: «+998» стоит сразу, пробелы расставляются сами.

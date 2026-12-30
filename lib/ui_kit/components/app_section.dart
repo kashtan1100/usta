@@ -10,12 +10,16 @@ class AppSection extends StatelessWidget {
     super.key,
     required this.title,
     required this.child,
+    this.count,
     this.actionLabel,
     this.onAction,
   });
 
   final String title;
   final Widget child;
+
+  /// Серое число справа: сколько всего.
+  final int? count;
 
   /// Ссылка справа, например «Все 126».
   final String? actionLabel;
@@ -36,6 +40,11 @@ class AppSection extends StatelessWidget {
                 child: Text(title, style: AppText.section),
               ),
             ),
+            if (count != null)
+              Text(
+                '$count',
+                style: AppText.body.copyWith(color: AppColors.textSecondary),
+              ),
             if (actionLabel != null)
               InkWell(
                 onTap: onAction,

@@ -26,9 +26,9 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/widgets/`: общие виджеты, которым нужны модели
+- `lib/widgets/`: общие виджеты, которым нужны модели. `photo_picker.dart`: заглушка выбора фото
 - `lib/models/`: модели, `lib/data/test_data.dart`: тестовые данные
-- `lib/data/session.dart`: кто вошёл, роль и анкета мастера (в памяти), `lib/data/auth.dart`: заглушка СМС и проверки кода
+- `lib/data/session.dart`: кто вошёл, роль, анкета и работы мастера (в памяти), `lib/data/catalog.dart`: мастера для главной и поиска, `lib/data/auth.dart`: заглушка СМС и проверки кода
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales/ru.json`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда
@@ -52,8 +52,8 @@
 | Вход | `Phone.html` | да |
 | Код из СМС | `Code.html` | да |
 | Анкета мастера | `MasterStep.html` | да |
-| Кабинет мастера | `Profile.html` | нет |
-| Новая работа | `NewWork.html` | нет |
+| Кабинет мастера | `Profile.html` | да |
+| Новая работа | `NewWork.html` | да |
 | Чаты | `Chats.html` | нет |
 | Чат | `Chat.html` | нет |
 | Звонок | `Call.html` | нет |

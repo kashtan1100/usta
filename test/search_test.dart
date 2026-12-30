@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/data/test_data.dart';
+import 'package:usta/models/master.dart';
 import 'package:usta/models/search.dart';
 import 'package:usta/models/trade.dart';
 
@@ -80,6 +81,35 @@ void main() {
     );
     expect(names(results), ['Алишер', 'Бахтиёр']);
     expect(titles(results), ['Блок розеток', 'Смеситель на кухне']);
+  });
+
+  test('новый мастер: несколько районов и профессий, рейтинга нет', () {
+    const master = Master(
+      id: 9,
+      name: 'Шерзод',
+      trades: [Trade.electrician, Trade.plumber],
+      rating: null,
+      district: 'Чиланзар, Юнусабад',
+      priceFrom: 100000,
+      reviewsCount: 0,
+      about: '',
+      cover: 'sink',
+      collections: [],
+      works: [],
+      reviews: [],
+    );
+    int count(SearchFilters filters) => SearchResults.find(
+      [master],
+      query: '',
+      filters: filters,
+      tradeLabel: (trade) => labels[trade]!,
+    ).masters.length;
+
+    expect(count(const SearchFilters(district: 'Юнусабад')), 1);
+    expect(count(const SearchFilters(district: 'Сергели')), 0);
+    expect(count(const SearchFilters(trade: Trade.plumber)), 1);
+    expect(count(const SearchFilters(trade: Trade.tiling)), 0);
+    expect(count(const SearchFilters(ratingMin: 4)), 0);
   });
 
   test('районы мастеров есть в фильтрах', () {

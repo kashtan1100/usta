@@ -126,29 +126,31 @@ class _MasterDetails extends StatelessWidget {
     return Column(
       spacing: AppSpacing.section,
       children: [
-        AppSection(
-          title: t('master.collections'),
-          child: AppGrid(
-            minItemWidth: 300,
-            minColumns: 2,
-            children: [
-              for (final collection in master.collections)
-                CollectionCard(collection: collection),
-            ],
+        if (master.collections.isNotEmpty)
+          AppSection(
+            title: t('master.collections'),
+            child: AppGrid(
+              minItemWidth: 300,
+              minColumns: 2,
+              children: [
+                for (final collection in master.collections)
+                  CollectionCard(collection: collection),
+              ],
+            ),
           ),
-        ),
         WorksSection(master: master),
-        AppSection(
-          title: t('master.reviews'),
-          actionLabel: t('master.allReviews', {'count': master.reviewsCount}),
-          // TODO: добавить onAction, когда появится список отзывов.
-          child: Column(
-            spacing: AppSpacing.lg,
-            children: [
-              for (final review in master.reviews) ReviewCard(review: review),
-            ],
+        if (master.reviews.isNotEmpty)
+          AppSection(
+            title: t('master.reviews'),
+            actionLabel: t('master.allReviews', {'count': master.reviewsCount}),
+            // TODO: добавить onAction, когда появится список отзывов.
+            child: Column(
+              spacing: AppSpacing.lg,
+              children: [
+                for (final review in master.reviews) ReviewCard(review: review),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

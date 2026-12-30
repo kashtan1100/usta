@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/formats.dart';
+import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -15,19 +16,20 @@ class MasterSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final rating = master.rating;
+    final experience = t.masterExperience(master);
     final stats = [
-      AppStat(
-        value: t.rating(master.rating),
-        label: t('common.reviews', {'count': master.reviewsCount}),
-      ),
+      if (rating != null)
+        AppStat(
+          value: t.rating(rating),
+          label: t('common.reviews', {'count': master.reviewsCount}),
+        ),
       AppStat(
         value: '${master.worksCount}',
         label: t.word('common.works', master.worksCount),
       ),
-      AppStat(
-        value: t('common.years', {'count': master.experienceYears}),
-        label: t('master.experience'),
-      ),
+      if (experience != null)
+        AppStat(value: experience, label: t('master.experience')),
     ];
 
     return Column(
@@ -44,7 +46,7 @@ class MasterSummary extends StatelessWidget {
                 children: [
                   Text(master.name, style: AppText.title),
                   Text(
-                    '${t(master.trade.labelKey)}, ${master.district}',
+                    t.masterInfo(master),
                     style: AppText.body.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -59,7 +61,7 @@ class MasterSummary extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [for (final stat in stats) Expanded(child: stat)],
         ),
-        Text(master.about, style: AppText.body),
+        if (master.about.isNotEmpty) Text(master.about, style: AppText.body),
         Row(
           spacing: AppSpacing.md,
           children: [

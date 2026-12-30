@@ -10,6 +10,8 @@ import 'package:usta/screens/home/home_screen.dart';
 import 'package:usta/screens/login/code_screen.dart';
 import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
+import 'package:usta/screens/new_work/new_work_screen.dart';
+import 'package:usta/screens/profile/profile_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
@@ -75,7 +77,9 @@ void main() {
     expect(session.role, isNull);
   });
 
-  testWidgets('мастер: номер, код, анкета, главная', (tester) async {
+  testWidgets('мастер: номер, код, анкета, новая работа, кабинет', (
+    tester,
+  ) async {
     await openCode(tester);
     expect(find.text('Отправили на +998 90 123 45 67'), findsOneWidget);
     expect(session.isSignedIn, isFalse);
@@ -99,21 +103,21 @@ void main() {
 
     await tap(tester, find.text(next));
     expect(find.byType(MasterFormScreen), findsNothing);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(NewWorkScreen), findsOneWidget);
     final form = session.masterForm;
     expect(form.trades, {Trade.plumber, Trade.tiling});
     expect(form.experience, Experience.over9);
     expect(form.priceFrom, 150000);
 
-    // Уже вошёл: номер второй раз не спрашиваем, анкета на месте.
-    await tap(tester, find.text('Профиль'));
-    await tap(tester, find.text('Продолжить'));
-    expect(find.byType(MasterFormScreen), findsOneWidget);
-    expect(find.text('Шерзод Каримов'), findsOneWidget);
-    expect(button(tester, next).onPressed, isNotNull);
-
+    // Работу можно добавить потом: «Назад» ведёт в кабинет.
     await tap(tester, find.byTooltip('Назад'));
-    expect(find.byType(RoleScreen), findsOneWidget);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    await tap(tester, find.byTooltip('Назад'));
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Анкета заполнена: из меню сразу в кабинет.
+    await tap(tester, find.text('Профиль'));
+    expect(find.byType(ProfileScreen), findsOneWidget);
   });
 
   testWidgets('после входа «Назад» из анкеты ведёт на главную', (tester) async {
@@ -124,6 +128,15 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(CodeScreen), findsNothing);
     expect(session.masterForm.trades, {Trade.electrician});
+
+    // Анкета не закончена: номер второй раз не спрашиваем, ответы на месте.
+    await tap(tester, find.text('Профиль'));
+    await tap(tester, find.text('Продолжить'));
+    expect(find.byType(MasterFormScreen), findsOneWidget);
+    expect(
+      tester.widget<AppChip>(find.widgetWithText(AppChip, 'Электрик')).selected,
+      isTrue,
+    );
   });
 
   testWidgets('номер: формат, вставка и проверка', (tester) async {

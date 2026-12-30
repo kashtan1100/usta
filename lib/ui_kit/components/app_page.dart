@@ -18,6 +18,7 @@ class AppPage extends StatelessWidget {
     required this.children,
     this.bottom,
     this.gap = AppSpacing.section,
+    this.maxWidth = AppWidth.form,
   });
 
   final String title;
@@ -28,6 +29,9 @@ class AppPage extends StatelessWidget {
   /// Обычно `AppButton`.
   final Widget? bottom;
   final double gap;
+
+  /// Шире формы, если на компьютере содержимое стоит в две колонки.
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +47,7 @@ class AppPage extends StatelessWidget {
                 bottom: AppSpacing.lg,
               ),
               child: AppContent(
-                maxWidth: AppWidth.form,
+                maxWidth: maxWidth,
                 child: Row(
                   spacing: AppSpacing.lg,
                   children: [
@@ -64,7 +68,7 @@ class AppPage extends StatelessWidget {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: 24),
                 child: AppContent(
-                  maxWidth: AppWidth.form,
+                  maxWidth: maxWidth,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: gap,

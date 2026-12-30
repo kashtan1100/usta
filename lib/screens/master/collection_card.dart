@@ -13,7 +13,9 @@ class CollectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final [large, ...small] = collection.images;
+    final large = collection.images.first;
+    // У нового мастера в коллекции может быть всего одно или два фото.
+    final small = collection.images.skip(1).take(2).toList();
 
     return AppCard(
       padding: const EdgeInsets.all(8),
@@ -35,19 +37,22 @@ class CollectionCard extends StatelessWidget {
                       radius: AppRadius.image,
                     ),
                   ),
-                  Expanded(
-                    child: Column(
-                      spacing: _gap,
-                      children: [
-                        for (final image in small.take(2))
-                          AppImage(
-                            image,
-                            height: (height - _gap) / 2,
-                            radius: AppRadius.small,
-                          ),
-                      ],
+                  if (small.isNotEmpty)
+                    Expanded(
+                      child: Column(
+                        spacing: _gap,
+                        children: [
+                          for (final image in small)
+                            AppImage(
+                              image,
+                              height: small.length == 1
+                                  ? height
+                                  : (height - _gap) / 2,
+                              radius: AppRadius.small,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               );
             },

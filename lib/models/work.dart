@@ -6,9 +6,10 @@ class Work {
     required this.image,
     required this.term,
     required this.price,
-    required this.place,
+    this.place,
     required this.done,
     this.before,
+    this.morePhotos = const [],
   });
 
   final String title;
@@ -19,17 +20,20 @@ class Work {
 
   /// Фото до начала работы, есть не всегда.
   final String? before;
+
+  /// Остальные фото.
+  final List<String> morePhotos;
   final Duration term;
   final int price;
 
-  /// Где делали: «Квартира на Чиланзаре, 4 м²».
-  final String place;
+  /// Где делали: «Квартира на Чиланзаре, 4 м²». Мастер в форме этого не указывает.
+  final String? place;
 
   /// Что сделано, по пунктам.
   final List<String> done;
 }
 
-/// Коллекция работ. [images]: одна большая картинка и две маленькие.
+/// Коллекция работ. [images]: одна большая картинка и до двух маленьких.
 class WorkCollection {
   const WorkCollection({
     required this.title,

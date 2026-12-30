@@ -1,3 +1,4 @@
+import 'master_form.dart';
 import 'review.dart';
 import 'text_search.dart';
 import 'trade.dart';
@@ -7,11 +8,10 @@ class Master {
   const Master({
     required this.id,
     required this.name,
-    required this.trade,
+    required this.trades,
     required this.rating,
     required this.district,
     required this.priceFrom,
-    required this.experienceYears,
     required this.reviewsCount,
     required this.about,
     required this.cover,
@@ -20,15 +20,22 @@ class Master {
     required this.reviews,
     this.searchWords = const [],
     this.freeThisWeek = false,
+    this.experienceYears,
+    this.experience,
   });
 
   final int id;
   final String name;
-  final Trade trade;
-  final double rating;
+
+  /// Пусто, если профессии нет в списке («Другое»).
+  final List<Trade> trades;
+
+  /// null, пока никто не оценил.
+  final double? rating;
+
+  /// Один район или несколько через запятую: «Чиланзар, Юнусабад».
   final String district;
   final int priceFrom;
-  final int experienceYears;
   final int reviewsCount;
   final String about;
   final String cover;
@@ -42,15 +49,23 @@ class Master {
   final List<String> searchWords;
   final bool freeThisWeek;
 
+  /// Опыт: точное число лет или вариант из анкеты.
+  final int? experienceYears;
+  final Experience? experience;
+
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);
 
+  bool worksIn(String district) => this.district
+      .split(',')
+      .any((own) => own.trim().toLowerCase() == district.toLowerCase());
+
   /// Подходит ли мастер под запрос, а с [work] ещё и под слова из этой работы.
   ///
-  /// [tradeLabel]: название профессии на языке интерфейса.
-  bool matches(String query, String tradeLabel, {Work? work}) =>
+  /// [tradeLabels]: названия профессий на языке интерфейса.
+  bool matches(String query, Iterable<String> tradeLabels, {Work? work}) =>
       matchesWords(query, [
-        tradeLabel,
+        ...tradeLabels,
         ...searchWords,
         name,
         district,

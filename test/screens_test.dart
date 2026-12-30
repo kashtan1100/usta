@@ -8,9 +8,12 @@ import 'package:usta/screens/login/code_screen.dart';
 import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
+import 'package:usta/screens/new_work/new_work_screen.dart';
+import 'package:usta/screens/profile/profile_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
+import 'package:usta/ui_kit/ui_kit.dart';
 
 /// Открывает экраны на разных размерах. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
@@ -96,6 +99,38 @@ void main() {
         await tester.enterText(find.byType(TextField), '4817');
         await tester.pumpAndSettle();
         await open(find.text('Другое'), MasterFormScreen);
+
+        await open(find.text('Климат'), MasterFormScreen);
+        await open(find.text('4–8'), MasterFormScreen);
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'Абдурахмон Мирзаахмедов');
+        await tester.enterText(fields.at(1), 'Чиланзар, Юнусабад');
+        await tester.enterText(fields.at(2), '1500000');
+        await tester.pumpAndSettle();
+        await open(find.text('Дальше: добавить работы'), NewWorkScreen);
+        await open(find.text('Выложить работу'), NewWorkScreen);
+        expect(find.text('Укажите срок'), findsOneWidget);
+        for (final target in ['До', 'После', 'Добавить ещё фото']) {
+          await open(find.text(target), NewWorkScreen);
+          await open(find.byType(AppImageButton).last, NewWorkScreen);
+        }
+        await tester.enterText(fields.at(0), 'Кондиционер');
+        await tester.enterText(fields.at(1), 'Кондиционеры');
+        await tester.enterText(fields.at(2), '18000000');
+        await tester.enterText(fields.at(3), '9');
+        await tester.enterText(fields.at(4), 'Повесил блок');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await open(find.text('Выложить работу'), ProfileScreen);
+        // Сообщение «Работа выложена» исчезает само.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byType(AppSelectField), ProfileScreen);
+        await open(find.text('Добавить'), NewWorkScreen);
+        await open(find.byTooltip('Назад'), ProfileScreen);
+        await open(find.byType(AppImageButton), WorkScreen);
+        await open(find.byTooltip('Назад'), ProfileScreen);
+        await open(find.text('Абдурахмон Мирзаахмедов').first, MasterScreen);
       });
     }
   });

@@ -37,3 +37,41 @@ class AppImage extends StatelessWidget {
     );
   }
 }
+
+/// Картинка, на которую нажимают. [label] читает экранный диктор.
+class AppImageButton extends StatelessWidget {
+  const AppImageButton(
+    this.name, {
+    super.key,
+    required this.label,
+    required this.height,
+    required this.onTap,
+  });
+
+  final String name;
+  final String label;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Stack(
+        children: [
+          AppImage(name, height: height),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

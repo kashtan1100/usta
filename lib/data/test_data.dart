@@ -20,7 +20,7 @@ const testMasters = [
   Master(
     id: 0,
     name: 'Алишер',
-    trade: Trade.plumber,
+    trades: [Trade.plumber],
     rating: 4.8,
     district: 'Чиланзар',
     priceFrom: 150000,
@@ -124,7 +124,7 @@ const testMasters = [
   Master(
     id: 1,
     name: 'Бахтиёр',
-    trade: Trade.electrician,
+    trades: [Trade.electrician],
     rating: 4.6,
     district: 'Юнусабад',
     priceFrom: 120000,
@@ -196,7 +196,7 @@ const testMasters = [
   Master(
     id: 2,
     name: 'Дильшод',
-    trade: Trade.tiling,
+    trades: [Trade.tiling],
     searchWords: ['Плиточник'],
     rating: 4.9,
     district: 'Сергели',
@@ -264,7 +264,7 @@ const testMasters = [
   Master(
     id: 3,
     name: 'Жасур',
-    trade: Trade.plumber,
+    trades: [Trade.plumber],
     rating: 4.3,
     district: 'Яккасарай',
     priceFrom: 100000,
