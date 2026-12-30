@@ -5,11 +5,11 @@ import '../../ui_kit/ui_kit.dart';
 
 /// Главное меню: внизу на телефоне, слева ([vertical]) на компьютере.
 class HomeMenu extends StatelessWidget {
-  const HomeMenu({super.key, this.vertical = false});
+  const HomeMenu({super.key, required this.onProfile, this.vertical = false});
 
+  final VoidCallback onProfile;
   final bool vertical;
 
-  // Пока готова только главная, остальные разделы не нажимаются.
   static const _current = 'home';
   static const _items = {
     'home': AppIcons.home,
@@ -26,6 +26,9 @@ class HomeMenu extends StatelessWidget {
           icon: icon,
           label: context.t('nav.$key'),
           selected: key == _current,
+          // TODO: чаты (Chats.html) и избранное (макета нет),
+          // пока не нажимаются.
+          onTap: key == 'profile' ? onProfile : null,
         ),
     ];
 
@@ -61,32 +64,39 @@ class _MenuItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
+    required this.onTap,
   });
 
   final AppIcons icon;
   final String label;
   final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.primary : AppColors.textSecondary;
     return Semantics(
       selected: selected,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          AppIcon(icon, size: 26, color: color),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.tiny.copyWith(
-              color: color,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      button: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            AppIcon(icon, size: 26, color: color),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.tiny.copyWith(
+                color: color,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

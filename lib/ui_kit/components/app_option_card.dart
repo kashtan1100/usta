@@ -14,6 +14,7 @@ class AppOptionCard extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    this.accent = false,
   });
 
   final AppIcons icon;
@@ -21,6 +22,9 @@ class AppOptionCard extends StatelessWidget {
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Иконка на медовом фоне, а не на бирюзовом.
+  final bool accent;
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +53,14 @@ class AppOptionCard extends StatelessWidget {
                   height: 56,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
+                    color: accent ? AppColors.accent : AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: AppIcon(icon, size: 28, color: AppColors.primaryDark),
+                  child: AppIcon(
+                    icon,
+                    size: 28,
+                    color: accent ? AppColors.onAccent : AppColors.primaryDark,
+                  ),
                 ),
                 Expanded(
                   child: Column(

@@ -73,11 +73,10 @@ class AppPage extends StatelessWidget {
                 ),
               ),
             ),
+            // Не bottomNavigationBar: его закрывает клавиатура.
+            if (bottom != null) AppBottomBar(child: bottom),
           ],
         ),
-        bottomNavigationBar: bottom == null
-            ? null
-            : AppBottomBar(child: bottom),
       ),
     );
   }

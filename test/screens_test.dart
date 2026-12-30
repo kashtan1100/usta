@@ -3,7 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
+import 'package:usta/data/session.dart';
+import 'package:usta/screens/login/code_screen.dart';
+import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
+import 'package:usta/screens/master_form/master_form_screen.dart';
+import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 
@@ -39,6 +44,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         rootBundle.clear();
+        session.signOut();
 
         await tester.pumpWidget(const UstaApp());
         await tester.pumpAndSettle();
@@ -73,6 +79,23 @@ void main() {
         await open(find.textContaining('Показать'), SearchScreen);
         await open(find.textContaining('Работы,'), SearchScreen);
         expect(find.text('Ванная под ключ'), findsOneWidget);
+
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+        await open(find.text('Профиль'), RoleScreen);
+        await open(find.text('Продолжить'), PhoneScreen);
+        await open(find.text('Получить код'), PhoneScreen);
+        expect(find.textContaining('Введите номер'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '901234567');
+        await open(find.text('Получить код'), CodeScreen);
+        await tester.enterText(find.byType(TextField), '0000');
+        await tester.pump(const Duration(minutes: 1));
+        await open(find.text('Отправить код ещё раз'), CodeScreen);
+        await tester.enterText(find.byType(TextField), '4817');
+        await tester.pumpAndSettle();
+        await open(find.text('Другое'), MasterFormScreen);
       });
     }
   });

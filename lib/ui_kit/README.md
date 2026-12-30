@@ -31,6 +31,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Включённый фильтр с крестиком | `AppFilterChip` |
 | Вкладки | `AppSegmented` |
 | Поле ввода, сумма, поиск | `AppTextField`, `AppAmountField`, `AppSearchField` |
+| Номер телефона с +998, код из СМС | `AppPhoneField`, `AppCodeField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
 | Крупный выбор (роль) | `AppOptionCard` |

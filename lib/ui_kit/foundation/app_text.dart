@@ -78,6 +78,16 @@ abstract final class AppText {
     color: AppColors.ink,
   );
 
+  /// 16/24, 400, серый. Пояснение под заголовком экрана.
+  static const lead = TextStyle(
+    fontFamily: family,
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    color: AppColors.textSecondary,
+  );
+
   /// 15/22, 400. Обычный текст, отзыв, описание.
   static const body = TextStyle(
     fontFamily: family,

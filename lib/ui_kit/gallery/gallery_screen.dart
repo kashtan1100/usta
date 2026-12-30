@@ -22,6 +22,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int? _amount = 500000;
   bool _switch = true;
   bool _isMaster = true;
+  final _code = TextEditingController(text: '481');
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +108,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       'name': AppText.name,
       'button': AppText.button,
       'input': AppText.input,
+      'lead': AppText.lead,
       'body': AppText.body,
       'label': AppText.label,
       'caption': AppText.caption,
@@ -244,7 +252,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _fields() => AppSection(
-    title: 'AppTextField, AppAmountField, AppSearchField, AppSearchButton',
+    title:
+        'AppTextField, AppAmountField, AppPhoneField, AppCodeField, '
+        'AppSearchField, AppSearchButton',
     child: Column(
       spacing: AppSpacing.lg,
       children: [
@@ -256,6 +266,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
           value: _amount,
           onChanged: (value) => setState(() => _amount = value),
         ),
+        AppPhoneField(label: 'Номер телефона', onChanged: (_) {}),
+        AppCodeField(label: 'Код из СМС', controller: _code),
         const AppTextField(label: 'Имя и фамилия', hint: 'hint'),
         const AppTextField(label: 'С ошибкой', errorText: 'errorText'),
         const AppTextField(
@@ -293,6 +305,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           icon: AppIcons.repair,
           title: 'Я мастер',
           subtitle: 'Показываю свои работы',
+          accent: true,
           selected: _isMaster,
           onTap: () => setState(() => _isMaster = true),
         ),

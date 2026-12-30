@@ -22,18 +22,34 @@ class AppTextField extends StatelessWidget {
     this.inputFormatters,
     this.maxLines = 1,
     this.enabled = true,
+    this.autofocus = false,
+    this.prefix,
+    this.autofillHints,
+    this.textCapitalization = TextCapitalization.none,
+    this.textInputAction,
     this.onChanged,
+    this.onSubmitted,
   });
 
   final String label;
   final TextEditingController? controller;
   final String? hint;
+
+  /// Неизменяемое начало, например «+998 ».
+  final String? prefix;
   final String? errorText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final int maxLines;
   final bool enabled;
+  final bool autofocus;
+  final Iterable<String>? autofillHints;
+  final TextCapitalization textCapitalization;
+  final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
+
+  /// Нажали Enter или «Готово» на клавиатуре.
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -56,11 +72,21 @@ class AppTextField extends StatelessWidget {
             inputFormatters: inputFormatters,
             minLines: maxLines,
             maxLines: maxLines,
+            autofocus: autofocus,
+            autofillHints: autofillHints,
+            textCapitalization: textCapitalization,
+            textInputAction: textInputAction,
             onChanged: onChanged,
+            onSubmitted: onSubmitted,
             style: enabled
                 ? AppText.input
                 : AppText.input.copyWith(color: AppColors.textSecondary),
-            decoration: _decoration(hint: hint, errorText: errorText),
+            decoration: _decoration(hint: hint, errorText: errorText).copyWith(
+              prefixText: prefix,
+              prefixStyle: AppText.input,
+              // Иначе начало видно, только когда поле нажали.
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ),
           ),
         ),
       ],
@@ -131,8 +157,9 @@ class _AppAmountFieldState extends State<AppAmountField> {
 
 final _digit = RegExp(r'\d');
 
-int? _parseAmount(String text) =>
-    int.tryParse(text.replaceAll(RegExp(r'\D'), ''));
+String _onlyDigits(String text) => text.replaceAll(RegExp(r'\D'), '');
+
+int? _parseAmount(String text) => int.tryParse(_onlyDigits(text));
 
 class _AmountFormatter extends TextInputFormatter {
   _AmountFormatter(this.format);
@@ -150,25 +177,92 @@ class _AmountFormatter extends TextInputFormatter {
     if (value == null) return TextEditingValue.empty;
     if ('$value'.length > _maxDigits) return oldValue;
 
-    // Курсор остаётся перед теми же цифрами, что и до расстановки пробелов.
-    final text = format(value);
-    final cursor = newValue.selection.end;
-    var digitsAfter = cursor < 0
-        ? 0
-        : _digit.allMatches(newValue.text.substring(cursor)).length;
-    var offset = text.length;
-    while (offset > 0 && digitsAfter > 0) {
-      offset--;
-      if (_digit.hasMatch(text[offset])) digitsAfter--;
-    }
-    // Перед пробелом, чтобы Backspace стирал цифру, а не пробел.
-    while (offset > 0 && !_digit.hasMatch(text[offset - 1])) {
-      offset--;
-    }
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: offset),
+    return _withSpaces(newValue, format(value));
+  }
+}
+
+/// [text]: те же цифры, что в [typed], но с пробелами.
+/// Курсор остаётся перед теми же цифрами, что и до расстановки пробелов.
+TextEditingValue _withSpaces(TextEditingValue typed, String text) {
+  final cursor = typed.selection.end;
+  var digitsAfter = cursor < 0
+      ? 0
+      : _digit.allMatches(typed.text.substring(cursor)).length;
+  var offset = text.length;
+  while (offset > 0 && digitsAfter > 0) {
+    offset--;
+    if (_digit.hasMatch(text[offset])) digitsAfter--;
+  }
+  // Перед пробелом, чтобы Backspace стирал цифру, а не пробел.
+  while (offset > 0 && !_digit.hasMatch(text[offset - 1])) {
+    offset--;
+  }
+  return TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: offset),
+  );
+}
+
+/// Номер телефона: «+998» стоит сразу, пробелы расставляются сами.
+/// Можно вставить номер целиком, с +998 или без.
+class AppPhoneField extends StatelessWidget {
+  const AppPhoneField({
+    super.key,
+    required this.label,
+    required this.onChanged,
+    this.errorText,
+    this.autofocus = false,
+    this.onSubmitted,
+  });
+
+  final String label;
+
+  /// Только цифры после +998. Полный номер: [phoneLength] цифр.
+  final ValueChanged<String> onChanged;
+  final String? errorText;
+  final bool autofocus;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = context.t.localPhone;
+    return AppTextField(
+      label: label,
+      prefix: context.t.phone(''),
+      hint: format('901234567'),
+      errorText: errorText,
+      autofocus: autofocus,
+      keyboardType: TextInputType.phone,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      textInputAction: TextInputAction.done,
+      inputFormatters: [_PhoneFormatter(format)],
+      onChanged: (text) => onChanged(_onlyDigits(text)),
+      onSubmitted: (_) => onSubmitted?.call(),
     );
+  }
+}
+
+class _PhoneFormatter extends TextInputFormatter {
+  _PhoneFormatter(this.format);
+
+  static const _country = '998';
+
+  final String Function(String digits) format;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var digits = _onlyDigits(newValue.text);
+    // Номер вставили или набрали вместе с кодом страны.
+    if (digits.startsWith(_country) &&
+        (digits.length > phoneLength ||
+            newValue.text.trimLeft().startsWith('+'))) {
+      digits = digits.substring(_country.length);
+    }
+    if (digits.length > phoneLength) return oldValue;
+    return _withSpaces(newValue, format(digits));
   }
 }
 

@@ -28,6 +28,7 @@
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/widgets/`: общие виджеты, которым нужны модели
 - `lib/models/`: модели, `lib/data/test_data.dart`: тестовые данные
+- `lib/data/session.dart`: кто вошёл, роль и анкета мастера (в памяти), `lib/data/auth.dart`: заглушка СМС и проверки кода
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales/ru.json`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда
@@ -47,10 +48,10 @@
 | Работа | `Work.html` | да |
 | Поиск | `Search.html` | да |
 | Фильтры | `Filters.html` | да |
-| Выбор роли | `Role.html` | нет |
-| Вход | `Phone.html` | нет |
-| Код из СМС | `Code.html` | нет |
-| Анкета мастера | `MasterStep.html` | нет |
+| Выбор роли | `Role.html` | да |
+| Вход | `Phone.html` | да |
+| Код из СМС | `Code.html` | да |
+| Анкета мастера | `MasterStep.html` | да |
 | Кабинет мастера | `Profile.html` | нет |
 | Новая работа | `NewWork.html` | нет |
 | Чаты | `Chats.html` | нет |

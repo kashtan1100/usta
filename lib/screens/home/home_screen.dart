@@ -7,6 +7,7 @@ import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_card.dart';
 import '../master/master_screen.dart';
+import '../role/role_screen.dart';
 import '../search/search_screen.dart';
 import 'home_header.dart';
 import 'home_menu.dart';
@@ -55,6 +56,10 @@ class HomeScreen extends StatelessWidget {
     );
     // На компьютере меню слева, на телефоне и планшете внизу.
     final sideMenu = AppLayout.of(context).isDesktop;
+    final menu = HomeMenu(
+      vertical: sideMenu,
+      onProfile: () => open(const RoleScreen()),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -70,7 +75,7 @@ class HomeScreen extends StatelessWidget {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const HomeMenu(vertical: true),
+                        menu,
                         Expanded(child: list),
                       ],
                     )
@@ -78,7 +83,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-        bottomNavigationBar: sideMenu ? null : const HomeMenu(),
+        bottomNavigationBar: sideMenu ? null : menu,
       ),
     );
   }
