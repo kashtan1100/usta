@@ -80,11 +80,7 @@ class PostgresProcess {
       throw StateError('Базы ещё нет. Создайте её: dart run bin/db.dart init');
     }
     if (state != _starting) {
-      // detached: база продолжает работать, когда команда закончилась.
-      await Process.start(_bin('pg_ctl'), [
-        'start', '-D', config.pgData, //
-        '-l', p.join(config.pgData, 'server.log'),
-      ], mode: ProcessStartMode.detached);
+      await _launch(p.join(config.pgData, 'server.log'));
     }
     // Компьютер выключили вместе с базой: сначала она проверяет свои файлы,
     // на это уходит минута и больше. Пока отвечает «запускаюсь», ждём.
@@ -109,6 +105,25 @@ class PostgresProcess {
     throw StateError(
       'PostgreSQL не запустился, смотрите ${config.pgData}\\server.log',
     );
+  }
+
+  /// База продолжает работать, когда команда закончилась.
+  Future<void> _launch(String log) async {
+    if (!Platform.isWindows) {
+      await Process.start(_bin('pg_ctl'), [
+        'start', '-D', config.pgData, '-l', log, //
+      ], mode: ProcessStartMode.detached);
+      return;
+    }
+    // Своя скрытая консоль. Иначе Ctrl+C или закрытое окно, из которого
+    // запустили сервер, останавливают и базу.
+    String quote(String text) => "'${text.replaceAll("'", "''")}'";
+    final arguments = 'start -D "${config.pgData}" -l "$log"';
+    await Process.run('powershell', [
+      '-NoProfile', '-NonInteractive', '-Command', //
+      'Start-Process -WindowStyle Hidden -FilePath ${quote(_bin('pg_ctl'))} '
+          '-ArgumentList ${quote(arguments)}',
+    ]);
   }
 
   Future<void> stop() async {

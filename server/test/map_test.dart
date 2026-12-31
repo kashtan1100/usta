@@ -61,6 +61,24 @@ void main() {
     });
   });
 
+  test(
+    'ключ ещё не заработал: прежняя карта, Яндекс зря не спрашиваем',
+    () async {
+      var count = 0;
+      final server = app(
+        yandex: (_) async {
+          count++;
+          return http.Response('Invalid api key', 403);
+        },
+      );
+      for (var i = 0; i < 3; i++) {
+        final about = await get(server, '/map');
+        expect(await about.readAsString(), '{"yandex":false}');
+      }
+      expect(count, 1);
+    },
+  );
+
   test('таких картинок не бывает: Яндекс не спрашиваем', () async {
     for (final path in ['/map/21/0/0', '/map/2/4/0', '/map/2/0/4']) {
       expect((await get(app(), path)).statusCode, 404, reason: path);

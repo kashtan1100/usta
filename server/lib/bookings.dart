@@ -157,10 +157,12 @@ Future<int> closeOverdue(Session db, DateTime now) async {
 
 /// Следит за сроками, пока сервер работает, даже если приложения закрыты.
 /// Первый раз сразу: пока сервер был выключен, сроки могли пройти.
+/// [onError]: не получилось, скорее всего, отключилась база.
 Timer watchOverdue(
   Session db, {
   Clock clock = DateTime.now,
   Duration every = const Duration(seconds: 10),
+  Future<void> Function()? onError,
 }) {
   var busy = false;
   Future<void> check() async {
@@ -171,6 +173,11 @@ Timer watchOverdue(
     } catch (error) {
       // База недоступна: попробуем в следующий раз.
       stderr.writeln('Сроки записей: $error');
+      try {
+        await onError?.call();
+      } catch (error) {
+        stderr.writeln(error);
+      }
     } finally {
       busy = false;
     }

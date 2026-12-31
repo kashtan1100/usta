@@ -12,9 +12,27 @@ import 'http.dart';
 /// Описание: https://yandex.ru/maps-api/docs/tiles-api/request.html
 void addMapRoutes(Router router, Config config, {http.Client? client}) {
   final sender = client ?? http.Client();
+  var works = false;
+  DateTime? checked;
 
-  // Нет ключа: приложение показывает карту OpenStreetMap.
-  router.get('/map', (_) => json({'yandex': config.yandexMapsKey != null}));
+  // Нет ключа или Яндекс его ещё не принял: приложение показывает карту
+  // OpenStreetMap. Непринятый ключ проверяем не чаще раза в две минуты.
+  router.get('/map', (_) async {
+    final key = config.yandexMapsKey;
+    final last = checked;
+    if (key != null &&
+        !works &&
+        (last == null || DateTime.now().difference(last).inMinutes >= 2)) {
+      checked = DateTime.now();
+      try {
+        await _load(sender, key, '0', '0', '0');
+        works = true;
+      } on ApiError {
+        // Причина уже в окне сервера.
+      }
+    }
+    return json({'yandex': works});
+  });
 
   router.get('/map/<z|[0-9]{1,2}>/<x|[0-9]{1,7}>/<y|[0-9]{1,7}>', (
     _,
@@ -31,39 +49,54 @@ void addMapRoutes(Router router, Config config, {http.Client? client}) {
         int.parse(y) >= size) {
       throw ApiError.notFound;
     }
-    final http.Response tile;
-    try {
-      tile = await sender
-          .get(
-            Uri.https('tiles.api-maps.yandex.ru', '/v1/tiles/', {
-              'apikey': key,
-              'lang': 'ru_RU',
-              'l': 'map',
-              'x': x,
-              'y': y,
-              'z': z,
-              // Без этого картинки для другой проекции, и всё съедет.
-              'projection': 'web_mercator',
-              // Вдвое больше точек: на телефонах надписи чёткие.
-              'scale': '2',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
-    } catch (_) {
-      // Саму ошибку не печатаем: в её тексте адрес вместе с ключом.
-      throw const ApiError(502, 'mapFailed');
-    }
-    final type = tile.headers['content-type'] ?? '';
-    if (tile.statusCode != 200 || !type.startsWith('image/')) {
-      // 403: ключ неверный или ещё не заработал, на это нужно до 15 минут.
-      _warn(tile.statusCode);
-      throw const ApiError(502, 'mapFailed');
-    }
+    final tile = await _load(sender, key, z, x, y);
     return Response.ok(
       tile.bodyBytes,
-      headers: {'content-type': type, 'cache-control': 'no-store'},
+      headers: {
+        'content-type': tile.headers['content-type']!,
+        'cache-control': 'no-store',
+      },
     );
   });
+}
+
+/// Картинка от Яндекса. Не отдал: mapFailed.
+Future<http.Response> _load(
+  http.Client client,
+  String key,
+  String z,
+  String x,
+  String y,
+) async {
+  final http.Response tile;
+  try {
+    tile = await client
+        .get(
+          Uri.https('tiles.api-maps.yandex.ru', '/v1/tiles/', {
+            'apikey': key,
+            'lang': 'ru_RU',
+            'l': 'map',
+            'x': x,
+            'y': y,
+            'z': z,
+            // Без этого картинки для другой проекции, и всё съедет.
+            'projection': 'web_mercator',
+            // Вдвое больше точек: на телефонах надписи чёткие.
+            'scale': '2',
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+  } catch (_) {
+    // Саму ошибку не печатаем: в её тексте адрес вместе с ключом.
+    throw const ApiError(502, 'mapFailed');
+  }
+  final type = tile.headers['content-type'] ?? '';
+  if (tile.statusCode != 200 || !type.startsWith('image/')) {
+    // 403: ключ неверный или ещё не заработал.
+    _warn(tile.statusCode);
+    throw const ApiError(502, 'mapFailed');
+  }
+  return tile;
 }
 
 int? _lastWarning;

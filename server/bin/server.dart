@@ -35,7 +35,8 @@ Future<void> main() async {
   final token = config.telegramToken;
   final telegram = token == null ? null : TelegramBot(token, Logins(db));
   if (telegram != null) unawaited(telegram.run());
-  watchOverdue(db);
+  // База отключилась, пока сервер работает: запускаем её снова.
+  watchOverdue(db, onError: PostgresProcess(config).start);
   serveRequests(socket, createHandler(db, config, telegram: telegram));
   stdout.writeln('Сервер Usta работает: http://localhost:${socket.port}');
   stdout.writeln('Не закрывайте это окно, пока смотрите приложение.');
