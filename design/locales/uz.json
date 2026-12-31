@@ -178,7 +178,17 @@
     "openMaps": "Xaritani oçib bölmadi",
     "ownChat": "Özingizga yozib bölmaydi",
     "tooManyMessages": "Ketma-ket xabarlar juda köp. Bir daqiqa kuting",
-    "tooManyChats": "Bugun juda köp odamga yozdingiz. Ertaga davom eting"
+    "tooManyChats": "Bugun juda köp odamga yozdingiz. Ertaga davom eting",
+    "requestExpired": "Javob vaqti tugadi va buyurtma yopildi",
+    "notYourTurn": "Hozir boşqa tomonning javobi kutilmoqda",
+    "offersLimit": "Endi yangi narx taklif qilib bölmaydi. Rozi böling yoki rad eting",
+    "priceChanged": "Narx özgargan. Uni tekşirib, yana javob bering",
+    "travelPrice": "Yöl uçun bunday narx taklif qilib bölmaydi",
+    "agreeToPay": "Usta narxga rozi bölsa, pul yeçilişiga roziligingizni tasdiqlang",
+    "paymentBusy": "Tölov hali davom etmoqda. Biroz kuting",
+    "paymentUnavailable": "Tölov hozirça ulanmagan. Buyurtma öz kuçida qoladi",
+    "tooManyZones": "Doiralar juda köp. Ortiqçasini olib taşlang",
+    "zoneSize": "Hududning bunday ölçamini tanlab bölmaydi"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -402,6 +412,8 @@
     "workingToMe": "Işni tugatib, yoping, şunda mijoz fikr qoldira oladi",
     "reviewUntil": "Fikr qoldiriş muddati: {time}",
     "closedHint": "Heç kim qanday ötganini belgilamadi va buyurtma özi yopildi. Bu reytingga ta’sir qilmadi",
+    "isExpired": "Javobsiz qoldi",
+    "expiredHint": "Yöl haqi haqida vaqtida kelişilmadi va buyurtma yopildi. Bu reytingga ta’sir qilmadi",
     "arriveFrom": "Mijoz kodini kiritiş boşlanadigan vaqt: {time}. Vaqtida deb hisoblanadi: {until} gaça",
     "arriveUntil": "Kiritiş muddati: {time}, şunda vaqtida kelgan hisoblanasiz",
     "arriveLate": "Vaqt tugadi, keçikib kelgan hisoblanasiz",

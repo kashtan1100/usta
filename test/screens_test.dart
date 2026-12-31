@@ -363,6 +363,7 @@ void main() {
             actions: ['dispute'],
           )
           ..addBooking(toMe: true, status: 'closed', days: -4)
+          ..addBooking(toMe: true, status: 'expired', days: -5)
           ..addBooking(
             toMe: true,
             status: 'done',

@@ -17,7 +17,10 @@ enum BookingStatus {
   noShow,
 
   /// Время прошло, и никто не отметил, что было. Закрыл сервер.
-  closed;
+  closed,
+
+  /// Договаривались о проезде, и кто-то не ответил вовремя. Закрыл сервер.
+  expired;
 
   /// Время мастера занято.
   bool get isActive => this == pending || this == accepted || this == working;
@@ -27,6 +30,12 @@ enum BookingStatus {
 /// Незнакомое действие (сервер новее приложения) пропускаем.
 enum BookingAction {
   accept,
+
+  /// Назвать цену проезда.
+  offer,
+
+  /// Списание за проезд не прошло, попробовать ещё раз.
+  pay,
   decline,
   cancel,
 
@@ -168,7 +177,9 @@ class Booking {
 
   /// Стоит ли отмечать её в календаре: отменённая никого не приведёт.
   bool get isVisit =>
-      status != BookingStatus.declined && status != BookingStatus.cancelled;
+      status != BookingStatus.declined &&
+      status != BookingStatus.cancelled &&
+      status != BookingStatus.expired;
 }
 
 /// Записи за месяц. [first] и [last]: дни самой первой и самой последней

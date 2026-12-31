@@ -178,7 +178,17 @@
     "openMaps": "Couldn’t open maps",
     "ownChat": "You can’t message yourself",
     "tooManyMessages": "Too many messages in a row. Wait a minute",
-    "tooManyChats": "You have messaged too many people today. Continue tomorrow"
+    "tooManyChats": "You have messaged too many people today. Continue tomorrow",
+    "requestExpired": "Time to answer has run out, and the request closed",
+    "notYourTurn": "Waiting for the other side to answer",
+    "offersLimit": "No more offers can be made. Accept or decline",
+    "priceChanged": "The price has changed. Check it and answer again",
+    "travelPrice": "This travel fee can’t be offered",
+    "agreeToPay": "Confirm that you agree to be charged if the pro accepts your price",
+    "paymentBusy": "The payment is still going through. Wait a moment",
+    "paymentUnavailable": "Payments aren’t available yet. Your request still stands",
+    "tooManyZones": "Too many circles. Remove one you don’t need",
+    "zoneSize": "This area size can’t be chosen"
   },
   "newWork": {
     "title": "New project",
@@ -402,6 +412,8 @@
     "workingToMe": "Finish and close the job so the client can leave a review",
     "reviewUntil": "You can leave a review until {time}",
     "closedHint": "Nobody said how it went, so the booking closed itself. It didn’t affect the rating",
+    "isExpired": "No answer",
+    "expiredHint": "The travel fee wasn’t agreed in time, so the request closed. It didn’t affect the rating",
     "arriveFrom": "You can enter the client’s code from {time}. On time: until {until}",
     "arriveUntil": "Enter it by {time} to be counted as on time",
     "arriveLate": "The time window is over, you’ll be counted as late",

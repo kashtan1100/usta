@@ -70,6 +70,23 @@ class FakeServer {
     'daysOff': <String>[],
   };
 
+  /// Зона вошедшего мастера.
+  Map<String, dynamic> zones = {'zones': <Object>[], 'nearKm': 0};
+
+  /// Дорога до мастера, как в ответе `/masters/<id>/travel`. Без уровня:
+  /// зоны у мастера нет.
+  Map<String, dynamic> travel = {
+    'level': null,
+    'negotiable': false,
+    'distanceKm': null,
+    'beyondKm': null,
+    'suggestedPrice': null,
+    'canPay': true,
+  };
+
+  /// Списание за проезд не проходит.
+  bool failPayment = false;
+
   /// Ссылки, которые приложение открыло.
   final opened = <Uri>[];
 
@@ -157,10 +174,112 @@ class FakeServer {
       'reviewBy': status == 'done' ? after(const Duration(days: 14)) : null,
       'dispute': null,
       'review': null,
+      'turn': status == 'pending' ? 'master' : null,
+      'travel': null,
       ...body,
     };
     bookings.add(booking);
     return booking;
+  }
+
+  /// `travel` записи: адрес за пределами зоны. [offers] начинает мастер,
+  /// дальше цены называют по очереди.
+  static Map<String, dynamic> travelJson({
+    String level = 'outside',
+    List<int> offers = const [],
+    bool agreed = false,
+    String? payment,
+  }) {
+    final isNegotiable = level == 'outside' || level == 'unknown';
+    final isOpen = isNegotiable && !agreed;
+    final isUnknown = level == 'unknown';
+    return {
+      'level': level,
+      'negotiable': isNegotiable,
+      'distanceKm': isUnknown ? null : 20,
+      'beyondKm': isUnknown ? null : (isNegotiable ? 12 : 0),
+      'price': offers.lastOrNull ?? (agreed && isNegotiable ? 0 : null),
+      'agreed': agreed,
+      'offers': [
+        for (final (index, price) in offers.indexed)
+          {
+            'side': index.isEven ? 'master' : 'client',
+            'price': price,
+            'at': DateTime.now().toUtc().toIso8601String(),
+          },
+      ],
+      'offersLeft': isOpen ? 6 - offers.length : 0,
+      'suggestedPrice': isOpen && !isUnknown ? 70000 : null,
+      'minPrice': isOpen ? 10000 : null,
+      'maxPrice': isOpen ? 500000 : null,
+      'chargeOnAccept': isOpen && offers.isNotEmpty && offers.length.isEven,
+      'payment': payment == null
+          ? null
+          : {
+              'status': payment,
+              'amount': offers.last,
+              'paidAt': null,
+              'settledAt': null,
+              'isTest': true,
+              'refundUntil': null,
+              'refundAt': null,
+            },
+    };
+  }
+
+  /// Ответ в договоре о проезде: цена, согласие или повтор оплаты.
+  /// Возвращает код отказа.
+  String? _deal(
+    Map<String, dynamic> booking,
+    String action,
+    Map<String, dynamic> body,
+  ) {
+    final side = booking['side'] as String;
+    final old = booking['travel'] as Map<String, dynamic>;
+    final level = old['level'] as String;
+    final offers = [
+      for (final offer in old['offers'] as List) offer['price'] as int,
+    ];
+    if (action != 'pay' && booking['turn'] != side) return 'notYourTurn';
+    if (action == 'offer') {
+      final price = body['price'] as int;
+      if (price < 10000 || price > 500000) return 'travelPrice';
+      if (offers.length == 6) return 'offersLimit';
+      if (side == 'client' && body['agreeToPay'] != true) return 'agreeToPay';
+      booking.addAll({
+        'travel': travelJson(level: level, offers: [...offers, price]),
+        'turn': side == 'client' ? 'master' : 'client',
+        'actions': [side == 'client' ? 'cancel' : 'decline'],
+      });
+      return null;
+    }
+    if (action == 'accept' &&
+        offers.isNotEmpty &&
+        body['price'] != offers.last) {
+      return 'priceChanged';
+    }
+    final isFailed = offers.isNotEmpty && failPayment;
+    booking.addAll({
+      'travel': travelJson(
+        level: level,
+        offers: offers,
+        agreed: true,
+        payment: offers.isEmpty ? null : (isFailed ? 'failed' : 'paid'),
+      ),
+      'status': isFailed ? 'pending' : 'accepted',
+      'turn': isFailed ? 'client' : null,
+      'actions': [
+        if (side == 'client') ...[if (isFailed) 'pay', 'cancel'],
+      ],
+    });
+    if (side == 'master' && !isFailed) {
+      booking.addAll({
+        'address': 'Чиланзар, дом 12',
+        'point': exactPoint,
+        'area': null,
+      });
+    }
+    return null;
   }
 
   /// Переписка с мастером [id], с [toMe] с клиентом.
@@ -233,8 +352,9 @@ class FakeServer {
   static const exactPoint = {'lat': 41.2756, 'lng': 69.2034};
 
   /// Мастеру адрес виден, только пока он к клиенту едет или уже был.
-  static bool _hidesAddress(String status) =>
-      const {'pending', 'declined', 'cancelled'}.contains(status);
+  static bool _hidesAddress(String status) => const {
+    'pending', 'declined', 'cancelled', 'expired', //
+  }.contains(status);
 
   /// Приложение закрыли и открыли: в памяти ничего, на устройстве всё.
   static Future<void> restart() async {
@@ -347,6 +467,8 @@ class FakeServer {
               },
           ],
         };
+      case final path when path.endsWith('/travel'):
+        result = travel;
       case final path when path.endsWith('/reviews'):
         final id = int.parse(request.url.path.split('/')[2]);
         final all = [
@@ -553,6 +675,24 @@ class FakeServer {
           ],
         };
         result = places;
+      case 'GET /me/zones':
+        result = _zones();
+      case 'PUT /me/zones':
+        // Центр хранится округлённым, как на сервере.
+        double round(dynamic degrees) => ((degrees as num) * 100).round() / 100;
+        zones = {
+          'zones': [
+            for (final zone in body['zones'] as List)
+              {
+                'lat': round(zone['lat']),
+                'lng': round(zone['lng']),
+                'radiusKm': zone['radiusKm'],
+              },
+          ],
+          'nearKm': body['nearKm'],
+        };
+        (me!['master'] as Map<String, dynamic>).addAll(zones);
+        result = _zones();
       case 'GET /me/schedule':
         result = _schedule();
       case 'PUT /me/schedule':
@@ -561,6 +701,12 @@ class FakeServer {
       case final path when path.startsWith('POST /bookings/'):
         final [_, _, id, action] = request.url.path.split('/');
         final booking = bookings[int.parse(id) - 1];
+        final isDeal = booking['travel']?['negotiable'] == true;
+        if (isDeal && const {'accept', 'offer', 'pay'}.contains(action)) {
+          error = _deal(booking, action, body);
+          result = booking;
+          break;
+        }
         if (action == 'arrive' && body['code'] != arrivalCode) {
           error = 'wrongArrivalCode';
           details = {'left': 4};
@@ -579,6 +725,7 @@ class FakeServer {
             }[action] ??
             booking['status'];
         booking['arrivalCode'] = null;
+        booking['turn'] = null;
         if (toMe) {
           final hidden = _hidesAddress(booking['status'] as String);
           booking.addAll({
@@ -636,6 +783,11 @@ class FakeServer {
     'waitingDays': <String>[],
   };
 
+  Map<String, dynamic> _zones() => {
+    ...zones,
+    'limits': {'zones': 5, 'minKm': 1, 'maxKm': 100, 'nearMaxKm': 50},
+  };
+
   Iterable<Map<String, dynamic>> _side(String side) =>
       bookings.where((booking) => booking['side'] == side);
 
@@ -670,6 +822,8 @@ class FakeServer {
     'works': <Object>[],
     'reviews': <Object>[],
     'freeThisWeek': true,
+    'zones': <Object>[],
+    'nearKm': 0,
   };
 
   static Map<String, dynamic> _masterJson(Master master) => {
@@ -691,6 +845,8 @@ class FakeServer {
     'rating': master.rating,
     'reviewsCount': master.reviewsCount,
     'freeThisWeek': master.freeThisWeek,
+    'zones': <Object>[],
+    'nearKm': 0,
     'doneCount': master.reviewsCount + 3,
     'onTime': master.reviewsCount,
     'late': 2,

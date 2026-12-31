@@ -286,7 +286,8 @@ void main() {
                 actions: [if (toMe) 'dispute'],
               )
               ..addBooking(toMe: toMe, status: 'done', days: -3)
-              ..addBooking(toMe: toMe, status: 'closed', days: -4);
+              ..addBooking(toMe: toMe, status: 'closed', days: -4)
+              ..addBooking(toMe: toMe, status: 'expired', days: -5);
           }
           server.addClientChats();
           for (final (kind, delta) in [

@@ -6,7 +6,10 @@ import 'package:http/testing.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/json.dart';
+import 'package:usta/data/session.dart';
 import 'package:usta/data/test_data.dart';
+import 'package:usta/models/booking.dart';
+import 'package:usta/models/master_form.dart';
 import 'package:usta/models/trade.dart';
 
 import 'fake_server.dart';
@@ -47,6 +50,64 @@ void main() {
     final bathrooms = master.collections.first;
     expect((bathrooms.title, bathrooms.worksCount), ('Ванные', 3));
     expect(master.worksCount, testMasters.first.works.length);
+  });
+
+  test('договор о проезде приложение понимает', () async {
+    final server = await FakeServer.install();
+    await server.signIn();
+    server.addBooking(
+      body: {
+        'turn': 'client',
+        'travel': FakeServer.travelJson(offers: [50000]),
+        'actions': ['accept', 'offer', 'cancel', 'будущее'],
+      },
+    );
+    server.addBooking(status: 'expired', days: -1);
+    Future<Booking> send(String action, [Map<String, Object?>? body]) async =>
+        bookingFromJson(
+          await session.request('POST', '/bookings/1/$action', body) as Json,
+        );
+
+    final [far, expired] = bookingsFromJson(
+      await session.request('GET', '/bookings'),
+    );
+    expect(far.actions, {
+      BookingAction.accept,
+      BookingAction.offer,
+      BookingAction.cancel,
+    });
+    expect(expired.status, BookingStatus.expired);
+    expect((expired.status.isActive, expired.isVisit), (false, false));
+
+    server.failPayment = true;
+    final waiting = await send('accept', {'price': 50000});
+    expect(waiting.status, BookingStatus.pending);
+    expect(waiting.can(BookingAction.pay), true);
+    server.failPayment = false;
+    expect((await send('pay')).status, BookingStatus.accepted);
+  });
+
+  test('зона мастера: центр возвращается округлённым', () async {
+    final server = await FakeServer.install();
+    await server.signIn(
+      form: const MasterForm(
+        trades: {Trade.plumber},
+        experience: Experience.over9,
+        fullName: 'Шерзод Каримов',
+        districts: 'Чиланзар',
+        priceFrom: 150000,
+      ),
+    );
+    final saved = await session.request('PUT', '/me/zones', {
+      'zones': [
+        {'lat': 41.2756, 'lng': 69.2034, 'radiusKm': 5},
+      ],
+      'nearKm': 3,
+    });
+    expect(saved['zones'], [
+      {'lat': 41.28, 'lng': 69.2, 'radiusKm': 5},
+    ]);
+    expect(await session.request('GET', '/me/zones'), saved);
   });
 
   test('каталог: ошибка не стирает то, что уже загружено', () async {

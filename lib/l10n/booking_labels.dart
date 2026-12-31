@@ -50,6 +50,7 @@ extension BookingLabels on Translations {
       _ => 'booking.isNoShow',
     },
     BookingStatus.closed => 'booking.isClosed',
+    BookingStatus.expired => 'booking.isExpired',
   });
 
   /// Что сейчас важно, одной строкой: для карточки в списке.
@@ -140,6 +141,7 @@ extension BookingLabels on Translations {
         Dispute() => [this('booking.disputeLost')],
       },
       BookingStatus.closed => [this('booking.closedHint')],
+      BookingStatus.expired => [this('booking.expiredHint')],
     };
   }
 
@@ -161,6 +163,8 @@ extension BookingTone on Booking {
       Dispute(masterWon: true) => AppStatusTone.neutral,
       _ => AppStatusTone.bad,
     },
-    BookingStatus.cancelled || BookingStatus.closed => AppStatusTone.neutral,
+    BookingStatus.cancelled ||
+    BookingStatus.closed ||
+    BookingStatus.expired => AppStatusTone.neutral,
   };
 }
