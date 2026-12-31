@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/bookings.dart';
-import 'package:usta/data/chats.dart';
 import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/models/master_form.dart';
@@ -32,7 +31,6 @@ void main() {
 
   setUp(() async {
     server = await FakeServer.install();
-    chats.reset();
   });
 
   Future<void> tap(WidgetTester tester, Finder finder) async {

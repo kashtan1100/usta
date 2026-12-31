@@ -1,57 +1,91 @@
+import 'booking.dart';
 import 'master.dart';
 import 'work.dart';
 
-/// Одна запись в переписке. [fromMe]: от клиента, иначе от мастера.
-sealed class Message {
-  const Message({required this.time, required this.fromMe});
+/// С кем переписка и кто в ней я. С одним человеком в одной роли она одна.
+class ChatPeer {
+  const ChatPeer({required this.toMe, required this.id, required this.name});
 
-  final DateTime time;
-  final bool fromMe;
+  /// Я клиент и пишу мастеру.
+  ChatPeer.master(Master master)
+    : toMe = false,
+      id = master.id,
+      name = master.name;
+
+  /// Второй участник записи.
+  ChatPeer.booking(Booking booking)
+    : toMe = booking.toMe,
+      id = booking.toMe ? booking.clientId : booking.masterId,
+      name = booking.toMe ? booking.clientName : booking.masterName;
+
+  /// true: я мастер, пишу клиенту. Как в записях.
+  final bool toMe;
+  final int id;
+
+  /// У клиента может быть пустым: при входе по номеру имя не спрашиваем.
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatPeer && other.toMe == toMe && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(toMe, id);
 }
 
-class TextMessage extends Message {
-  const TextMessage(this.text, {required super.time, required super.fromMe});
+enum MessageState { sending, sent, failed }
 
-  final String text;
-}
-
-/// [photo]: имя рисунка для `AppImage`.
-class PhotoMessage extends Message {
-  const PhotoMessage(this.photo, {required super.time, required super.fromMe});
-
-  final String photo;
-}
-
-/// Отметка о звонке, который уже закончился.
-class CallMessage extends Message {
-  const CallMessage(
-    this.duration, {
-    required super.time,
-    required super.fromMe,
+/// Сообщение: текст или рисунок.
+class Message {
+  const Message({
+    required this.time,
+    required this.fromMe,
+    this.id,
+    this.key,
+    this.text = '',
+    this.photo,
+    this.state = MessageState.sent,
   });
 
-  final Duration duration;
+  /// Номер на сервере. null, пока не отправлено.
+  final int? id;
+
+  /// Номер от приложения, есть только у своих. По нему сервер узнаёт повтор.
+  final String? key;
+  final DateTime time;
+  final bool fromMe;
+  final String text;
+
+  /// Имя рисунка для `AppImage`.
+  final String? photo;
+  final MessageState state;
+
+  Message withState(MessageState state) => Message(
+    id: id,
+    key: key,
+    time: time,
+    fromMe: fromMe,
+    text: text,
+    photo: photo,
+    state: state,
+  );
 }
 
-/// Переписка с одним мастером. Менять только через `chats`
-/// (`lib/data/chats.dart`), иначе экраны не обновятся.
-class Chat {
-  Chat({
-    required this.master,
+/// Переписка в том виде, в каком её отдал сервер.
+class ChatInfo {
+  const ChatInfo({
+    required this.peer,
+    required this.last,
+    required this.unread,
     this.work,
-    List<Message>? messages,
-    this.unread = 0,
-  }) : messages = messages ?? [];
+  });
 
-  final Master master;
+  final ChatPeer peer;
 
   /// Работа, о которой спрашивают. Есть не всегда.
   final Work? work;
+  final Message last;
 
-  /// Сначала старые.
-  final List<Message> messages;
-  int unread;
-
-  /// Набранное, но не отправленное.
-  String draft = '';
+  /// Сколько сообщений собеседника я ещё не видел.
+  final int unread;
 }

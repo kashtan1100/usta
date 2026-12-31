@@ -5,11 +5,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/calls.dart';
-import 'package:usta/data/chats.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
 import 'package:usta/models/master_form.dart';
+import 'package:usta/data/session.dart';
 import 'package:usta/models/trade.dart';
+import 'package:usta/models/user_role.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/screens/bookings/bookings_screen.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
@@ -102,7 +103,6 @@ void main() {
         // Самый первый запуск: приложение спрашивает «Кто вы?».
         final server = await FakeServer.install(role: null);
         calls.end();
-        chats.reset();
 
         Future<void> open(Finder finder, Type screen) =>
             openScreen(tester, finder, screen);
@@ -173,7 +173,23 @@ void main() {
             .state<NavigatorState>(find.byType(Navigator))
             .popUntil((route) => route.isFirst);
         await tester.pumpAndSettle();
+        // Гость, потом вошедший клиент с переписками.
         await open(find.text('Чаты'), ChatsScreen);
+        expect(find.text('Войдите, чтобы видеть чаты'), findsOneWidget);
+        await open(find.text('Войти'), PhoneScreen);
+        await tester.enterText(find.byType(TextField), '901234567');
+        await open(find.text('Получить код'), CodeScreen);
+        await tester.enterText(find.byType(TextField), FakeServer.code);
+        await tester.pumpAndSettle();
+        expect(find.text('Чатов пока нет'), findsOneWidget);
+        server.addClientChats();
+        for (var i = 0; i < 60; i++) {
+          server.addMessage(server.chats[1], 'Сообщение $i');
+        }
+        // Обновится само. Пункт меню с двузначным числом.
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppCountBadge), findsNWidgets(3));
         await open(find.text('Алишер'), ChatView);
         await tester.enterText(
           find.byType(TextField),
@@ -182,6 +198,15 @@ void main() {
         );
         await tester.pumpAndSettle();
         await open(find.byTooltip('Отправить'), ChatView);
+        server.offline = true;
+        await tester.enterText(find.byType(TextField), 'Не дойдёт');
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Отправить'), ChatView);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(find.text('Удалить'), findsOneWidget);
+        server.offline = false;
+        await open(find.text('Повторить'), ChatView);
         await open(find.byTooltip('Позвонить'), CallScreen);
         await open(find.text('Микрофон'), CallScreen);
         await open(find.text('Динамик'), CallScreen);
@@ -194,16 +219,20 @@ void main() {
         await tester.pumpAndSettle();
         await open(find.text('Главная'), HomeScreen);
 
-        // Новая переписка и пустой список.
+        // Новая переписка, потом снова гость.
         await open(find.text('Жасур'), MasterScreen);
         await open(find.text('Написать'), ChatScreen);
         tester
             .state<NavigatorState>(find.byType(Navigator))
             .popUntil((route) => route.isFirst);
-        chats.reset([]);
+        server.chats.clear();
+        server.me = null;
+        await session.signOut();
+        await tester.pumpAndSettle();
+        await session.setRole(UserRole.client);
         await tester.pumpAndSettle();
         await open(find.text('Чаты'), ChatsScreen);
-        await open(find.text('Найти мастера'), HomeScreen);
+        await open(find.text('Главная'), HomeScreen);
 
         // Нет связи: на главной и в поиске.
         server.offline = true;

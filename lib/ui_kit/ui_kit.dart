@@ -23,6 +23,7 @@ export 'components/app_icon.dart';
 export 'components/app_icon_button.dart';
 export 'components/app_gallery.dart';
 export 'components/app_image.dart';
+export 'components/app_link_button.dart';
 export 'components/app_list_row.dart';
 export 'components/app_loading.dart';
 export 'components/app_map.dart';

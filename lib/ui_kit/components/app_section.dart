@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
+import 'app_link_button.dart';
 
 /// Раздел экрана: заголовок, ссылка справа и содержимое.
 class AppSection extends StatelessWidget {
@@ -48,22 +49,7 @@ class AppSection extends StatelessWidget {
                 ),
               ),
             if (actionLabel != null)
-              InkWell(
-                onTap: onAction,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minHeight: AppSizes.touch,
-                    minWidth: AppSizes.touch,
-                  ),
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    actionLabel,
-                    style: context.text.label.copyWith(
-                      color: context.colors.primary,
-                    ),
-                  ),
-                ),
-              ),
+              AppLinkButton(label: actionLabel, onTap: onAction),
           ],
         ),
         child,

@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../../data/chats.dart';
-import '../../models/master.dart';
+import '../../models/chat.dart';
+import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'chat_view.dart';
 
-/// Переписка с мастером отдельным экраном. С одним мастером она всегда одна.
+/// Переписка отдельным экраном. С одним человеком она всегда одна.
 class ChatScreen extends StatelessWidget {
-  const ChatScreen({super.key, required this.master});
+  const ChatScreen(this.peer, {super.key, this.work});
 
-  final Master master;
+  final ChatPeer peer;
+
+  /// О какой работе речь, если чат открыли из неё.
+  final Work? work;
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion(
       value: AppSystemBars.of(context),
       child: Scaffold(
-        body: ChatView(
-          chat: chats.withMaster(master),
-          leading: const AppBackButton(),
-        ),
+        body: ChatView(peer: peer, work: work, leading: const AppBackButton()),
       ),
     );
   }

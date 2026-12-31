@@ -1,68 +1,94 @@
 import 'package:flutter/material.dart';
 
+import '../../data/api.dart';
+import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/chat.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Сообщение в переписке: своё справа, мастера слева, звонок по центру.
+/// Сообщение в переписке: своё справа, собеседника слева.
+/// Если не ушло, под ним причина и что можно сделать.
 class MessageBubble extends StatelessWidget {
-  const MessageBubble(this.message, {super.key});
+  const MessageBubble(
+    this.message, {
+    super.key,
+    this.error,
+    required this.onRetry,
+    required this.onDiscard,
+  });
 
   final Message message;
+
+  /// Почему не ушло.
+  final ApiException? error;
+  final VoidCallback onRetry;
+  final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final time = t.time(message.time);
-    final side = message.fromMe ? Alignment.centerRight : Alignment.centerLeft;
-
-    return switch (message) {
-      TextMessage(:final text) => _aside(side, _text(context, text, time)),
-      PhotoMessage(:final photo) => Align(
-        alignment: side,
-        child: Semantics(
-          image: true,
-          label: '${t('common.photo')}, $time',
-          child: SizedBox(
-            width: 200,
-            child: AppImage(photo, height: 150, radius: AppRadius.card),
+    final photo = message.photo;
+    final note = switch (message.state) {
+      MessageState.sent => t.time(message.time),
+      MessageState.sending => t('chat.sending'),
+      MessageState.failed => t('chat.failed'),
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: message.fromMe
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
+        child: ConstrainedBox(
+          // Не на всю ширину, как в макете: 280 из 358.
+          constraints: BoxConstraints(
+            maxWidth: constraints.maxWidth * 280 / 358,
+          ),
+          child: Column(
+            crossAxisAlignment: message.fromMe
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              if (photo == null)
+                _text(context, note)
+              else
+                Semantics(
+                  image: true,
+                  label: '${t('common.photo')}, $note',
+                  child: SizedBox(
+                    width: 200,
+                    child: AppImage(photo, height: 150, radius: AppRadius.card),
+                  ),
+                ),
+              if (message.state == MessageState.failed) ..._failed(context),
+            ],
           ),
         ),
       ),
-      CallMessage(:final duration) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: AppSpacing.xs,
-        children: [
-          AppIcon(
-            AppIcons.phone,
-            size: 16,
-            color: context.colors.textSecondary,
-          ),
-          Flexible(
-            child: Text(
-              '${t('chat.callLog', {'duration': t.callDuration(duration)})}'
-              ', $time',
-              style: context.text.small,
-            ),
-          ),
-        ],
-      ),
-    };
+    );
   }
 
-  /// Не на всю ширину, как в макете: 280 из 358.
-  Widget _aside(Alignment side, Widget child) => LayoutBuilder(
-    builder: (context, constraints) => Align(
-      alignment: side,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 280 / 358),
-        child: child,
+  List<Widget> _failed(BuildContext context) {
+    final t = context.t;
+    final error = this.error;
+    return [
+      const SizedBox(height: AppSpacing.xxs),
+      AppErrorText(
+        [t('chat.failed'), if (error != null) t.error(error)].join('. '),
+        textAlign: TextAlign.end,
       ),
-    ),
-  );
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: AppSpacing.page,
+        children: [
+          AppLinkButton(label: t('chat.discard'), onTap: onDiscard),
+          AppLinkButton(label: t('common.retry'), onTap: onRetry),
+        ],
+      ),
+    ];
+  }
 
-  Widget _text(BuildContext context, String text, String time) {
+  Widget _text(BuildContext context, String note) {
     final fromMe = message.fromMe;
     return MergeSemantics(
       child: Container(
@@ -75,19 +101,21 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              text,
+              message.text,
               style: fromMe
                   ? context.text.input.copyWith(color: context.colors.onBrand)
                   : context.text.input,
             ),
-            Text(
-              time,
-              style: fromMe
-                  ? context.text.small.copyWith(
-                      color: context.colors.onBrandSoft,
-                    )
-                  : context.text.small,
-            ),
+            // Не ушло: времени нет, причина ниже.
+            if (message.state != MessageState.failed)
+              Text(
+                note,
+                style: fromMe
+                    ? context.text.small.copyWith(
+                        color: context.colors.onBrandSoft,
+                      )
+                    : context.text.small,
+              ),
           ],
         ),
       ),

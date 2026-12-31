@@ -341,7 +341,11 @@ class _MoreSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final others = master.works.where(
-      (other) => other != work && other.category == work.category,
+      (other) =>
+          // Из чата и записи та же работа приходит отдельным объектом.
+          other != work &&
+          (other.id == null || other.id != work.id) &&
+          other.category == work.category,
     );
     if (others.isEmpty) return const SizedBox.shrink();
 

@@ -26,6 +26,7 @@ class HomeMenu extends StatelessWidget {
     required this.onSelected,
     this.vertical = false,
     this.newBookings = 0,
+    this.unread = 0,
   });
 
   final HomeMenuItem current;
@@ -34,6 +35,9 @@ class HomeMenu extends StatelessWidget {
 
   /// Сколько заявок ждут ответа мастера: число на «Записях».
   final int newBookings;
+
+  /// Сколько непрочитанных сообщений: число на «Чатах».
+  final int unread;
 
   /// Крупнее пять подписей в ряд на телефоне не помещаются.
   static const _maxTextScale = 1.3;
@@ -46,7 +50,11 @@ class HomeMenu extends StatelessWidget {
           icon: item == current ? item.selectedIcon : item.icon,
           label: context.t('nav.${item.name}'),
           selected: item == current,
-          count: item == HomeMenuItem.bookings ? newBookings : 0,
+          count: switch (item) {
+            HomeMenuItem.bookings => newBookings,
+            HomeMenuItem.chats => unread,
+            _ => 0,
+          },
           onTap: () => onSelected(item),
         ),
     ];

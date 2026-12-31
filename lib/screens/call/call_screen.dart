@@ -6,6 +6,7 @@ import '../../data/calls.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
+import '../../models/chat.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
@@ -60,7 +61,9 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _openChat() => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => ChatScreen(master: widget.master)),
+    MaterialPageRoute<void>(
+      builder: (_) => ChatScreen(ChatPeer.master(widget.master)),
+    ),
   );
 
   @override

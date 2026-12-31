@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/account.dart';
 import '../models/booking.dart';
+import '../models/chat.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/place.dart';
@@ -14,7 +15,7 @@ import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
 /// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
-/// `places.dart` и `schedule.dart`.
+/// `places.dart`, `schedule.dart` и `chats.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -298,3 +299,29 @@ Experience? _experience(Json json) =>
     Experience.values.asNameMap()[json['experience']];
 
 List<String> _strings(dynamic json) => (json as List).cast<String>();
+
+/// Переписка из `server/lib/chats.dart`.
+ChatInfo chatFromJson(Json json) {
+  final work = json['work'] as Json?;
+  final toMe = json['side'] == 'master';
+  final other = toMe ? 'client' : 'master';
+  return ChatInfo(
+    peer: ChatPeer(
+      toMe: toMe,
+      id: json['${other}Id'] as int,
+      name: json['${other}Name'] as String,
+    ),
+    work: work == null ? null : _work(work),
+    last: messageFromJson(json['last'] as Json),
+    unread: json['unread'] as int,
+  );
+}
+
+Message messageFromJson(Json json) => Message(
+  id: json['id'] as int,
+  key: json['key'] as String?,
+  time: DateTime.parse(json['at'] as String).toLocal(),
+  fromMe: json['mine'] as bool,
+  text: json['text'] as String,
+  photo: json['photo'] as String?,
+);

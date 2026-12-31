@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/bookings.dart';
 import '../../data/catalog.dart';
+import '../../data/chats.dart';
 import '../../data/favorites.dart';
 import '../../data/places.dart';
 import '../../data/session.dart';
@@ -13,6 +14,7 @@ import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/catalog_view.dart';
 import '../../widgets/live_bookings.dart';
+import '../../widgets/live_data.dart';
 import '../../widgets/master_card.dart';
 import '../account/account_screen.dart';
 import '../bookings/bookings_screen.dart';
@@ -26,8 +28,8 @@ import 'home_menu.dart';
 import 'trade_grid.dart';
 
 /// Главная с меню. Каталог, избранное, записи и чаты меняются на месте, меню
-/// остаётся видимым. Пока главная открыта, записи обновляются: мастер увидит новую
-/// заявку из любого раздела.
+/// остаётся видимым. Пока главная открыта, записи и чаты обновляются: новую
+/// заявку и новое сообщение видно из любого раздела.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -74,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // На компьютере меню слева, на телефоне и планшете внизу.
     final sideMenu = AppLayout.of(context).isDesktop;
     final menu = ListenableBuilder(
-      listenable: Listenable.merge([bookings, session]),
+      listenable: Listenable.merge([bookings, chats, session]),
       builder: (_, _) => _menu(vertical: sideMenu),
     );
     // Разделы остаются в памяти: не теряются прокрутка и открытый чат.
@@ -107,30 +109,38 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!didPop) _show(HomeMenuItem.home);
       },
       child: LiveBookings(
-        child: AnnotatedRegion(
-          value: showHeader
-              ? AppSystemBars.header(context)
-              : AppSystemBars.of(context),
-          child: Scaffold(
-            body: Column(
-              children: [
-                if (showHeader)
-                  HomeHeader(
-                    onSearch: () => _open(const SearchScreen(autofocus: true)),
+        child: LiveData(
+          every: const Duration(seconds: 5),
+          load: chats.load,
+          child: AnnotatedRegion(
+            value: showHeader
+                ? AppSystemBars.header(context)
+                : AppSystemBars.of(context),
+            child: Scaffold(
+              body: Column(
+                children: [
+                  if (showHeader)
+                    HomeHeader(
+                      onSearch: () =>
+                          _open(const SearchScreen(autofocus: true)),
+                    ),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (sideMenu) menu,
+                        // С ключом содержимое переживает смену раскладки.
+                        Expanded(
+                          key: const ValueKey('content'),
+                          child: content,
+                        ),
+                      ],
+                    ),
                   ),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (sideMenu) menu,
-                      // С ключом содержимое переживает смену раскладки.
-                      Expanded(key: const ValueKey('content'), child: content),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
+              bottomNavigationBar: sideMenu ? null : menu,
             ),
-            bottomNavigationBar: sideMenu ? null : menu,
           ),
         ),
       ),
@@ -149,6 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
     vertical: vertical,
     current: _tab,
     newBookings: bookings.newCount,
+    unread: chats.unreadCount,
     onSelected: (item) => switch (item) {
       HomeMenuItem.home => _showCatalog(),
       HomeMenuItem.favorites => _showFavorites(),

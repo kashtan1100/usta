@@ -245,6 +245,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ),
           ],
         ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppLinkButton(label: 'AppLinkButton', onTap: () {}),
+        ),
       ],
     ),
   );

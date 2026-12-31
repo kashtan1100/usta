@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/master.dart';
-import 'chats.dart';
 
 /// ТЕСТОВАЯ ЗАГЛУШКА вместо голосовой связи: никому не звонит, звук
 /// не передаёт и микрофон не включает. Считает, что мастер ответил сразу.
@@ -47,12 +46,10 @@ class Calls extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Завершает звонок и отмечает его в переписке с мастером.
+  /// Завершает звонок. Отметки в переписке нет: звонок ненастоящий.
   void end() {
-    final master = _master;
-    if (master == null) return;
+    if (_master == null) return;
     _master = null;
     notifyListeners();
-    chats.addCall(chats.withMaster(master), _elapsed);
   }
 }

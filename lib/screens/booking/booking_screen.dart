@@ -6,6 +6,7 @@ import '../../l10n/booking_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
+import '../../models/chat.dart';
 import '../../models/master.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -137,7 +138,7 @@ class _BookingPageState extends State<_BookingPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    // Без мастера не открыть ни страницу, ни чат, ни отзыв.
+    // Без мастера не открыть ни страницу, ни отзыв.
     final master = _booking.toMe ? null : catalog.byId(_booking.masterId);
     final work = _booking.work;
     final code = _booking.arrivalCode;
@@ -152,13 +153,13 @@ class _BookingPageState extends State<_BookingPage> {
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
         _person(master),
-        if (master != null)
-          AppButton(
-            label: t('master.message'),
-            kind: AppButtonKind.secondary,
-            icon: AppIcons.chat,
-            onPressed: () => _open(ChatScreen(master: master)),
-          ),
+        AppButton(
+          label: t('master.message'),
+          kind: AppButtonKind.secondary,
+          icon: AppIcons.chat,
+          onPressed: () =>
+              _open(ChatScreen(ChatPeer.booking(_booking), work: work)),
+        ),
         if (review != null) ReviewCard(review: review),
         if (!BookingPlace.isEmpty(_booking)) BookingPlace(_booking),
         AppCard(

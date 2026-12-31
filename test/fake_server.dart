@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/bookings.dart' as app;
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/chats.dart' as app_chats;
 import 'package:usta/data/links.dart';
 import 'package:usta/data/places.dart' as app_places;
 import 'package:usta/data/schedule.dart';
@@ -33,12 +34,18 @@ class FakeServer {
   /// Нет связи.
   bool offline = false;
 
-  /// Код отказа на следующий запрос. Каталог и список записей приложение
-  /// запрашивает само, поэтому они не в счёт.
+  /// Код отказа на следующий запрос. Каталог, записи и чаты приложение
+  /// обновляет само, поэтому они не в счёт.
   String? failWith;
 
   /// Записи: и свои, и к вошедшему мастеру.
   final bookings = <Map<String, dynamic>>[];
+
+  /// Переписки вошедшего человека, обе стороны.
+  final chats = <FakeChat>[];
+
+  /// Сообщение дошло, а ответ потерялся.
+  bool loseAnswer = false;
 
   /// Избранное вошедшего человека, сначала новые.
   var favorites = <int>[];
@@ -70,6 +77,7 @@ class FakeServer {
   final requests = <String>[];
 
   int _nextPlace = 1;
+  int _nextMessage = 1;
   String? _provider;
   String? _phone;
 
@@ -86,6 +94,7 @@ class FakeServer {
     catalog.reset();
     app.bookings.reset();
     await restart();
+    app_chats.chats.reset();
     return server;
   }
 
@@ -154,6 +163,72 @@ class FakeServer {
     return booking;
   }
 
+  /// Переписка с мастером [id], с [toMe] с клиентом.
+  FakeChat addChat({
+    bool toMe = false,
+    int id = 3,
+    String? name,
+    Map<String, dynamic>? work,
+  }) {
+    final chat = FakeChat(
+      toMe: toMe,
+      id: id,
+      name: name ?? (toMe ? 'Нигора' : testMasters[id].name),
+      work: work,
+    );
+    chats.add(chat);
+    return chat;
+  }
+
+  /// Сообщение в переписке. С [mine] его отправил вошедший человек.
+  Map<String, dynamic> addMessage(
+    FakeChat chat,
+    String text, {
+    bool mine = false,
+    String? photo,
+    String? key,
+    DateTime? at,
+  }) {
+    final message = {
+      'id': _nextMessage++,
+      'mine': mine,
+      'text': text,
+      'photo': photo,
+      'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      'key': key,
+    };
+    chat.messages.add(message);
+    return message;
+  }
+
+  /// Три переписки клиента: два непрочитанных у Алишера, рисунок у Бахтиёра
+  /// и вчерашняя с Дильшодом. С Жасуром нет.
+  void addClientChats() {
+    final now = DateTime.now();
+    DateTime ago(int minutes) => now.subtract(Duration(minutes: minutes));
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 18, 5);
+
+    final dilshod = addChat(id: testMasters[2].id);
+    addMessage(dilshod, 'Когда посмотрите душевую?', mine: true, at: yesterday);
+    addMessage(dilshod, 'Позвоните, обсудим.', at: yesterday);
+    dilshod.read = dilshod.lastId;
+
+    final bakhtiyor = addChat(id: testMasters[1].id);
+    addMessage(bakhtiyor, 'Как дела со щитком?', mine: true, at: ago(9));
+    addMessage(bakhtiyor, '', photo: 'panel', at: ago(8));
+    addMessage(bakhtiyor, 'Щиток готов, фото отправил', at: ago(7));
+    bakhtiyor.read = bakhtiyor.lastId;
+
+    final alisher = addChat(
+      id: testMasters[0].id,
+      work: _works(testMasters[0].id).first,
+    );
+    addMessage(alisher, 'Хочу такую же ванную', mine: true, at: ago(6));
+    addMessage(alisher, '', mine: true, photo: 'before', at: ago(5));
+    addMessage(alisher, 'Сделаю. Трубы лучше поменять сразу.', at: ago(4));
+    addMessage(alisher, 'Приеду на замер, это бесплатно.', at: ago(3));
+  }
+
   /// Где живёт клиент из [addBooking].
   static const exactPoint = {'lat': 41.2756, 'lng': 69.2034};
 
@@ -206,7 +281,8 @@ class FakeServer {
         ? const <String, dynamic>{}
         : jsonDecode(request.body) as Map<String, dynamic>;
     final isBackground =
-        requests.last == 'GET /masters' || requests.last == 'GET /bookings';
+        const {'GET /masters', 'GET /bookings'}.contains(requests.last) ||
+        requests.last.startsWith('GET /chats');
     final signedIn = request.headers['authorization'] == 'Bearer token';
     var error = isBackground ? null : failWith;
     if (error != null) failWith = null;
@@ -344,6 +420,77 @@ class FakeServer {
           'items': items,
           'next': closed.length > from + 2 ? items.last['id'] : null,
         };
+      case 'GET /chats':
+        final limit = int.parse(query['limit']!);
+        final shown = <FakeChat>[];
+        final more = <String, bool>{};
+        final unread = <String, int>{};
+        for (final toMe in [false, true]) {
+          final side = [
+            for (final chat in chats)
+              if (chat.toMe == toMe && chat.messages.isNotEmpty) chat,
+          ]..sort((a, b) => b.lastId.compareTo(a.lastId));
+          shown.addAll(side.take(limit));
+          final name = toMe ? 'master' : 'client';
+          more[name] = side.length > limit;
+          unread[name] = side.fold(0, (sum, chat) => sum + chat.unread);
+        }
+        result = {
+          'items': [for (final chat in shown) chat.toJson()],
+          'more': more,
+          'unread': unread,
+        };
+      case final path when path.contains(' /chats/'):
+        final [_, _, peer, id, action] = request.url.path.split('/');
+        final toMe = peer == 'client';
+        final found = chats
+            .where((chat) => chat.toMe == toMe && chat.id == int.parse(id))
+            .firstOrNull;
+        if (action == 'read') {
+          found!.read = body['upTo'] as int;
+          result = {'ok': true};
+        } else if (request.method == 'POST') {
+          final chat = found ?? addChat(toMe: toMe, id: int.parse(id));
+          final work = _works(chat.id)
+              .where((work) => work['id'] == body['workId'])
+              .firstOrNull;
+          if (work != null) chat.work = work;
+          final message =
+              chat.messages
+                  .where((message) => message['key'] == body['key'])
+                  .firstOrNull ??
+              addMessage(
+                chat,
+                body['text'] as String? ?? '',
+                mine: true,
+                photo: body['photo'] as String?,
+                key: body['key'] as String,
+              );
+          if (loseAnswer) throw http.ClientException('ответ потерялся');
+          result = {'chat': chat.toJson(), 'message': message};
+        } else {
+          final before = int.tryParse(query['before'] ?? '');
+          final after = int.tryParse(query['after'] ?? '');
+          final all = [
+            for (final message in found?.messages ?? const [])
+              if ((message['id'] as int) < (before ?? 1 << 30) &&
+                  (message['id'] as int) > (after ?? 0))
+                message,
+          ];
+          final hasMore = all.length > 20;
+          final items = after == null
+              ? all.skip(hasMore ? all.length - 20 : 0).toList()
+              : all.take(20).toList();
+          result = {
+            'chat': found == null || found.messages.isEmpty
+                ? null
+                : found.toJson(),
+            'items': items,
+            'next': !hasMore
+                ? null
+                : (after == null ? items.first : items.last)['id'],
+          };
+        }
       case 'GET /me/rating':
         result = {'items': ratingEvents, 'next': null};
       case final path when RegExp(r'^GET /bookings/\d+$').hasMatch(path):
@@ -575,5 +722,43 @@ class FakeServer {
           'photos': <String>[],
         },
     ],
+  };
+}
+
+/// Переписка на стороне сервера, глазами вошедшего человека.
+class FakeChat {
+  FakeChat({
+    required this.toMe,
+    required this.id,
+    required this.name,
+    this.work,
+  });
+
+  final bool toMe;
+
+  /// Собеседник.
+  final int id;
+  final String name;
+  Map<String, dynamic>? work;
+  final messages = <Map<String, dynamic>>[];
+
+  /// До какого сообщения прочитал вошедший.
+  int read = 0;
+
+  int get lastId => messages.last['id'] as int;
+  int get unread => messages
+      .where((message) => message['mine'] == false)
+      .where((message) => (message['id'] as int) > read)
+      .length;
+
+  Map<String, dynamic> toJson() => {
+    'side': toMe ? 'master' : 'client',
+    'masterId': toMe ? 999 : id,
+    'masterName': toMe ? 'Я' : name,
+    'clientId': toMe ? id : 999,
+    'clientName': toMe ? name : '',
+    'work': work,
+    'last': messages.last,
+    'unread': unread,
   };
 }

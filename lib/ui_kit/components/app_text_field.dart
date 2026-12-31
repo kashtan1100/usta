@@ -417,12 +417,16 @@ class AppMessageField extends StatelessWidget {
     required this.controller,
     required this.onSubmitted,
     this.onChanged,
+    this.maxLength,
   });
 
   final String hint;
   final TextEditingController controller;
   final VoidCallback onSubmitted;
   final ValueChanged<String>? onChanged;
+
+  /// Длиннее не набрать.
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +438,7 @@ class AppMessageField extends StatelessWidget {
       keyboardType: TextInputType.text,
       textInputAction: TextInputAction.send,
       textCapitalization: TextCapitalization.sentences,
+      inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
       onChanged: onChanged,
       onEditingComplete: () {},
       onSubmitted: (_) => onSubmitted(),

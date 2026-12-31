@@ -67,11 +67,6 @@ extension Formats on Translations {
       ? this('common.days', {'count': value.inDays})
       : this('common.hours', {'count': value.inHours});
 
-  /// Сколько говорили: «3 минуты», меньше минуты «42 секунды».
-  String callDuration(Duration value) => value.inMinutes > 0
-      ? this('common.minutes', {'count': value.inMinutes})
-      : this('common.seconds', {'count': value.inSeconds});
-
   /// «14:32»
   String time(DateTime value) =>
       DateFormat.Hm(locale.languageCode).format(value);

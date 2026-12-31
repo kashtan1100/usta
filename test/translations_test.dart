@@ -55,8 +55,6 @@ void main() {
     expect(plain(t.date(DateTime(2026, 3, 5), now: now)), '5 марта');
     expect(plain(t.date(DateTime(2027), now: now)), '1 января 2027 г.');
 
-    expect(t.callDuration(const Duration(minutes: 3, seconds: 9)), '3 минуты');
-    expect(t.callDuration(const Duration(seconds: 42)), '42 секунды');
     expect(t.clock(const Duration(seconds: 42), padded: true), '00:42');
   });
 

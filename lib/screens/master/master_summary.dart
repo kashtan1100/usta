@@ -5,6 +5,7 @@ import '../../data/session.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
+import '../../models/chat.dart';
 import '../../models/master.dart';
 import '../../models/nearby.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -90,7 +91,7 @@ class MasterSummary extends StatelessWidget {
                     ? null
                     : () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => ChatScreen(master: master),
+                          builder: (_) => ChatScreen(ChatPeer.master(master)),
                         ),
                       ),
               ),

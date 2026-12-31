@@ -26,6 +26,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Раздел с заголовком и ссылкой справа | `AppSection` |
 | Кнопка: главная, вторая, опасная, ожидание | `AppButton` |
 | Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
+| Действие словом: «Повторить», «Удалить» | `AppLinkButton` |
 | Сообщение внизу: «Сохранено» | `showAppMessage` |
 | Вопрос перед удалением или выходом | `showAppConfirm` |
 | Панель внизу | `AppBottomBar` |
