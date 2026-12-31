@@ -51,17 +51,18 @@
 - `catalog.dart`: мастера, `favorites.dart`: избранное, `reviews.dart`: отзывы и из чего сложился рейтинг
 - `bookings.dart`: записи и всё, что с ними делают, `schedule.dart`: свободное время и расписание мастера
 - `places.dart`: места клиента
+- `chats.dart`: переписки обеих ролей, отправка и повтор. Открыть чат: `ChatScreen(ChatPeer.master(master))` или `ChatPeer.booking(booking)`. Черновики и неотправленное пока только в памяти
 
 `lib/data/`, остальное:
 
 - `location.dart`: где человек сейчас, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, лежит на устройстве
-- `chats.dart`: переписки, пока в памяти, `test_chats.dart`: тестовые. `calls.dart`: заглушка звонка
-- `test_data.dart`: тестовые мастера для тестов и тестовых переписок
+- `calls.dart`: заглушка звонка, в переписке о нём ничего не остаётся
+- `test_data.dart`: тестовые мастера для тестов
 
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
-- `live_bookings.dart`: обновляет записи, пока экран открыт. `booking_card.dart`: запись в списке, `booking_answer.dart`: «Принять» и «Отказать»
+- `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: «Принять» и «Отказать»
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
 - `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы
