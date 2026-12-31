@@ -76,6 +76,17 @@ extension Fields on Map<String, dynamic> {
     return value;
   }
 
+  /// Точка на карте из `lat` и `lng`. null, если её не отметили.
+  ({double lat, double lng})? point() {
+    final lat = this['lat'];
+    final lng = this['lng'];
+    if (lat == null && lng == null) return null;
+    if (lat is! num || lng is! num || lat.abs() > 90 || lng.abs() > 180) {
+      throw ApiError.badRequest;
+    }
+    return (lat: lat.toDouble(), lng: lng.toDouble());
+  }
+
   List<String> texts(String key, {int maxCount = 30, int max = 200}) {
     final value = this[key] ?? const <dynamic>[];
     if (value is! List || value.length > maxCount) throw ApiError.badRequest;

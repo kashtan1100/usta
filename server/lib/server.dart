@@ -6,10 +6,12 @@ import 'account.dart';
 import 'auth.dart';
 import 'bookings.dart';
 import 'config.dart';
+import 'favorites.dart';
 import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
 import 'masters.dart';
+import 'places.dart';
 import 'reviews.dart';
 import 'schedule.dart';
 import 'sms.dart';
@@ -37,6 +39,8 @@ Handler createHandler(
   addBookingRoutes(router, db, clock);
   addReviewRoutes(router, db);
   addAccountRoutes(router, db, clock);
+  addPlaceRoutes(router, db);
+  addFavoriteRoutes(router, db);
   addAuthRoutes(
     router,
     logins,

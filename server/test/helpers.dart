@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
@@ -8,11 +9,17 @@ import 'package:usta_server/postgres_process.dart';
 
 /// Чистая база `usta_test`. Рабочую базу `usta` тесты не трогают.
 /// Каждый файл тестов вызывает это в setUpAll.
+///
+/// Чтобы запустить несколько файлов сразу, каждому нужна своя база:
+/// переменная окружения `TEST_DB`, имя начинается с `usta_test`.
 Future<Pool<void>> openTestDatabase() async {
   final config = Config.load();
   await PostgresProcess(config).start();
-  await ensureDatabase(config, 'usta_test');
-  final db = openDatabase(config, name: 'usta_test');
+  final name = Platform.environment['TEST_DB'] ?? 'usta_test';
+  // Схему ниже стираем целиком: рабочая база сюда попасть не должна.
+  if (!name.startsWith('usta_test')) throw ArgumentError.value(name);
+  await ensureDatabase(config, name);
+  final db = openDatabase(config, name: name);
   await db.execute('DROP SCHEMA public CASCADE');
   await db.execute('CREATE SCHEMA public');
   await migrate(db);

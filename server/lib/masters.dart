@@ -19,8 +19,16 @@ void addMasterRoutes(Router router, Session db, Clock clock) {
 
 /// Мастера с работами, рейтингом и последними отзывами.
 /// С [id] один мастер, даже если работ у него ещё нет.
-Future<List<Row>> loadMasters(Session db, DateTime now, {int? id}) async {
-  final masters = await _loadMasters(db, id);
+///
+/// Точка на карте у всех округлена до километра: мастер мог отметить свой дом.
+/// [exact]: как отметил, только для него самого.
+Future<List<Row>> loadMasters(
+  Session db,
+  DateTime now, {
+  int? id,
+  bool exact = false,
+}) async {
+  final masters = await _loadMasters(db, id, exact: exact);
   final free = await freeThisWeek(db, [
     for (final master in masters) master['id'] as int,
   ], now);
@@ -38,11 +46,15 @@ const workJson = '''
       'price', price, 'place', place, 'done', done
     )''';
 
-Future<List<Row>> _loadMasters(Session db, int? id) => db.rows(
-  '''
+Future<List<Row>> _loadMasters(Session db, int? id, {required bool exact}) =>
+    db.rows(
+      '''
   SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
          m.experience, m.districts, m.price_from AS "priceFrom", m.about,
-         m.search_words AS "searchWords", m.lat, m.lng,
+         m.search_words AS "searchWords",
+         CASE WHEN m.lat IS NULL THEN NULL
+              WHEN @exact::boolean THEN jsonb_build_object('lat', m.lat, 'lng', m.lng)
+              ELSE rough_point(m.lat, m.lng) END AS point,
          coalesce(nullif(m.cover, ''), w.items -> 0 ->> 'image', '') AS cover,
          r.rating, coalesce(r.reviews, 0) AS "reviewsCount",
          coalesce(r.on_time, 0) AS "onTime", coalesce(r.late, 0) AS late,
@@ -73,5 +85,5 @@ Future<List<Row>> _loadMasters(Session db, int? id) => db.rows(
              ELSE m.id = @id::bigint END
   ORDER BY r.rating DESC NULLS LAST, m.id
   ''',
-  {'id': id},
-);
+      {'id': id, 'exact': exact},
+    );

@@ -59,6 +59,7 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
     if (!_trades.containsAll(trades) || (trades.isEmpty && !other)) {
       throw ApiError.badRequest;
     }
+    final point = body.point();
     final values = {
       'id': user,
       'name': name,
@@ -67,16 +68,23 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
       'experience': body.oneOf('experience', _experience),
       'districts': body.text('districts'),
       'price': body.integer('priceFrom', min: 1),
+      'lat': point?.lat,
+      'lng': point?.lng,
+      'hasPoint': body.containsKey('lat'),
     };
     await db.runTx((tx) async {
       await tx.rows('''
         INSERT INTO masters (id, full_name, trades, other_trade, experience,
-          districts, price_from)
-        VALUES (@id, @name, @trades, @other, @experience, @districts, @price)
+          districts, price_from, lat, lng)
+        VALUES (@id, @name, @trades, @other, @experience, @districts, @price,
+          @lat::float8, @lng::float8)
         ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name,
           trades = excluded.trades, other_trade = excluded.other_trade,
           experience = excluded.experience, districts = excluded.districts,
-          price_from = excluded.price_from
+          price_from = excluded.price_from,
+          -- Приложение без карты точку не присылает, стирать её нельзя.
+          lat = CASE WHEN @hasPoint THEN excluded.lat ELSE masters.lat END,
+          lng = CASE WHEN @hasPoint THEN excluded.lng ELSE masters.lng END
         ''', values);
       await tx.rows(
         "UPDATE users SET name = @name WHERE id = @id AND name = ''",
@@ -128,5 +136,6 @@ Future<Row> loadMe(Session db, int user, DateTime now) async {
     {'id': user},
   );
   if (row == null) throw ApiError.unauthorized;
-  return {...row, 'master': (await loadMasters(db, now, id: user)).firstOrNull};
+  final master = await loadMasters(db, now, id: user, exact: true);
+  return {...row, 'master': master.firstOrNull};
 }
