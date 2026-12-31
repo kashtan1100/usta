@@ -12,11 +12,13 @@ class _Tiles extends TileProvider {
   bool closed = false;
   bool usedClosed = false;
   int loaded = 0;
+  final zooms = <int>{};
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
     usedClosed |= closed;
     loaded++;
+    zooms.add(coordinates.z);
     return MemoryImage(TileProvider.transparentImage);
   }
 
@@ -28,6 +30,43 @@ class _Tiles extends TileProvider {
 }
 
 void main() {
+  testWidgets('карта сразу открывается там, где видны все точки', (
+    tester,
+  ) async {
+    rootBundle.clear();
+    final before = AppMapTiles.provider;
+    addTearDown(() => AppMapTiles.provider = before);
+    final tiles = _Tiles();
+    AppMapTiles.provider = () => tiles;
+    final controller = MapController();
+    addTearDown(controller.dispose);
+    const points = [LatLng(41.22, 69.22), LatLng(41.36, 69.28)];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: const [
+          Translations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: Translations.supportedLocales,
+        home: AppMap(
+          center: points.first,
+          zoom: 6,
+          label: 'Карта',
+          fit: points,
+          controller: controller,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final camera = controller.camera;
+    expect(points.every(camera.visibleBounds.contains), isTrue);
+    expect(camera.zoom, greaterThan(10));
+    // Прыжок после открытия терял плитки: масштаб один с первого кадра.
+    expect(tiles.zooms, {camera.zoom.round()});
+  });
+
   testWidgets('карту в карточке передвинули: плитки из нового источника', (
     tester,
   ) async {

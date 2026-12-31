@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -45,12 +46,7 @@ Future<LatLng> _find() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const LocationException(LocationProblem.off);
     }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 15),
-      ),
-    );
+    final position = await _position();
     return LatLng(position.latitude, position.longitude);
   } on LocationException {
     rethrow;
@@ -61,5 +57,30 @@ Future<LatLng> _find() async {
   } catch (_) {
     // Не успели, нет датчика или на этой системе не работает.
     throw const LocationException(LocationProblem.failed);
+  }
+}
+
+const _timeLimit = Duration(seconds: 15);
+
+Future<Position> _position() async {
+  try {
+    return await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: _timeLimit,
+      ),
+    );
+  } on PermissionDeniedException {
+    rethrow;
+  } catch (_) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) rethrow;
+    // Службы Google предлагают «точность» со сбором данных. Отказались или
+    // служб нет совсем: место знает и сам телефон.
+    return Geolocator.getCurrentPosition(
+      locationSettings: AndroidSettings(
+        forceLocationManager: true,
+        timeLimit: _timeLimit,
+      ),
+    );
   }
 }

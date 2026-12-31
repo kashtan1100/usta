@@ -109,6 +109,8 @@ class _AppMapState extends State<AppMap> {
   late final MapController _controller = widget.controller ?? MapController();
   TileProvider _tiles = AppMapTiles.provider();
 
+  static const _minZoom = 4.0;
+
   /// Новый номер: загрузить карту заново.
   int _attempt = 0;
   bool _failed = false;
@@ -148,11 +150,36 @@ class _AppMapState extends State<AppMap> {
     _failed = false;
   });
 
+  /// Середина и масштаб, с которых карта открывается. Считаем сами:
+  /// `initialCameraFit` сначала открывает карту в другом масштабе, потом
+  /// двигает, и на медленном экране новые плитки при этом пропадают.
+  (LatLng, double) _start(Size size) {
+    final fit = widget.fit;
+    if (fit == null || fit.length < 2) return (widget.center, widget.zoom);
+    final camera =
+        CameraFit.coordinates(
+          coordinates: fit,
+          padding: widget.fitPadding,
+          maxZoom: 15,
+        ).fit(
+          MapCamera(
+            crs: const Epsg3857(),
+            center: widget.center,
+            zoom: widget.zoom,
+            rotation: 0,
+            nonRotatedSize: size,
+            minZoom: _minZoom,
+            maxZoom: AppMapTiles.maxZoom,
+          ),
+        );
+    return (camera.center, camera.zoom);
+  }
+
   void _zoom(double step) {
     final camera = _controller.camera;
     _controller.move(
       camera.center,
-      (camera.zoom + step).clamp(4, AppMapTiles.maxZoom),
+      (camera.zoom + step).clamp(_minZoom, AppMapTiles.maxZoom),
     );
   }
 
@@ -161,7 +188,6 @@ class _AppMapState extends State<AppMap> {
     final t = context.t;
     final interactive = widget.interactive;
     final area = widget.area;
-    final fit = widget.fit;
     final onTap = widget.onTap;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
@@ -172,78 +198,83 @@ class _AppMapState extends State<AppMap> {
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !interactive,
-              child: FlutterMap(
-                // Картинку двигать нечем, поэтому строим её заново.
-                key: interactive ? null : ValueKey((widget.center, area)),
-                mapController: interactive ? _controller : null,
-                options: MapOptions(
-                  initialCenter: widget.center,
-                  initialZoom: widget.zoom,
-                  initialCameraFit: fit == null || fit.length < 2
-                      ? null
-                      : CameraFit.coordinates(
-                          coordinates: fit,
-                          padding: widget.fitPadding,
-                          maxZoom: 15,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final size = constraints.biggest;
+                  if (size.isEmpty) return const SizedBox.shrink();
+                  final (center, zoom) = _start(size);
+                  return FlutterMap(
+                    // Картинку двигать нечем, поэтому строим её заново.
+                    key: interactive ? null : ValueKey((widget.center, area)),
+                    mapController: interactive ? _controller : null,
+                    options: MapOptions(
+                      initialCenter: center,
+                      initialZoom: zoom,
+                      minZoom: _minZoom,
+                      maxZoom: AppMapTiles.maxZoom,
+                      backgroundColor: context.colors.track,
+                      cameraConstraint:
+                          const CameraConstraint.containLatitude(),
+                      interactionOptions: InteractionOptions(
+                        // Повёрнутая карта только путает.
+                        flags: interactive
+                            ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                            : InteractiveFlag.none,
+                        // Курсор остаётся в поле поиска.
+                        keyboardOptions: const KeyboardOptions(
+                          autofocus: false,
                         ),
-                  minZoom: 4,
-                  maxZoom: AppMapTiles.maxZoom,
-                  backgroundColor: context.colors.track,
-                  cameraConstraint: const CameraConstraint.containLatitude(),
-                  interactionOptions: InteractionOptions(
-                    // Повёрнутая карта только путает.
-                    flags: interactive
-                        ? InteractiveFlag.all & ~InteractiveFlag.rotate
-                        : InteractiveFlag.none,
-                    // Курсор остаётся в поле поиска.
-                    keyboardOptions: const KeyboardOptions(autofocus: false),
-                  ),
-                  onPositionChanged: (camera, byUser) {
-                    if (byUser) widget.onMoved?.call(camera.center);
-                  },
-                  onTap: onTap == null ? null : (_, point) => onTap(point),
-                ),
-                children: [
-                  TileLayer(
-                    key: ValueKey(_attempt),
-                    urlTemplate: AppMapTiles.url,
-                    tileProvider: _tiles,
-                    maxNativeZoom: AppMapTiles.maxZoom.toInt(),
-                    errorTileCallback: _onTileError,
-                    // Меняем именно это: с новым ключом или обёрткой слой
-                    // начался бы заново, а источник у него уже закрыт.
-                    tileBuilder: isDark ? _darkTile : null,
-                    evictErrorTileStrategy:
-                        EvictErrorTileStrategy.notVisibleRespectMargin,
-                  ),
-                  if (area != null)
-                    CircleLayer(
-                      circles: [
-                        CircleMarker(
-                          point: area,
-                          radius: 1000,
-                          useRadiusInMeter: true,
-                          color: context.colors.primary.withValues(alpha: 0.18),
-                          borderColor: context.colors.primary,
-                          borderStrokeWidth: 2,
-                        ),
-                      ],
+                      ),
+                      onPositionChanged: (camera, byUser) {
+                        if (byUser) widget.onMoved?.call(camera.center);
+                      },
+                      onTap: onTap == null ? null : (_, point) => onTap(point),
                     ),
-                  MarkerLayer(
-                    markers: [
-                      for (final marker in widget.markers)
-                        Marker(
-                          point: marker.point,
-                          width: marker.size,
-                          height: marker.size,
-                          alignment: marker.isPin
-                              ? Alignment.topCenter
-                              : Alignment.center,
-                          child: marker.child,
+                    children: [
+                      TileLayer(
+                        key: ValueKey(_attempt),
+                        urlTemplate: AppMapTiles.url,
+                        tileProvider: _tiles,
+                        maxNativeZoom: AppMapTiles.maxZoom.toInt(),
+                        errorTileCallback: _onTileError,
+                        // Меняем именно это: с новым ключом или обёрткой слой
+                        // начался бы заново, а источник у него уже закрыт.
+                        tileBuilder: isDark ? _darkTile : null,
+                        evictErrorTileStrategy:
+                            EvictErrorTileStrategy.notVisibleRespectMargin,
+                      ),
+                      if (area != null)
+                        CircleLayer(
+                          circles: [
+                            CircleMarker(
+                              point: area,
+                              radius: 1000,
+                              useRadiusInMeter: true,
+                              color: context.colors.primary.withValues(
+                                alpha: 0.18,
+                              ),
+                              borderColor: context.colors.primary,
+                              borderStrokeWidth: 2,
+                            ),
+                          ],
                         ),
+                      MarkerLayer(
+                        markers: [
+                          for (final marker in widget.markers)
+                            Marker(
+                              point: marker.point,
+                              width: marker.size,
+                              height: marker.size,
+                              alignment: marker.isPin
+                                  ? Alignment.topCenter
+                                  : Alignment.center,
+                              child: marker.child,
+                            ),
+                        ],
+                      ),
                     ],
-                  ),
-                ],
+                  );
+                },
               ),
             ),
           ),
