@@ -9,11 +9,9 @@ import '../ui_kit/ui_kit.dart';
 /// Настоящий выбор фото и загрузку на сервер подключать здесь: экраны вызывают
 /// только [pickPhoto]. Показ загруженных фото меняется в [AppImage].
 // TODO: заменить на настоящий выбор фото, когда появится сервер.
-Future<String?> pickPhoto(BuildContext context) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  constraints: const BoxConstraints(maxWidth: AppWidth.form),
+Future<String?> pickPhoto(BuildContext context) => showAppSheet<String>(
+  context,
+  title: context.t('common.photo'),
   builder: (_) => const _TestPhotos(),
 );
 
@@ -35,28 +33,20 @@ class _TestPhotos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = context.t('common.photo');
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: AppContent(
-        child: AppSection(
-          title: title,
-          child: AppGrid(
-            minItemWidth: 90,
-            minColumns: 3,
-            gap: AppSpacing.sm,
-            rowGap: AppSpacing.sm,
-            children: [
-              for (final (index, photo) in _testPhotos.indexed)
-                AppImageButton(
-                  photo,
-                  label: '$title ${index + 1}',
-                  height: 112,
-                  onTap: () => Navigator.of(context).pop(photo),
-                ),
-            ],
+    return AppGrid(
+      minItemWidth: 90,
+      minColumns: 3,
+      gap: AppSpacing.sm,
+      rowGap: AppSpacing.sm,
+      children: [
+        for (final (index, photo) in _testPhotos.indexed)
+          AppImageButton(
+            photo,
+            label: '$title ${index + 1}',
+            height: 112,
+            onTap: () => Navigator.of(context).pop(photo),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

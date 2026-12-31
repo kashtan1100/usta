@@ -326,6 +326,62 @@ void main() {
         await open(find.text('Абдурахмон Мирзаахмедов').first, MasterScreen);
       });
 
+      testWidgets('проезд: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+          ),
+        );
+        server
+          ..failPayment = true
+          ..addBooking(
+            toMe: true,
+            actions: ['accept', 'offer', 'decline'],
+            body: {'turn': 'master', 'travel': FakeServer.travelJson()},
+          )
+          ..addBooking(
+            days: 2,
+            actions: ['accept', 'offer', 'cancel'],
+            body: {
+              'turn': 'client',
+              'travel': FakeServer.travelJson(offers: [450000, 30000, 400000]),
+            },
+          );
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
+        Finder button(String start) => find.byWidgetPredicate(
+          (widget) => widget is AppButton && widget.label.startsWith(start),
+        );
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await open(find.text('Записи').first, BookingsScreen);
+        // Прямо из карточки: форма цены.
+        await open(button('Назвать цену'), BookingsScreen);
+        await open(button('Предложить цену'), BookingsScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.textContaining('Проезд: '), BookingScreen);
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
+        await open(find.text('Мои заявки, 1'), BookingsScreen);
+        await open(find.textContaining('Проезд: '), BookingScreen);
+        await open(button('Своя цена'), BookingScreen);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        await open(button('Оплатить'), Dialog);
+        await open(button('Оплатить').last, BookingScreen);
+        expect(button('Повторить оплату'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
+
       testWidgets('записи: $name, шрифт x$textScale', (tester) async {
         setScreen(tester, screen, textScale);
         final server = await FakeServer.install();

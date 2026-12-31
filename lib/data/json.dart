@@ -10,13 +10,14 @@ import '../models/rating.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
 import '../models/trade.dart';
+import '../models/travel.dart';
 import '../models/travel_zone.dart';
 import '../models/user_role.dart';
 import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
 /// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
-/// `places.dart`, `schedule.dart`, `zones.dart` и `chats.dart`.
+/// `places.dart`, `schedule.dart`, `zones.dart`, `travel.dart` и `chats.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -175,6 +176,7 @@ Booking bookingFromJson(Json json) {
   final work = json['work'] as Json?;
   final dispute = json['dispute'] as Json?;
   final review = json['review'] as Json?;
+  final travel = json['travel'] as Json?;
   final toMe = json['side'] == 'master';
   return Booking(
     id: json['id'] as int,
@@ -220,7 +222,52 @@ Booking bookingFromJson(Json json) {
             masterWon: _masterWon(dispute['winner']),
           ),
     review: review == null ? null : reviewFromJson(review, isMine: !toMe),
+    travel: travel == null ? null : _travel(travel),
   );
+}
+
+TravelQuote travelQuoteFromJson(Json json) => TravelQuote(
+  level: TravelLevel.values.asNameMap()[json['level']],
+  distanceKm: json['distanceKm'] as int?,
+  beyondKm: json['beyondKm'] as int?,
+  suggestedPrice: json['suggestedPrice'] as int?,
+  canPay: json['canPay'] as bool,
+);
+
+Travel _travel(Json json) => Travel(
+  isNegotiable: json['negotiable'] as bool,
+  agreed: json['agreed'] as bool,
+  distanceKm: json['distanceKm'] as int?,
+  beyondKm: json['beyondKm'] as int?,
+  price: json['price'] as int?,
+  offers: [
+    for (final offer in json['offers'] as List)
+      TravelOffer(
+        byMaster: offer['side'] == 'master',
+        price: offer['price'] as int,
+        at: _time(offer['at'])!,
+      ),
+  ],
+  offersLeft: json['offersLeft'] as int,
+  suggestedPrice: json['suggestedPrice'] as int?,
+  minPrice: json['minPrice'] as int?,
+  maxPrice: json['maxPrice'] as int?,
+  chargeOnAccept: json['chargeOnAccept'] as bool,
+  payment: _payment(json['payment'] as Json?),
+);
+
+/// Незнакомое состояние (сервер новее приложения) не показываем.
+TravelPayment? _payment(Json? json) {
+  final status = PaymentStatus.values.asNameMap()[json?['status']];
+  return json == null || status == null
+      ? null
+      : TravelPayment(
+          status: status,
+          amount: json['amount'] as int,
+          isTest: json['isTest'] as bool,
+          refundUntil: _time(json['refundUntil']),
+          refundAt: _time(json['refundAt']),
+        );
 }
 
 BookingMonth bookingMonthFromJson(Json json) => BookingMonth(

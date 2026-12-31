@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'review.dart';
 import 'schedule.dart';
+import 'travel.dart';
 import 'work.dart';
 
 enum BookingStatus {
@@ -94,6 +95,7 @@ class Booking {
     this.reviewBy,
     this.dispute,
     this.review,
+    this.travel,
   });
 
   final int id;
@@ -107,7 +109,8 @@ class Booking {
   final DateTime starts;
   final DateTime ends;
 
-  /// До какого времени мастер может ответить.
+  /// До какого времени ждём ответа, чей бы он ни был. Если о проезде уже
+  /// договорились, до этого времени ждём оплату.
   final DateTime respondBy;
   final String task;
 
@@ -156,10 +159,23 @@ class Booking {
   final Dispute? dispute;
   final Review? review;
 
+  /// Договор о проезде. null, если зоны у мастера не было.
+  final Travel? travel;
+
   DateTime get day => dayOf(starts);
   String get window => windowLabel(toTashkent(starts).hour);
 
   bool get isWaiting => status == BookingStatus.pending;
+
+  /// О проезде договариваются, и сама такая заявка не закрепится.
+  bool get isDeal => travel?.isNegotiable ?? false;
+
+  /// Заявка ждёт моего ответа или оплаты.
+  bool get needsAnswer =>
+      isWaiting &&
+      (can(BookingAction.accept) ||
+          can(BookingAction.offer) ||
+          can(BookingAction.pay));
 
   bool can(BookingAction action) => actions.contains(action);
 
@@ -167,13 +183,14 @@ class Booking {
   bool isPast(DateTime now) =>
       status == BookingStatus.accepted && !now.isBefore(ends);
 
-  /// Запись ждёт, что вошедший человек что-то отметит. Отзыв не в счёт:
-  /// он по желанию.
+  /// Запись ждёт, что вошедший человек что-то отметит или, если он клиент,
+  /// ответит про проезд. Новые заявки мастера отдельно: [needsAnswer].
+  /// Отзыв не в счёт: он по желанию.
   bool needsMe(DateTime now) => toMe
       ? can(BookingAction.arrive) ||
             can(BookingAction.finish) ||
             can(BookingAction.dispute)
-      : isPast(now);
+      : isPast(now) || needsAnswer;
 
   /// Стоит ли отмечать её в календаре: отменённая никого не приведёт.
   bool get isVisit =>

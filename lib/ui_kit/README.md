@@ -29,6 +29,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Действие словом: «Повторить», «Удалить» | `AppLinkButton` |
 | Сообщение внизу: «Сохранено» | `showAppMessage` |
 | Вопрос перед удалением или выходом | `showAppConfirm` |
+| Короткая форма или выбор в панели снизу | `showAppSheet` |
 | Панель внизу | `AppBottomBar` |
 | Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
 | Включённый фильтр с крестиком | `AppFilterChip` |

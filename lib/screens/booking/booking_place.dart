@@ -30,7 +30,9 @@ class BookingPlace extends StatelessWidget {
     final t = context.t;
     final point = booking.point;
     final area = booking.area;
-    final distance = clientDistance(booking);
+    // О проезде договариваются по расстоянию от зоны, оно в [BookingTravel].
+    // Второе, от мастера, рядом только путало бы.
+    final distance = booking.isDeal ? null : clientDistance(booking);
     final canGo = booking.toMe && booking.status.isActive && !booking.isWaiting;
     return AppCard(
       padding: EdgeInsets.zero,
@@ -66,7 +68,11 @@ class BookingPlace extends StatelessWidget {
                       ),
                     Text(
                       booking.address.isEmpty
-                          ? t('booking.addressLater')
+                          ? t(
+                              booking.isDeal
+                                  ? 'travel.addressLater'
+                                  : 'booking.addressLater',
+                            )
                           : booking.address,
                       style: context.text.body,
                     ),

@@ -39,9 +39,11 @@ class Bookings extends ChangeNotifier {
   /// Почему не обновилось. Старый список при этом остаётся в [list].
   ApiException? get error => _isMine ? _error : null;
 
-  /// Сколько заявок ждут моего ответа.
-  int get newCount => (list ?? const [])
-      .where((booking) => booking.toMe && booking.isWaiting)
+  /// Сколько заявок ждут моего ответа, с обеих сторон.
+  int get newCount => countNew(toMe: true) + countNew(toMe: false);
+
+  int countNew({required bool toMe}) => (list ?? const [])
+      .where((booking) => booking.toMe == toMe && booking.needsAnswer)
       .length;
 
   Booking? byId(int id) {
@@ -126,8 +128,27 @@ class Bookings extends ChangeNotifier {
     'photos': photos,
   });
 
-  Future<Booking> accept(Booking booking) =>
-      _act(booking, BookingAction.accept);
+  /// Соглашается на то, что в [booking] видел человек. Если цену за это время
+  /// назвали другую, сервер откажет: `priceChanged`.
+  Future<Booking> accept(Booking booking) {
+    final price = booking.travel?.openPrice;
+    return _act(
+      booking,
+      BookingAction.accept,
+      price == null ? null : {'price': price},
+    );
+  }
+
+  /// Называет цену за проезд. Клиент этим же соглашается на списание, если
+  /// мастер её примет: экран обязан это сказать.
+  Future<Booking> offer(Booking booking, int price) => _act(
+    booking,
+    BookingAction.offer,
+    {'price': price, if (!booking.toMe) 'agreeToPay': true},
+  );
+
+  /// Списание не прошло, пробуем ещё раз.
+  Future<Booking> pay(Booking booking) => _act(booking, BookingAction.pay);
 
   Future<Booking> decline(Booking booking) =>
       _act(booking, BookingAction.decline);

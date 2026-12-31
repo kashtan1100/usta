@@ -87,6 +87,12 @@ class FakeServer {
   /// Списание за проезд не проходит.
   bool failPayment = false;
 
+  /// Дорогу до мастера сейчас не узнать.
+  bool failTravel = false;
+
+  /// Что прислали с запросами на запись: цена, согласие.
+  final bodies = <Map<String, dynamic>>[];
+
   /// Ссылки, которые приложение открыло.
   final opened = <Uri>[];
 
@@ -163,6 +169,7 @@ class FakeServer {
           [
             if (!toMe && (isAccepted || status == 'pending')) 'cancel',
             if (!toMe && status == 'done') 'review',
+            if (toMe && status == 'pending') ...['accept', 'decline'],
           ],
       'arrival': null,
       'arrivedAt': null,
@@ -189,6 +196,8 @@ class FakeServer {
     List<int> offers = const [],
     bool agreed = false,
     String? payment,
+    DateTime? refundUntil,
+    DateTime? refundAt,
   }) {
     final isNegotiable = level == 'outside' || level == 'unknown';
     final isOpen = isNegotiable && !agreed;
@@ -221,8 +230,8 @@ class FakeServer {
               'paidAt': null,
               'settledAt': null,
               'isTest': true,
-              'refundUntil': null,
-              'refundAt': null,
+              'refundUntil': refundUntil?.toUtc().toIso8601String(),
+              'refundAt': refundAt?.toUtc().toIso8601String(),
             },
     };
   }
@@ -468,7 +477,11 @@ class FakeServer {
           ],
         };
       case final path when path.endsWith('/travel'):
-        result = travel;
+        if (failTravel) {
+          error = 'server';
+        } else {
+          result = travel;
+        }
       case final path when path.endsWith('/reviews'):
         final id = int.parse(request.url.path.split('/')[2]);
         final all = [
@@ -638,6 +651,8 @@ class FakeServer {
             'point': _point(body),
             'photos': body['photos'],
             'work': work,
+            if (travel['negotiable'] == true)
+              'travel': travelJson(level: travel['level'] as String),
           },
         );
       case 'GET /me/favorites':
@@ -701,9 +716,11 @@ class FakeServer {
       case final path when path.startsWith('POST /bookings/'):
         final [_, _, id, action] = request.url.path.split('/');
         final booking = bookings[int.parse(id) - 1];
+        bodies.add(body);
         final isDeal = booking['travel']?['negotiable'] == true;
         if (isDeal && const {'accept', 'offer', 'pay'}.contains(action)) {
           error = _deal(booking, action, body);
+          if (error == 'travelPrice') details = {'min': 10000, 'max': 500000};
           result = booking;
           break;
         }
@@ -726,6 +743,17 @@ class FakeServer {
             booking['status'];
         booking['arrivalCode'] = null;
         booking['turn'] = null;
+        // Отменили: деньги возвращаем, если срок не вышел.
+        final payment = booking['travel']?['payment'] as Map<String, dynamic>?;
+        if (action == 'cancel' && payment?['status'] == 'paid') {
+          final until = payment!['refundUntil'] as String?;
+          final isRefund =
+              until != null && DateTime.parse(until).isAfter(DateTime.now());
+          payment.addAll({
+            'status': isRefund ? 'refunded' : 'released',
+            'refundUntil': null,
+          });
+        }
         if (toMe) {
           final hidden = _hidesAddress(booking['status'] as String);
           booking.addAll({

@@ -4,13 +4,14 @@ import '../data/bookings.dart';
 import '../l10n/booking_labels.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
+import '../l10n/travel_labels.dart';
 import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
 import 'booking_answer.dart';
 import 'master_avatar.dart';
 
-/// Запись в списке. У новой заявки мастера сразу кнопки ответа и сколько ехать,
-/// у законченной видно оценку.
+/// Запись в списке. Если она ждёт моего ответа, сразу видны кнопки, у новой
+/// заявки мастера ещё сколько ехать, у законченной оценка.
 class BookingCard extends StatelessWidget {
   const BookingCard({super.key, required this.booking, required this.onTap});
 
@@ -22,7 +23,10 @@ class BookingCard extends StatelessWidget {
     final t = context.t;
     final note = t.bookingNote(booking);
     final review = booking.review;
-    final distance = booking.isWaiting ? clientDistance(booking) : null;
+    final travel = t.travelNote(booking);
+    final distance = booking.isWaiting && !booking.isDeal
+        ? clientDistance(booking)
+        : null;
     final name = booking.toMe ? t.clientName(booking) : booking.masterName;
     return AppCard(
       onTap: onTap,
@@ -57,7 +61,8 @@ class BookingCard extends StatelessWidget {
               t('booking.fromMe', {'distance': t.distance(distance)}),
               style: context.text.caption,
             ),
-          if (booking.toMe && booking.isWaiting) BookingAnswer(booking),
+          if (travel != null) Text(travel, style: context.text.captionStrong),
+          if (booking.needsAnswer) BookingAnswer(booking),
         ],
       ),
     );

@@ -3,15 +3,30 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/bookings.dart';
 import '../l10n/error_labels.dart';
+import '../l10n/formats.dart';
 import '../l10n/translations.dart';
 import '../models/booking.dart';
+import '../models/travel.dart';
 import '../ui_kit/ui_kit.dart';
+import 'travel_offer_form.dart';
 
-/// «Отказать» и «Принять» под новой заявкой мастера.
+/// Кнопки заявки, которая ждёт ответа: принять, назвать цену проезда,
+/// оплатить, отказать. Какие показать, решает сервер: `booking.can(...)`.
 class BookingAnswer extends StatefulWidget {
-  const BookingAnswer(this.booking, {super.key});
+  const BookingAnswer(this.booking, {super.key, this.canCancel = false});
 
   final Booking booking;
+
+  /// Показать клиенту и «Отменить запись». В списке её нет: отменяют
+  /// на экране записи.
+  final bool canCancel;
+
+  /// Есть ли что показать.
+  static bool isEmpty(Booking booking, {bool canCancel = false}) =>
+      !booking.isWaiting ||
+      !(booking.needsAnswer ||
+          booking.can(BookingAction.decline) ||
+          canCancel && booking.can(BookingAction.cancel));
 
   @override
   State<BookingAnswer> createState() => _BookingAnswerState();
@@ -19,73 +34,259 @@ class BookingAnswer extends StatefulWidget {
 
 class _BookingAnswerState extends State<BookingAnswer> {
   /// Ответ, который сейчас отправляем.
-  bool? _accepting;
+  BookingAction? _sending;
 
-  Future<void> _answer({required bool accept}) async {
-    if (_accepting != null) return;
+  /// Спрашивает [confirm], отправляет и говорит, что получилось.
+  ///
+  /// [change] получает запись такой, какой человек видел её, когда нажал:
+  /// пока он читал вопрос, цену могли назвать другую.
+  Future<void> _send(
+    BookingAction action, {
+    required Future<bool> Function(Booking booking)? confirm,
+    required Future<Booking> Function(Booking booking) change,
+    required String Function(Booking changed) success,
+  }) async {
+    if (_sending != null) return;
     final t = context.t;
-    if (!accept) {
-      final confirmed = await showAppConfirm(
-        context,
-        title: t('booking.declineTitle'),
-        text: t('booking.declineText'),
-        confirmLabel: t('booking.decline'),
-        cancelLabel: t('common.back'),
-      );
-      if (!confirmed || !mounted) return;
-    }
-    // Кнопки исчезнут вместе с новой заявкой, а сообщение нужно и после.
+    final booking = widget.booking;
+    // Кнопки исчезнут вместе с заявкой, а сообщение нужно и после.
     final screen = Navigator.of(context).context;
-    setState(() => _accepting = accept);
+    if (confirm != null && !await confirm(booking) || !mounted) return;
+    setState(() => _sending = action);
     final message = await changeBooking(
       t,
-      () => accept
-          ? bookings.accept(widget.booking)
-          : bookings.decline(widget.booking),
-      success: accept ? 'booking.accepted' : 'booking.declined',
+      () => change(booking),
+      success: success,
     );
-    if (mounted) setState(() => _accepting = null);
-    if (screen.mounted) showAppMessage(screen, message);
+    if (mounted) setState(() => _sending = null);
+    if (screen.mounted) {
+      showAppMessage(screen, message, buttonRows: booking.isDeal ? 2 : 1);
+    }
   }
+
+  Future<bool> _ask({
+    required String title,
+    required String text,
+    required String label,
+    bool isDanger = false,
+  }) => showAppConfirm(
+    context,
+    title: title,
+    text: text,
+    confirmLabel: label,
+    cancelLabel: context.t('common.back'),
+    isDanger: isDanger,
+  );
+
+  void _accept() {
+    final t = context.t;
+    final price = widget.booking.travel?.openPrice;
+    _send(
+      BookingAction.accept,
+      confirm: !widget.booking.isDeal
+          ? null
+          : price == null
+          ? (_) => _ask(
+              title: t('travel.freeTitle'),
+              text: t('travel.freeText'),
+              label: t('booking.accept'),
+            )
+          : (booking) => booking.toMe
+                ? _ask(
+                    title: t('travel.acceptTitle', {'price': t.sum(price)}),
+                    text: t('travel.acceptText', {'price': t.sum(price)}),
+                    label: t('booking.accept'),
+                  )
+                : _askPayment(price),
+      change: bookings.accept,
+      success: _agreedMessage,
+    );
+  }
+
+  void _pay() => _send(
+    BookingAction.pay,
+    confirm: (booking) => _askPayment(booking.travel!.price!),
+    change: bookings.pay,
+    success: _agreedMessage,
+  );
+
+  Future<bool> _askPayment(int price) {
+    final t = context.t;
+    return _ask(
+      title: t('travel.payTitle', {'price': t.sum(price)}),
+      text: t('travel.payText'),
+      label: t('travel.pay', {'price': t.sum(price)}),
+    );
+  }
+
+  /// Согласие принято, но списание могло и не пройти: это не ошибка сервера.
+  String _agreedMessage(Booking changed) =>
+      switch (changed.travel?.payment?.status) {
+        null => 'booking.accepted',
+        PaymentStatus.failed when changed.toMe => 'travel.acceptedUnpaid',
+        PaymentStatus.failed => 'travel.failedClosed',
+        PaymentStatus.charging => 'travel.charging',
+        _ => changed.toMe ? 'travel.acceptedToMe' : 'travel.acceptedMine',
+      };
+
+  void _decline() {
+    final t = context.t;
+    _send(
+      BookingAction.decline,
+      confirm: (_) => _ask(
+        title: t('booking.declineTitle'),
+        text: t('booking.declineText'),
+        label: t('booking.decline'),
+        isDanger: true,
+      ),
+      change: bookings.decline,
+      success: (_) => 'booking.declined',
+    );
+  }
+
+  void _cancel() => _send(
+    BookingAction.cancel,
+    confirm: (booking) => confirmCancel(context, () => booking),
+    change: bookings.cancel,
+    success: cancelledMessage,
+  );
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return Row(
-      spacing: AppSpacing.md,
-      children: [
-        Expanded(
-          child: AppButton(
-            label: t('booking.decline'),
-            kind: AppButtonKind.secondary,
-            loading: _accepting == false,
-            onPressed: () => _answer(accept: false),
-          ),
-        ),
-        Expanded(
-          child: AppButton(
-            label: t('booking.accept'),
-            loading: _accepting == true,
-            onPressed: () => _answer(accept: true),
-          ),
-        ),
-      ],
+    final booking = widget.booking;
+    final isDeal = booking.isDeal;
+    final price = booking.travel?.openPrice;
+
+    Widget? button(
+      BookingAction action,
+      String label,
+      VoidCallback onPressed, {
+      bool main = false,
+    }) => !booking.can(action)
+        ? null
+        : AppButton(
+            label: label,
+            kind: main ? AppButtonKind.primary : AppButtonKind.secondary,
+            loading: _sending == action,
+            onPressed: onPressed,
+          );
+
+    final decline = button(
+      BookingAction.decline,
+      t('booking.decline'),
+      _decline,
     );
+    final cancel = widget.canCancel
+        ? button(BookingAction.cancel, t('booking.cancel'), _cancel)
+        : null;
+    final accept = button(
+      BookingAction.accept,
+      !isDeal
+          ? t('booking.accept')
+          : price == null
+          ? t('travel.free')
+          : t(booking.toMe ? 'travel.accept' : 'travel.pay', {
+              'price': t.sum(price),
+            }),
+      _accept,
+      // Цены ещё нет: главное назвать её, а не ехать бесплатно.
+      main: price != null || !booking.can(BookingAction.offer),
+    );
+    final offer = button(
+      BookingAction.offer,
+      t(price == null ? 'travel.offer' : 'travel.offerOwn'),
+      () => showTravelOffer(context, booking),
+      main: price == null,
+    );
+    final pay = button(
+      BookingAction.pay,
+      t('travel.payAgain'),
+      _pay,
+      main: true,
+    );
+
+    // Обычная заявка: две кнопки рядом, как всегда.
+    if (!isDeal) return _row([?decline, ?cancel, ?accept]);
+    // Главная на всю ширину: в ней сумма. Без оплаты цену не назвать,
+    // тогда остаются две кнопки в ряд.
+    final main = pay ?? (price == null ? offer : accept);
+    final others = [
+      ?decline,
+      ?cancel,
+      if (main != offer) ?offer,
+      if (main != accept) ?accept,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [?main, if (others.isNotEmpty) _row(others)],
+    );
+  }
+
+  Widget _row(List<Widget> buttons) => Row(
+    spacing: AppSpacing.md,
+    children: [for (final button in buttons) Expanded(child: button)],
+  );
+}
+
+/// Спрашивает про отмену и честно говорит, вернутся ли деньги за проезд.
+/// [booking] всегда самая свежая: если, пока человек думал, срок возврата
+/// прошёл или проезд успели оплатить, спросит ещё раз.
+Future<bool> confirmCancel(
+  BuildContext context,
+  Booking Function() booking,
+) async {
+  while (true) {
+    final t = context.t;
+    final text = _cancelText(t, booking());
+    final confirmed = await showAppConfirm(
+      context,
+      title: t('booking.cancelTitle'),
+      text: text,
+      confirmLabel: t('booking.cancel'),
+      cancelLabel: t('common.back'),
+    );
+    if (!confirmed || !context.mounted) return false;
+    if (_cancelText(t, booking()) == text) return true;
   }
 }
 
-/// Меняет запись и возвращает, что показать: [success] или причину отказа.
-/// При отказе запись уже другая, поэтому сразу берём свежие.
+String _cancelText(Translations t, Booking booking) {
+  final payment = booking.travel?.payment;
+  return [
+    t('booking.cancelText'),
+    if (payment != null && payment.status == PaymentStatus.paid)
+      t(
+        payment.isRefundable(DateTime.now())
+            ? 'travel.cancelRefund'
+            : 'travel.cancelKeep',
+        {'price': t.sum(payment.amount)},
+      ),
+  ].join('. ');
+}
+
+/// Ключ сообщения после отмены.
+String cancelledMessage(Booking booking) =>
+    switch (booking.travel?.payment?.status) {
+      PaymentStatus.refunding ||
+      PaymentStatus.refunded => 'travel.cancelledRefund',
+      PaymentStatus.released => 'travel.cancelledKeep',
+      _ => 'booking.cancelled',
+    };
+
+/// Меняет запись и возвращает, что показать: текст по ключу из [success]
+/// или причину отказа. При отказе запись уже другая, поэтому ждём свежую:
+/// кнопки не должны остаться от прежней.
 Future<String> changeBooking(
   Translations t,
   Future<Booking> Function() change, {
-  required String success,
+  required String Function(Booking changed) success,
 }) async {
   try {
-    await change();
-    return t(success);
+    return t(success(await change()));
   } on ApiException catch (error) {
-    bookings.load();
+    if (error.code != ApiException.offline) await bookings.load();
     return t.error(error);
   }
 }

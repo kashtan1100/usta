@@ -35,6 +35,7 @@ export 'components/app_photo_button.dart';
 export 'components/app_rating_bars.dart';
 export 'components/app_section.dart';
 export 'components/app_segmented.dart';
+export 'components/app_sheet.dart';
 export 'components/app_slider_row.dart';
 export 'components/app_stars.dart';
 export 'components/app_stat.dart';

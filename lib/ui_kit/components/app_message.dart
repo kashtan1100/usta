@@ -9,13 +9,15 @@ import '../foundation/app_theme.dart';
 /// Короткое сообщение внизу, само исчезает: «Изменения сохранены».
 /// Стоит над нижней панелью и не закрывает её кнопку. Остаётся на экране,
 /// даже если текущий экран сразу закрыть.
-void showAppMessage(BuildContext context, String text) {
+/// [buttonRows]: сколько строк кнопок в нижней панели.
+void showAppMessage(BuildContext context, String text, {int buttonRows = 1}) {
   final screen = MediaQuery.sizeOf(context);
   final side = max(AppSpacing.page, (screen.width - AppWidth.form) / 2);
-  // Высота AppBottomBar с кнопкой.
+  // Высота AppBottomBar с кнопками.
   final bar =
       AppSpacing.lg +
-      AppSizes.control +
+      AppSizes.control * buttonRows +
+      AppSpacing.md * (buttonRows - 1) +
       max(AppSpacing.lg, MediaQuery.paddingOf(context).bottom);
 
   ScaffoldMessenger.of(context)

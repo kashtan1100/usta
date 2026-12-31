@@ -72,11 +72,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     constraints: const BoxConstraints(maxWidth: AppWidth.form),
                     child: AppSegmented(
                       labels: [
-                        [
-                          t('booking.toMe'),
-                          if (bookings.newCount > 0) '${bookings.newCount}',
-                        ].join(', '),
-                        t('booking.mine'),
+                        [t('booking.toMe'), ..._count(toMe: true)].join(', '),
+                        [t('booking.mine'), ..._count(toMe: false)].join(', '),
                       ],
                       selected: toMe ? 0 : 1,
                       onChanged: (index) => setState(() => _toMe = index == 0),
@@ -90,6 +87,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
       );
     },
   );
+
+  /// Сколько записей ждут ответа на этой вкладке. Ноль не пишем.
+  List<String> _count({required bool toMe}) => [
+    if (bookings.countNew(toMe: toMe) case final count when count > 0) '$count',
+  ];
 
   List<Widget> _content({required bool toMe}) {
     final t = context.t;
@@ -144,9 +146,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
       ];
     }
     final now = DateTime.now();
-    final waiting = own.where((booking) => booking.isWaiting).toList();
-    // Первой та, на которую отвечать раньше.
-    if (toMe) waiting.sort((a, b) => a.respondBy.compareTo(b.respondBy));
+    // На эти отвечаю я, первой та, на которую отвечать раньше. У клиента
+    // они в «Нужно ваше действие».
+    final fresh = own.where((booking) => toMe && booking.needsAnswer).toList()
+      ..sort((a, b) => a.respondBy.compareTo(b.respondBy));
+    // А здесь ждём другую сторону.
+    final waiting = own
+        .where((booking) => booking.isWaiting && !booking.needsAnswer)
+        .toList();
     final attention = own.where((booking) => booking.needsMe(now)).toList();
     final upcoming = own
         .where(
@@ -168,10 +175,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final failed = [if (error != null) AppErrorText(t.error(error))];
     final urgent = [
       ..._section('booking.attention', attention),
-      if (toMe) ..._section('booking.new', waiting),
+      ..._section('booking.new', fresh),
     ];
     final others = [
-      if (!toMe) ..._section('booking.waiting', waiting),
+      ..._section('booking.waiting', waiting),
       ..._section('booking.upcoming', upcoming),
       ..._section(
         'booking.recent',

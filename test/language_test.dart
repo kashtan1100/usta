@@ -10,6 +10,7 @@ import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/language.dart';
 import 'package:usta/l10n/booking_labels.dart';
+import 'package:usta/l10n/travel_labels.dart';
 import 'package:usta/l10n/formats.dart';
 import 'package:usta/l10n/translations.dart';
 import 'package:usta/models/chat.dart';
@@ -289,7 +290,64 @@ void main() {
               ..addBooking(toMe: toMe, status: 'done', days: -3)
               ..addBooking(toMe: toMe, status: 'closed', days: -4)
               ..addBooking(toMe: toMe, status: 'expired', days: -5);
+            // Договор о проезде: с начала, чужая цена, своя цена.
+            for (final (offers, actions) in [
+              (<int>[], ['accept', 'offer', 'decline', 'cancel']),
+              ([50000], ['accept', 'offer', 'decline', 'cancel']),
+              ([50000, 300000], ['accept', 'offer', 'decline', 'cancel']),
+              ([50000, 300000], ['decline', 'cancel']),
+            ]) {
+              server.addBooking(
+                toMe: toMe,
+                days: 3,
+                actions: [
+                  for (final action in actions)
+                    if (action != (toMe ? 'cancel' : 'decline')) action,
+                ],
+                body: {'travel': FakeServer.travelJson(offers: offers)},
+              );
+            }
+            for (final (payment, status) in [
+              ('charging', 'pending'),
+              ('charging', 'expired'),
+              ('failed', 'pending'),
+              ('failed', 'expired'),
+              ('paid', 'accepted'),
+              ('paid', 'no_show'),
+              ('disputed', 'no_show'),
+              ('released', 'done'),
+              ('refunding', 'closed'),
+              ('refunded', 'cancelled'),
+            ]) {
+              final soon = DateTime.now().add(const Duration(hours: 5));
+              server.addBooking(
+                toMe: toMe,
+                days: 4,
+                status: status,
+                actions: [
+                  if (payment == 'failed' && !toMe) ...['pay', 'cancel'],
+                ],
+                body: {
+                  'travel': FakeServer.travelJson(
+                    level: payment == 'failed' ? 'unknown' : 'outside',
+                    offers: [50000],
+                    agreed: true,
+                    payment: payment,
+                    refundUntil: status == 'accepted' ? soon : null,
+                    refundAt: status == 'no_show' ? soon : null,
+                  ),
+                },
+              );
+            }
           }
+          server.travel = {
+            'level': 'outside',
+            'negotiable': true,
+            'distanceKm': 120,
+            'beyondKm': 105,
+            'suggestedPrice': 500000,
+            'canPay': true,
+          };
           server
             ..addClientChats()
             // Кнопки и ползунки зоны, она же на странице мастера.
@@ -348,7 +406,8 @@ void main() {
             t
               ..bookingStatus(booking)
               ..bookingNote(booking)
-              ..bookingHints(booking);
+              ..bookingHints(booking)
+              ..travelNote(booking);
           }
           for (final screen in <Widget>[
             const LanguageScreen(),

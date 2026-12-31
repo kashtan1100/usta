@@ -8,6 +8,7 @@ import '../../data/bookings.dart';
 import '../../data/places.dart';
 import '../../data/schedule.dart';
 import '../../data/session.dart';
+import '../../data/zones.dart';
 import '../../l10n/booking_labels.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
@@ -15,6 +16,8 @@ import '../../models/booking.dart';
 import '../../models/master.dart';
 import '../../models/place.dart';
 import '../../models/schedule.dart';
+import '../../models/travel.dart';
+import '../../models/travel_zone.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
@@ -22,7 +25,9 @@ import '../../widgets/photo_tiles.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
 import '../login/phone_screen.dart';
+import '../place/place_screen.dart';
 import '../place/places_screen.dart';
+import 'order_travel.dart';
 
 /// Заявка мастеру на день и окно. «Отправить» создаёт запись на сервере
 /// и открывает её. Кто не вошёл, входит и возвращается в эту же форму.
@@ -33,7 +38,8 @@ import '../place/places_screen.dart';
 /// к кому едет.
 ///
 /// Куда приехать, берём из выбранного места, его можно сменить. Мест ещё нет:
-/// адрес пишут словами или отмечают на карте.
+/// адрес пишут словами или отмечают на карте. Под адресом сразу видно,
+/// выезжает ли туда мастер.
 ///
 /// Фото можно не добавлять. Ошибки появляются после первого нажатия
 /// «Отправить» и пропадают, как только поле исправили.
@@ -75,11 +81,22 @@ class _OrderScreenState extends State<OrderScreen> {
   ApiException? _slotsError;
   late final Timer _refresh;
 
+  /// Дорога до выбранного места. null, пока сервер не ответил.
+  TravelQuote? _travel;
+  bool _travelFailed = false;
+
+  /// Ответ про прежнее место не нужен.
+  int _travelRequest = 0;
+
   @override
   void initState() {
     super.initState();
     _loadSlots();
-    _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _loadSlots());
+    _loadTravel();
+    _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
+      _loadSlots();
+      _loadTravel();
+    });
   }
 
   @override
@@ -100,6 +117,30 @@ class _OrderScreenState extends State<OrderScreen> {
       // Уже загруженное остаётся: занятое время не пропустит сервер.
       if (mounted) setState(() => _slotsError = error);
     }
+  }
+
+  Future<void> _loadTravel() async {
+    final request = ++_travelRequest;
+    TravelQuote? travel;
+    try {
+      travel = await loadTravel(widget.master.id, _place?.point);
+    } on ApiException {
+      // Уровень посчитаем сами, без цены: её всё равно назовёт мастер.
+    }
+    if (!mounted || request != _travelRequest) return;
+    setState(() {
+      _travel = travel ?? _travel;
+      _travelFailed = travel == null;
+    });
+  }
+
+  /// null: зоны у мастера нет. Сервер ещё не ответил: считаем по зоне
+  /// из каталога теми же правилами.
+  TravelLevel? get _level {
+    final travel = _travel;
+    return travel == null
+        ? widget.master.zone.levelAt(_place?.point)
+        : travel.level;
   }
 
   /// Выбранное окно. null, если его успели занять.
@@ -131,7 +172,26 @@ class _OrderScreenState extends State<OrderScreen> {
     // Ничего не выбрали, но прежнее место могли исправить или удалить.
     final place =
         picked ?? (old == null ? null : places.fresh(old) ?? places.current);
-    setState(() => _place = place);
+    _setPlace(place);
+  }
+
+  void _setPlace(Place? place) {
+    setState(() {
+      // Другая точка: прежний ответ про дорогу уже неверный.
+      if (place?.point != _place?.point) _travel = null;
+      _place = place;
+    });
+    _loadTravel();
+  }
+
+  /// Место выбрано, но точки на карте у него нет.
+  Future<void> _markPlace() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final place = _place!;
+    final saved = await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<Place>(builder: (_) => PlaceScreen(place: place)));
+    if (mounted) _setPlace(saved ?? places.fresh(place) ?? places.current);
   }
 
   Future<void> _send() async {
@@ -259,6 +319,7 @@ class _OrderScreenState extends State<OrderScreen> {
   Widget _where() {
     final t = context.t;
     final place = _place;
+    final level = _level;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
@@ -292,6 +353,12 @@ class _OrderScreenState extends State<OrderScreen> {
                 subtitleMaxLines: 3,
               ),
             ),
+          ),
+        if (level != null)
+          OrderTravel(
+            level: level,
+            quote: _travel,
+            onMark: place == null ? null : _markPlace,
           ),
         Text(t('order.addressHint'), style: context.text.caption),
         AppButton(
@@ -375,8 +442,16 @@ class _OrderScreenState extends State<OrderScreen> {
             ),
             if (day != null && hour != null)
               Text(
-                '${t('booking.answerBy', {'time': t.deadline(slots.answerBy(day, hour))})}. '
-                '${t('booking.answerByHint')}.',
+                [
+                  t('booking.answerBy', {
+                    'time': t.deadline(slots.answerBy(day, hour)),
+                  }),
+                  if (_level?.isNegotiable ?? false)
+                    t('travel.noAuto')
+                  // Не узнали, выезжает ли мастер: обещать не можем.
+                  else if (_travel != null || !_travelFailed)
+                    t('booking.answerByHint'),
+                ].map((text) => '$text.').join(' '),
                 style: context.text.caption,
               ),
           ],

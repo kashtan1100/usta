@@ -12,6 +12,13 @@ extension ErrorLabels on Translations {
     }
     final left = error.left;
     if (left != null) return this('error.${error.code}', {'count': left});
+    if (error case ApiException(
+      code: 'travelPrice',
+      :final min?,
+      :final max?,
+    )) {
+      return this('travel.range', {'min': sum(min), 'max': sum(max)});
+    }
     final key = 'error.${error.code}';
     return this(has(key) ? key : 'error.server');
   }

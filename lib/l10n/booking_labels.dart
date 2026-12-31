@@ -1,5 +1,6 @@
 import '../models/booking.dart';
 import '../models/schedule.dart';
+import '../models/travel.dart';
 import '../ui_kit/components/app_badges.dart';
 import 'formats.dart';
 import 'translations.dart';
@@ -35,8 +36,14 @@ extension BookingLabels on Translations {
   }
 
   String bookingStatus(Booking booking) => this(switch (booking.status) {
-    BookingStatus.pending =>
-      booking.toMe ? 'booking.isNew' : 'booking.isWaiting',
+    BookingStatus.pending => switch (booking.travel) {
+      Travel(isNegotiable: true, agreed: true) => 'travel.isPaying',
+      Travel(isNegotiable: true, price: != null) when booking.needsAnswer =>
+        'travel.isMyTurn',
+      Travel(isNegotiable: true) when !booking.needsAnswer =>
+        'booking.isWaiting',
+      _ => booking.toMe ? 'booking.isNew' : 'booking.isWaiting',
+    },
     BookingStatus.accepted => 'booking.isAccepted',
     BookingStatus.declined =>
       booking.toMe ? 'booking.declinedByMe' : 'booking.declinedByMaster',
@@ -59,7 +66,21 @@ extension BookingLabels on Translations {
     final now = DateTime.now();
     if (booking.isWaiting) {
       final time = deadline(booking.respondBy);
-      if (!booking.toMe) return this('booking.answerBy', {'time': time});
+      if (booking.travel case Travel(isNegotiable: true, agreed: true)) {
+        // Пока списываем, срок ни при чём.
+        if (booking.travel?.payment?.status == PaymentStatus.charging) {
+          return this('travel.charging');
+        }
+        return this(booking.toMe ? 'travel.payByToMe' : 'travel.payByMine', {
+          'time': time,
+        });
+      }
+      if (booking.isDeal ? !booking.needsAnswer : !booking.toMe) {
+        return this(
+          booking.toMe ? 'travel.answerByClient' : 'booking.answerBy',
+          {'time': time},
+        );
+      }
       final left = timeLeft(booking.respondBy);
       return left == null
           ? this('booking.answerMe', {'time': time})
@@ -99,7 +120,12 @@ extension BookingLabels on Translations {
     return switch (booking.status) {
       BookingStatus.pending => [
         ?bookingNote(booking),
-        this(toMe ? 'booking.answerMeHint' : 'booking.answerByHint'),
+        if (!booking.isDeal)
+          this(toMe ? 'booking.answerMeHint' : 'booking.answerByHint')
+        else if (!booking.travel!.agreed)
+          this('travel.noAuto')
+        else if (booking.travel?.payment?.status != PaymentStatus.charging)
+          this('travel.noPayment'),
       ],
       BookingStatus.accepted => [
         if (booking.autoAccepted)

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:latlong2/latlong.dart';
+
+import '../models/travel.dart';
 import '../models/travel_zone.dart';
 import 'api.dart';
 import 'catalog.dart';
@@ -21,6 +24,18 @@ Future<MyZone> saveZone(TravelZone zone) async {
   unawaited(catalog.load());
   return _fromJson(json);
 }
+
+/// Дорога от зоны мастера до [point] и примерная плата. Вход не нужен.
+Future<TravelQuote> loadTravel(
+  int masterId,
+  LatLng? point,
+) async => travelQuoteFromJson(
+  await api.send(
+    'GET',
+    '/masters/$masterId/travel'
+        '${point == null ? '' : '?lat=${point.latitude}&lng=${point.longitude}'}',
+  ) as Json,
+);
 
 MyZone _fromJson(dynamic json) =>
     (zone: zoneFromJson(json as Json), limits: zoneLimitsFromJson(json));

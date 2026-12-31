@@ -9,6 +9,7 @@ import '../../models/booking.dart';
 import '../../models/chat.dart';
 import '../../models/master.dart';
 import '../../models/schedule.dart';
+import '../../models/travel.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_answer.dart';
 import '../../widgets/live_bookings.dart';
@@ -23,6 +24,7 @@ import '../review/review_screen.dart';
 import '../work/work_screen.dart';
 import 'arrival_form.dart';
 import 'booking_place.dart';
+import 'booking_travel.dart';
 
 /// Одна запись: что с ней сейчас, кто, когда, где и что сделать. Макета нет.
 /// Обновляется сама, пока открыта. Какие кнопки показать, решает сервер:
@@ -85,21 +87,33 @@ class _BookingPageState extends State<_BookingPage> {
     required String label,
     required String success,
     required Future<Booking> Function(Booking booking) change,
+
+    /// Что станет с платой за проезд, если она списана.
+    String? payment,
   }) async {
     if (_sending != null) return;
     final t = context.t;
+    final isPaid = _booking.travel?.payment?.status == PaymentStatus.paid;
     final confirmed = await showAppConfirm(
       context,
       title: t(title),
-      text: t(text),
+      text: [t(text), if (isPaid && payment != null) t(payment)].join('. '),
       confirmLabel: t(label),
       cancelLabel: t('common.back'),
       isDanger: action != BookingAction.finish,
     );
     if (!confirmed || !mounted) return;
+    await _change(action, change, (_) => success);
+  }
+
+  Future<void> _change(
+    BookingAction action,
+    Future<Booking> Function(Booking booking) change,
+    String Function(Booking changed) success,
+  ) async {
     setState(() => _sending = action);
     final message = await changeBooking(
-      t,
+      context.t,
       () => change(_booking),
       success: success,
     );
@@ -108,14 +122,11 @@ class _BookingPageState extends State<_BookingPage> {
     showAppMessage(context, message);
   }
 
-  void _cancel() => _confirm(
-    BookingAction.cancel,
-    title: 'booking.cancelTitle',
-    text: 'booking.cancelText',
-    label: 'booking.cancel',
-    success: 'booking.cancelled',
-    change: bookings.cancel,
-  );
+  Future<void> _cancel() async {
+    if (_sending != null) return;
+    if (!await confirmCancel(context, () => _booking) || !mounted) return;
+    await _change(BookingAction.cancel, bookings.cancel, cancelledMessage);
+  }
 
   void _finish() => _confirm(
     BookingAction.finish,
@@ -123,6 +134,7 @@ class _BookingPageState extends State<_BookingPage> {
     text: _booking.toMe ? 'booking.finishToMe' : 'booking.finishMine',
     label: 'booking.finish',
     success: 'booking.finished',
+    payment: _booking.toMe ? null : 'travel.finishKeep',
     change: bookings.finish,
   );
 
@@ -132,6 +144,7 @@ class _BookingPageState extends State<_BookingPage> {
     text: 'booking.noShowText',
     label: 'booking.noShow',
     success: 'booking.noShowSent',
+    payment: 'travel.noShowRefund',
     change: bookings.noShow,
   );
 
@@ -150,6 +163,7 @@ class _BookingPageState extends State<_BookingPage> {
       bottom: _bottom(master),
       children: [
         _status(),
+        if (_booking.isDeal) BookingTravel(_booking),
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
         _person(master),
@@ -204,7 +218,11 @@ class _BookingPageState extends State<_BookingPage> {
       onPressed: onPressed,
     );
 
-    if (_booking.toMe && _booking.isWaiting) return BookingAnswer(_booking);
+    if (_booking.isWaiting) {
+      return BookingAnswer.isEmpty(_booking, canCancel: true)
+          ? null
+          : BookingAnswer(_booking, canCancel: true);
+    }
     final buttons = [
       if (_booking.can(BookingAction.cancel))
         button(BookingAction.cancel, 'booking.cancel', _cancel),

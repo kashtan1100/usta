@@ -573,6 +573,20 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
           ),
         ),
+        Builder(
+          builder: (context) => AppButton(
+            label: 'showAppSheet',
+            kind: AppButtonKind.secondary,
+            onPressed: () => showAppSheet<void>(
+              context,
+              title: 'Своя цена',
+              builder: (context) => AppButton(
+                label: 'Готово',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+        ),
         const Row(
           children: [
             Expanded(

@@ -32,6 +32,9 @@ extension Formats on Translations {
     return value >= 1000000 ? _compact(value) : number(value);
   }
 
+  /// 1500000 → «1 500 000 сум», всегда целиком: столько и спишется.
+  String sum(int value) => this('common.price', {'price': number(value)});
+
   /// 1500000 → «1 500 000», всегда целиком. Для полей ввода.
   String number(int value) =>
       NumberFormat.decimalPattern(formatLocale).format(value);
