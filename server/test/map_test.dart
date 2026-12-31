@@ -79,6 +79,39 @@ void main() {
     },
   );
 
+  test('много картинок сразу: по очереди, после 429 ещё раз', () async {
+    final starts = <DateTime>[];
+    final refused = <Uri>{};
+    final server = app(
+      yandex: (request) async {
+        starts.add(DateTime.now());
+        // Каждую пятую первый раз не отдаём.
+        final isRefused =
+            int.parse(request.url.queryParameters['x']!) % 5 == 0 &&
+            refused.add(request.url);
+        return isRefused
+            ? http.Response('', 429)
+            : http.Response.bytes(
+                [1],
+                200,
+                headers: {'content-type': 'image/png'},
+              );
+      },
+    );
+    final tiles = await Future.wait([
+      for (var x = 0; x < 60; x++) get(server, '/map/14/$x/1'),
+    ]);
+    expect(tiles.map((tile) => tile.statusCode).toSet(), {200});
+    expect(starts, hasLength(72));
+    // 26-й запрос не раньше, чем через секунду после первого.
+    for (var i = 25; i < starts.length; i++) {
+      expect(
+        starts[i].difference(starts[i - 25]).inMilliseconds,
+        greaterThan(900),
+      );
+    }
+  });
+
   test('таких картинок не бывает: Яндекс не спрашиваем', () async {
     for (final path in ['/map/21/0/0', '/map/2/4/0', '/map/2/0/4']) {
       expect((await get(app(), path)).statusCode, 404, reason: path);
