@@ -78,7 +78,7 @@ class _ArrivalFormState extends State<ArrivalForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.lg,
         children: [
-          Text(t('booking.enterCode'), style: AppText.name),
+          Text(t('booking.enterCode'), style: context.text.name),
           Text(
             [
               t('booking.enterCodeHint'),
@@ -87,7 +87,7 @@ class _ArrivalFormState extends State<ArrivalForm> {
                     ? t('booking.arriveLate')
                     : t('booking.arriveUntil', {'time': t.deadline(until)}),
             ].join('. '),
-            style: AppText.caption,
+            style: context.text.caption,
           ),
           AppCodeField(
             label: t('booking.enterCode'),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
 import '../../data/places.dart';
@@ -89,8 +88,8 @@ class _SearchScreenState extends State<SearchScreen> {
       onChanged: (filters) => setState(() => _filters = filters),
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: Column(
           children: [

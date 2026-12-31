@@ -63,7 +63,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             children: [
               Semantics(
                 header: true,
-                child: Text(t('nav.bookings'), style: AppText.display),
+                child: Text(t('nav.bookings'), style: context.text.display),
               ),
               if (isMaster)
                 Align(
@@ -214,16 +214,16 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return AppCard(
       onTap: () => _openHistory(toMe: toMe),
       child: AppListRow(
-        leading: const AppIcon(
+        leading: AppIcon(
           AppIcons.calendar,
-          color: AppColors.textSecondary,
+          color: context.colors.textSecondary,
         ),
         title: t('history.title'),
         subtitle: t(toMe ? 'history.toMeHint' : 'history.mineHint'),
-        trailing: const AppIcon(
+        trailing: AppIcon(
           AppIcons.next,
           size: 20,
-          color: AppColors.textSecondary,
+          color: context.colors.textSecondary,
         ),
       ),
     );

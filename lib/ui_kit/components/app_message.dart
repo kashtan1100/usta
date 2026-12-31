@@ -2,10 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_layout.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Короткое сообщение внизу, само исчезает: «Изменения сохранены».
 /// Стоит над нижней панелью и не закрывает её кнопку. Остаётся на экране,
@@ -24,14 +23,16 @@ void showAppMessage(BuildContext context, String text) {
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.ink,
         margin: EdgeInsets.fromLTRB(side, 0, side, bar + AppSpacing.lg),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
         ),
-        content: Text(
-          text,
-          style: AppText.body.copyWith(color: AppColors.surface),
+        // Свой context: тему могут сменить, пока сообщение видно.
+        content: Builder(
+          builder: (context) => Text(
+            text,
+            style: context.text.body.copyWith(color: context.colors.onInverse),
+          ),
         ),
       ),
     );

@@ -52,7 +52,7 @@ class HomeMenu extends StatelessWidget {
     ];
 
     final menu = Material(
-      color: AppColors.surface,
+      color: context.colors.surface,
       child: SafeArea(
         top: false,
         right: !vertical,
@@ -104,7 +104,9 @@ class _MenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.textSecondary;
+    final color = selected
+        ? context.colors.primary
+        : context.colors.textSecondary;
     return Semantics(
       selected: selected,
       button: onTap != null,
@@ -127,7 +129,7 @@ class _MenuItem extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.tiny.copyWith(
+              style: context.text.tiny.copyWith(
                 color: color,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),

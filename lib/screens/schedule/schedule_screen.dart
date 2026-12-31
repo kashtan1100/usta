@@ -115,7 +115,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.md,
         children: [
-          Text(t('schedule.hoursHint'), style: AppText.caption),
+          Text(t('schedule.hoursHint'), style: context.text.caption),
           AppGrid(
             minItemWidth: 310,
             children: [
@@ -131,11 +131,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           Expanded(
                             child: Text(
                               t.weekday(index + 1),
-                              style: AppText.label,
+                              style: context.text.label,
                             ),
                           ),
                           if (day.isEmpty)
-                            Text(t('schedule.dayOff'), style: AppText.caption),
+                            Text(
+                              t('schedule.dayOff'),
+                              style: context.text.caption,
+                            ),
                         ],
                       ),
                       Wrap(
@@ -170,7 +173,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.md,
         children: [
-          Text(t('schedule.daysOffHint'), style: AppText.caption),
+          Text(t('schedule.daysOffHint'), style: context.text.caption),
           AppCalendar(
             first: schedule.from,
             last: schedule.to,

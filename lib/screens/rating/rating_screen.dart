@@ -80,7 +80,7 @@ class _RatingScreenState extends State<RatingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.lg,
             children: [
-              Text(t('rating.deltaHint'), style: AppText.caption),
+              Text(t('rating.deltaHint'), style: context.text.caption),
               PagedView(
                 list: _events,
                 itemBuilder: _event,
@@ -124,22 +124,25 @@ class _RatingScreenState extends State<RatingScreen> {
     final (text, color) = switch (delta) {
       _ when event.disputed && event.masterWon == null => (
         t('rating.disputed'),
-        AppColors.textSecondary,
+        context.colors.textSecondary,
       ),
       _ when event.masterWon == true => (
         t('rating.dismissed'),
-        AppColors.textSecondary,
+        context.colors.textSecondary,
       ),
-      _ when !event.counted => (t('rating.off'), AppColors.textSecondary),
+      _ when !event.counted => (t('rating.off'), context.colors.textSecondary),
       // Единственное событие: сравнивать не с чем.
       null => (
         event.stars == null ? '' : t.rating(event.stars!),
-        AppColors.primaryDark,
+        context.colors.onPrimarySoft,
       ),
-      _ when delta.abs() < 0.005 => (t('rating.tiny'), AppColors.textSecondary),
+      _ when delta.abs() < 0.005 => (
+        t('rating.tiny'),
+        context.colors.textSecondary,
+      ),
       _ => (
         t.ratingDelta(delta),
-        delta > 0 ? AppColors.primaryDark : AppColors.danger,
+        delta > 0 ? context.colors.onPrimarySoft : context.colors.danger,
       ),
     };
     return ConstrainedBox(
@@ -147,7 +150,7 @@ class _RatingScreenState extends State<RatingScreen> {
       child: Text(
         text,
         textAlign: TextAlign.end,
-        style: AppText.captionStrong.copyWith(color: color),
+        style: context.text.captionStrong.copyWith(color: color),
       ),
     );
   }

@@ -26,6 +26,14 @@ void main() {
       expect(find.text('AppColors'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await tester.tap(find.text('Тёмная тема'));
+      await tester.pump();
+      expect(
+        Theme.of(tester.element(find.text('AppColors'))).brightness,
+        Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+
       await tester.tap(find.text('AppBottomBar + AppButton'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -37,6 +45,7 @@ void main() {
   testWidgets('кнопка не нажимается, пока ждём ответа', (tester) async {
     var taps = 0;
     Widget button({required bool loading}) => MaterialApp(
+      theme: AppTheme.light,
       home: Center(
         child: AppButton(
           label: 'Отправить',
@@ -60,6 +69,7 @@ void main() {
     rootBundle.clear();
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
         localizationsDelegates: const [
           Translations.delegate,
           ...GlobalMaterialLocalizations.delegates,

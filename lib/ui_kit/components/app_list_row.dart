@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Аватар, имя, подпись и что-нибудь справа.
 ///
@@ -34,14 +34,14 @@ class AppListRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppText.name),
+              Text(title, style: context.text.name),
               Text(
                 subtitle,
                 maxLines: subtitleMaxLines,
                 overflow: subtitleMaxLines == null
                     ? null
                     : TextOverflow.ellipsis,
-                style: AppText.caption,
+                style: context.text.caption,
               ),
             ],
           ),

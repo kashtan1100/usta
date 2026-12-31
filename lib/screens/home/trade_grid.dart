@@ -64,7 +64,9 @@ class _TradeTile extends StatelessWidget {
     return Semantics(
       button: true,
       child: Material(
-        color: highlighted ? AppColors.primaryLight : AppColors.surface,
+        color: highlighted
+            ? context.colors.primarySoft
+            : context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -78,8 +80,10 @@ class _TradeTile extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.tiny.copyWith(
-                  color: highlighted ? AppColors.primaryDark : AppColors.ink,
+                style: context.text.tiny.copyWith(
+                  color: highlighted
+                      ? context.colors.onPrimarySoft
+                      : context.colors.ink,
                   fontWeight: highlighted ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),

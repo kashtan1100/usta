@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../foundation/app_layout.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_system_bars.dart';
+import '../foundation/app_theme.dart';
 import 'app_bottom_bar.dart';
 import 'app_content.dart';
 import 'app_icon_button.dart';
@@ -36,8 +36,8 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = this.bottom;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: Column(
           children: [
@@ -55,7 +55,7 @@ class AppPage extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(title, style: AppText.title),
+                        child: Text(title, style: context.text.title),
                       ),
                     ),
                   ],

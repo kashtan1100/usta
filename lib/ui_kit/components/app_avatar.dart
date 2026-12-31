@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../foundation/app_colors.dart';
+import '../foundation/app_theme.dart';
 
 enum AppAvatarTone {
-  honey(AppColors.accent, AppColors.onAccent),
-  blue(AppColors.avatarBlue, AppColors.surface),
-  plum(AppColors.avatarPlum, AppColors.surface);
+  honey,
+  blue,
+  plum;
 
-  const AppAvatarTone(this.background, this.foreground);
-
-  final Color background;
-  final Color foreground;
+  /// Фон и то, что на нём.
+  (Color, Color) of(AppColors colors) => switch (this) {
+    honey => (colors.accent, colors.onAccent),
+    blue => (AppColors.avatarBlue, AppColors.onAvatar),
+    plum => (AppColors.avatarPlum, AppColors.onAvatar),
+  };
 }
 
 /// Аватар с инициалами. Размеры из макетов: 44, 52, 68.
@@ -36,13 +39,14 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (background, foreground) = tone.of(context.colors);
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: tone.background,
+          color: background,
           borderRadius: BorderRadius.circular(size * 0.3),
         ),
         child: Text(
@@ -51,7 +55,7 @@ class AppAvatar extends StatelessWidget {
           style: TextStyle(
             fontSize: size * 0.35,
             fontWeight: FontWeight.w700,
-            color: tone.foreground,
+            color: foreground,
           ),
         ),
       ),

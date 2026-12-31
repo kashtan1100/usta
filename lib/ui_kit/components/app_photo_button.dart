@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Плитка «добавить фото». Высоту задавать как у фото рядом.
@@ -24,11 +23,13 @@ class AppPhotoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = accent ? AppColors.onAccent : AppColors.primaryDark;
+    final foreground = accent
+        ? context.colors.onAccent
+        : context.colors.onPrimarySoft;
     return Semantics(
       button: true,
       child: Material(
-        color: accent ? AppColors.accent : AppColors.primaryLight,
+        color: accent ? context.colors.accent : context.colors.primarySoft,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -48,7 +49,7 @@ class AppPhotoButton extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         label,
-                        style: AppText.captionStrong.copyWith(
+                        style: context.text.captionStrong.copyWith(
                           color: foreground,
                         ),
                       ),

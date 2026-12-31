@@ -188,7 +188,7 @@ class _CodeScreenState extends State<CodeScreen> {
           _isPhone
               ? t('login.codeSent', {'phone': t.phone(_login.phone!)})
               : t('login.${provider}Hint'),
-          style: AppText.lead,
+          style: context.text.lead,
         ),
         if (devCode != null)
           AppCard(
@@ -212,7 +212,9 @@ class _CodeScreenState extends State<CodeScreen> {
         if (_isPhone && _wait > Duration.zero)
           Text(
             t('login.resendIn', {'time': t.clock(_wait)}),
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
+            style: context.text.body.copyWith(
+              color: context.colors.textSecondary,
+            ),
           )
         else
           AppButton(

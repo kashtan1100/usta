@@ -39,7 +39,7 @@ class FavoriteButton extends StatelessWidget {
       final added = favorites.contains(master.id);
       return AppIconButton(
         icon: added ? AppIcons.heartFilled : AppIcons.heart,
-        color: added ? AppColors.favorite : null,
+        color: added ? context.colors.favorite : null,
         label: context.t(
           added ? 'master.removeFavorite' : 'master.addFavorite',
         ),

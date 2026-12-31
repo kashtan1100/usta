@@ -3,9 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Поле ввода с подписью сверху.
@@ -64,7 +63,7 @@ class AppTextField extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             label,
-            style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+            style: context.text.caption.copyWith(fontWeight: FontWeight.w500),
           ),
         ),
         Semantics(
@@ -83,18 +82,21 @@ class AppTextField extends StatelessWidget {
             onChanged: onChanged,
             onSubmitted: onSubmitted,
             style: enabled
-                ? AppText.input
-                : AppText.input.copyWith(color: AppColors.textSecondary),
-            decoration: _decoration(hint: hint, errorText: errorText).copyWith(
-              prefixText: prefix,
-              prefixStyle: AppText.input,
-              suffixIcon: suffix,
-              suffixIconConstraints: const BoxConstraints(
-                minHeight: AppSizes.control,
-              ),
-              // Иначе начало видно, только когда поле нажали.
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-            ),
+                ? context.text.input
+                : context.text.input.copyWith(
+                    color: context.colors.textSecondary,
+                  ),
+            decoration: _decoration(context, hint: hint, errorText: errorText)
+                .copyWith(
+                  prefixText: prefix,
+                  prefixStyle: context.text.input,
+                  suffixIcon: suffix,
+                  suffixIconConstraints: const BoxConstraints(
+                    minHeight: AppSizes.control,
+                  ),
+                  // Иначе начало видно, только когда поле нажали.
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                ),
           ),
         ),
       ],
@@ -261,27 +263,30 @@ class _AppSelectFieldState extends State<AppSelectField> {
             children: [
               Text(
                 widget.label,
-                style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+                style: context.text.caption.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               InkWell(
                 onTap: _toggle,
                 borderRadius: BorderRadius.circular(AppRadius.control),
                 child: InputDecorator(
-                  decoration: _decoration(errorText: widget.errorText).copyWith(
-                    suffixIconConstraints: const BoxConstraints(),
-                    suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.lg),
-                      child: RotatedBox(
-                        quarterTurns: _open ? 3 : 1,
-                        child: const AppIcon(
-                          AppIcons.next,
-                          size: 20,
-                          color: AppColors.textSecondary,
+                  decoration: _decoration(context, errorText: widget.errorText)
+                      .copyWith(
+                        suffixIconConstraints: const BoxConstraints(),
+                        suffixIcon: Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.lg),
+                          child: RotatedBox(
+                            quarterTurns: _open ? 3 : 1,
+                            child: AppIcon(
+                              AppIcons.next,
+                              size: 20,
+                              color: context.colors.textSecondary,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  child: Text(widget.value, style: AppText.input),
+                  child: Text(widget.value, style: context.text.input),
                 ),
               ),
             ],
@@ -375,13 +380,13 @@ class AppSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final decoration = _decoration(hint: hint);
+    final decoration = _decoration(context, hint: hint);
     return TextField(
       controller: controller,
       onChanged: onChanged,
       autofocus: autofocus,
       textInputAction: TextInputAction.search,
-      style: AppText.input,
+      style: context.text.input,
       decoration: compact
           ? decoration.copyWith(
               isDense: true,
@@ -432,10 +437,10 @@ class AppMessageField extends StatelessWidget {
       onChanged: onChanged,
       onEditingComplete: () {},
       onSubmitted: (_) => onSubmitted(),
-      style: AppText.input,
-      decoration: _decoration(hint: hint).copyWith(
+      style: context.text.input,
+      decoration: _decoration(context, hint: hint).copyWith(
         isDense: true,
-        fillColor: AppColors.background,
+        fillColor: context.colors.background,
         // 13 + строка 22 + 13 = высота 48.
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -458,7 +463,7 @@ class AppSearchButton extends StatelessWidget {
     return Semantics(
       button: true,
       child: Material(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -474,8 +479,8 @@ class AppSearchButton extends StatelessWidget {
                     hint,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.input.copyWith(
-                      color: AppColors.textSecondary,
+                    style: context.text.input.copyWith(
+                      color: context.colors.textSecondary,
                     ),
                   ),
                 ),
@@ -488,7 +493,11 @@ class AppSearchButton extends StatelessWidget {
   }
 }
 
-InputDecoration _decoration({String? hint, String? errorText}) {
+InputDecoration _decoration(
+  BuildContext context, {
+  String? hint,
+  String? errorText,
+}) {
   OutlineInputBorder border([Color? color]) => OutlineInputBorder(
     gapPadding: 0,
     borderRadius: BorderRadius.circular(AppRadius.control),
@@ -499,18 +508,18 @@ InputDecoration _decoration({String? hint, String? errorText}) {
 
   return InputDecoration(
     hintText: hint,
-    hintStyle: AppText.input.copyWith(color: AppColors.textSecondary),
+    hintStyle: context.text.input.copyWith(color: context.colors.textSecondary),
     errorText: errorText,
-    errorStyle: AppText.small.copyWith(color: AppColors.danger),
+    errorStyle: context.text.small.copyWith(color: context.colors.danger),
     errorMaxLines: 3,
     filled: true,
-    fillColor: AppColors.surface,
+    fillColor: context.colors.surface,
     // 15 + строка 22 + 15 = высота 52.
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
     enabledBorder: border(),
     disabledBorder: border(),
-    focusedBorder: border(AppColors.primary),
-    errorBorder: border(AppColors.danger),
-    focusedErrorBorder: border(AppColors.danger),
+    focusedBorder: border(context.colors.primary),
+    errorBorder: border(context.colors.danger),
+    focusedErrorBorder: border(context.colors.danger),
   );
 }

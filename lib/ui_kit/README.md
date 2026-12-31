@@ -11,7 +11,7 @@ flutter run -d chrome -t lib/gallery.dart
 ## Правила
 
 1. В экранах один импорт кита: `import '../../ui_kit/ui_kit.dart';`
-2. Цвета только из `AppColors`, тексты из `AppText`, отступы из `AppSpacing`.
+2. Цвета только `context.colors`, стили текста `context.text`, отступы из `AppSpacing`. Подробнее в разделе «Цвета и темы».
 3. Тексты интерфейса только по ключу: `context.t('master.call')`. Ключи в `design/locales/ru.json`.
 4. Главная кнопка (`primary`) на экране одна, остальные `secondary`.
 5. Нажимаемое не меньше 44 в высоту. Ширину кнопкам и чипам не задавать: перевод может быть длиннее.
@@ -28,7 +28,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
 | Сообщение внизу: «Сохранено» | `showAppMessage` |
 | Вопрос перед удалением или выходом | `showAppConfirm` |
-| Белая панель внизу | `AppBottomBar` |
+| Панель внизу | `AppBottomBar` |
 | Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
 | Включённый фильтр с крестиком | `AppFilterChip` |
 | Вкладки | `AppSegmented` |
@@ -58,6 +58,45 @@ flutter run -d chrome -t lib/gallery.dart
 | Содержимое по центру на большом экране | `AppContent` |
 | Телефон, планшет или компьютер | `AppLayout.of(context)` |
 | Иконка | `AppIcon(AppIcons.phone)` |
+| Значки строки состояния телефона | `AppSystemBars` |
+
+## Цвета и темы
+
+Тем две: светлая и тёмная. Экран не знает, какая включена, он берёт цвет по смыслу:
+
+```dart
+Container(
+  color: context.colors.surface,
+  child: Text(name, style: context.text.title),
+)
+```
+
+При смене темы всё перерисуется само. Поэтому:
+
+- Не писать `AppColors.light` в экранах, не проверять, тёмная ли тема, и не хранить цвет в поле класса.
+- `const` у виджета с цветом из `context` не поставить, это нормально.
+- Цвет брать по тому, что он значит, а не по тому, как выглядит в светлой теме. На каждой заливке свой цвет текста:
+
+| Заливка | Текст и значки на ней | Где |
+|---|---|---|
+| `background`, `surface` | `ink`, `textSecondary`, `primary`, `danger` | фон экрана, карточка |
+| `primary` | `onPrimary` | главная кнопка |
+| `primarySoft` | `onPrimarySoft` | вторая кнопка, мягкая метка |
+| `accent` | `onAccent` | «Добавить», метка «Новая» |
+| `brand`, `brandDark`, `brandButton` | `onBrand`, `onBrandSoft` | шапка главной, звонок, своё сообщение |
+| `inverse` | `onInverse` | выбранный чип и день, сообщение внизу |
+| `dangerFill` | `onDanger` | опасная кнопка |
+| `photoLabel` | `onPhotoLabel` | метка поверх фото, в обеих темах одна |
+
+`surface` это карточка, а не «белый»: в тёмной теме он тёмный. Для светлого текста на заливке есть цвета `on…`.
+
+Рисунки работ и логотип не перекрашиваются. Плитки карты затемняет сам `AppMap`.
+
+**Строка состояния.** `AppPage` ставит значки под тему сам. Экран без `AppPage` обернуть в `AnnotatedRegion` со значением `AppSystemBars.of(context)`, для цветной шапки взять `header`, для фото вверху `photo`.
+
+**Проверка.** Новый экран посмотреть в обеих темах. `test/screens_test.dart` открывает экраны в обеих, `test/theme_test.dart` проверяет контраст палитры: 4,5:1 для текста, 3:1 для крупного текста и значков.
+
+Выбор темы хранит `lib/data/appearance.dart`, раздел «Оформление» лежит в `lib/widgets/theme_chooser.dart`.
 
 ## Телефон, планшет, компьютер
 
@@ -130,7 +169,9 @@ Navigator.of(context).push(
 
 **Иконка.** Положить `имя.svg` (24×24) в `assets/icons`, добавить `имя` в `AppIcons` в `components/app_icon.dart`.
 
-**Цвет или стиль текста.** Добавить в `foundation/app_colors.dart` или `foundation/app_text.dart` с комментарием, где он нужен. Поменять цвет во всём приложении можно там же, одной строкой.
+**Цвет.** Добавить в `foundation/app_colors.dart` в обе палитры, `light` и `dark`, с комментарием, где он нужен, и в проверку контраста в `test/theme_test.dart`. Поменять цвет во всём приложении можно там же, одной строкой. Фон приложения записан ещё в заставках: `android/app/src/main/res/values*/colors.xml`, `ios/Runner/Assets.xcassets/Background.colorset`, `web/index.html`.
+
+**Стиль текста.** Добавить в `foundation/app_text.dart` с комментарием, где он нужен.
 
 **Шрифт.** Сейчас Inter (в макетах был Onest). Чтобы сменить: положить файл в `assets/fonts`, поправить `fonts` в `pubspec.yaml` и `AppText.family` в `foundation/app_text.dart`. Проверить, что в шрифте есть ў, қ, ғ, ҳ.
 

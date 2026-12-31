@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/session.dart';
 import '../../l10n/formats.dart';
@@ -42,8 +41,8 @@ class WorkScreen extends StatelessWidget {
             ),
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: isDesktop
             ? SingleChildScrollView(child: _desktop(context, wantButton))
@@ -71,7 +70,7 @@ class WorkScreen extends StatelessWidget {
             child: WorkPhotos(work: work, height: photoHeight),
           ),
           ColoredBox(
-            color: AppColors.surface,
+            color: context.colors.surface,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: AppContent(child: _WorkSummary(work: work)),
@@ -173,12 +172,17 @@ class _WorkSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text(work.title, style: AppText.title)),
+        Semantics(
+          header: true,
+          child: Text(work.title, style: context.text.title),
+        ),
         if (place != null) ...[
           const SizedBox(height: AppSpacing.xxs),
           Text(
             place,
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
+            style: context.text.body.copyWith(
+              color: context.colors.textSecondary,
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.page),
@@ -213,16 +217,16 @@ class _DoneSection extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
+                    color: context.colors.primarySoft,
                     borderRadius: BorderRadius.circular(AppRadius.small),
                   ),
-                  child: const AppIcon(
+                  child: AppIcon(
                     AppIcons.check,
                     size: 16,
-                    color: AppColors.primaryDark,
+                    color: context.colors.onPrimarySoft,
                   ),
                 ),
-                Expanded(child: Text(item, style: AppText.body)),
+                Expanded(child: Text(item, style: context.text.body)),
               ],
             ),
         ],
@@ -271,10 +275,10 @@ class _AuthorSection extends StatelessWidget {
           leading: MasterAvatar(master),
           title: master.name,
           subtitle: [...t.masterTrades(master), works].join(', '),
-          trailing: const AppIcon(
+          trailing: AppIcon(
             AppIcons.next,
             size: 20,
-            color: AppColors.textSecondary,
+            color: context.colors.textSecondary,
           ),
         ),
       ),

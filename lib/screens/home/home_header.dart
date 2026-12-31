@@ -21,7 +21,7 @@ class HomeHeader extends StatelessWidget {
     const placeButton = _PlaceButton();
 
     return Material(
-      color: AppColors.primary,
+      color: context.colors.brand,
       child: Padding(
         padding: EdgeInsets.only(
           top:
@@ -87,7 +87,7 @@ class _Logo extends StatelessWidget {
         const AppIcon(AppIcons.logo, size: 34),
         Text(
           'usta', // логотип, не переводится
-          style: AppText.display.copyWith(color: AppColors.surface),
+          style: context.text.display.copyWith(color: context.colors.onBrand),
         ),
       ],
     );
@@ -105,11 +105,12 @@ class _PlaceButton extends StatelessWidget {
       builder: (context, _) => FilledButton(
         onPressed: () => openPlaces(context),
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.headerButton,
+          backgroundColor: context.colors.brandButton,
+          foregroundColor: context.colors.onBrand,
           minimumSize: const Size(0, AppSizes.touch),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: const StadiumBorder(),
-          textStyle: AppText.label.copyWith(fontWeight: FontWeight.w500),
+          textStyle: context.text.label.copyWith(fontWeight: FontWeight.w500),
         ),
         // Адрес бывает длинным: место в шапке он не растягивает.
         child: ConstrainedBox(

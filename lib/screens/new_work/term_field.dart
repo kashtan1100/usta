@@ -51,14 +51,17 @@ class _TermFieldState extends State<TermField> {
       onChanged: (_) => widget.onChanged(_value, widget.inHours),
       suffix: PopupMenuButton<bool>(
         tooltip: '',
-        color: AppColors.surface,
         initialValue: widget.inHours,
         onSelected: (inHours) => widget.onChanged(_value, inHours),
         itemBuilder: (_) => [
           for (final inHours in [false, true])
             PopupMenuItem(
               value: inHours,
-              child: Text(_unit(inHours), style: AppText.input),
+              // Свой context: меню остаётся открытым и при смене темы.
+              child: Builder(
+                builder: (context) =>
+                    Text(_unit(inHours), style: context.text.input),
+              ),
             ),
         ],
         child: ConstrainedBox(
@@ -72,13 +75,13 @@ class _TermFieldState extends State<TermField> {
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpacing.xxs,
               children: [
-                Text(_unit(widget.inHours), style: AppText.input),
-                const RotatedBox(
+                Text(_unit(widget.inHours), style: context.text.input),
+                RotatedBox(
                   quarterTurns: 1,
                   child: AppIcon(
                     AppIcons.next,
                     size: 16,
-                    color: AppColors.textSecondary,
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ],

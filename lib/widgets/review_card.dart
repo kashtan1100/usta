@@ -31,12 +31,12 @@ class ReviewCard extends StatelessWidget {
                   children: [
                     Text(
                       author.isEmpty ? t('booking.client') : author,
-                      style: AppText.label,
+                      style: context.text.label,
                     ),
                     if (at != null)
                       Text(
                         t.date(toTashkent(at), now: toTashkent(DateTime.now())),
-                        style: AppText.small,
+                        style: context.text.small,
                       ),
                   ],
                 ),
@@ -47,9 +47,10 @@ class ReviewCard extends StatelessWidget {
           if (review.tags.isNotEmpty)
             Text(
               review.tags.map((tag) => t(tag.labelKey)).join(', '),
-              style: AppText.caption,
+              style: context.text.caption,
             ),
-          if (review.text.isNotEmpty) Text(review.text, style: AppText.body),
+          if (review.text.isNotEmpty)
+            Text(review.text, style: context.text.body),
           if (review.photos.isNotEmpty)
             Semantics(
               image: true,

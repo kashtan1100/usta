@@ -11,6 +11,7 @@ import '../../widgets/account_actions.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
+import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
 import '../master/master_screen.dart';
@@ -147,7 +148,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: isNew ? null : () => _open(MasterScreen(master: master)),
           ),
           if (isNew)
-            Text(context.t('profile.previewEmpty'), style: AppText.caption),
+            Text(
+              context.t('profile.previewEmpty'),
+              style: context.text.caption,
+            ),
         ],
       ),
     );
@@ -176,13 +180,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       AppCard(
         onTap: () => _open(screen),
         child: AppListRow(
-          leading: AppIcon(icon, color: AppColors.textSecondary),
+          leading: AppIcon(icon, color: context.colors.textSecondary),
           title: context.t(title),
           subtitle: context.t(hint),
-          trailing: const AppIcon(
+          trailing: AppIcon(
             AppIcons.next,
             size: 20,
-            color: AppColors.textSecondary,
+            color: context.colors.textSecondary,
           ),
         ),
       );
@@ -265,7 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// В макете этого нет, но роль обещана на экране её выбора.
-  static const _account = [LoginMethods(), AccountActions()];
+  static const _account = [LoginMethods(), ThemeChooser(), AccountActions()];
 
   Widget _works(Master master) {
     // Плитка почти квадратная, как в макете: 114×112.

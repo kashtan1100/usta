@@ -51,7 +51,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       children: [
         Text(
           t(widget.toMe ? 'history.toMeHint' : 'history.mineHint'),
-          style: AppText.lead,
+          style: context.text.lead,
         ),
         Wrap(
           spacing: AppSpacing.sm,

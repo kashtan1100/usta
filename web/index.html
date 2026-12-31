@@ -29,6 +29,24 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!-- Фон до первого экрана. Цвета: AppColors.light.background и
+       AppColors.dark.background, выбор: lib/data/appearance.dart. -->
+  <style>
+    :root { color-scheme: light; background: #F4F5F1; }
+    :root.dark { color-scheme: dark; background: #141B1C; }
+  </style>
+  <script>
+    (function () {
+      var choice = null;
+      try {
+        choice = JSON.parse(localStorage.getItem('flutter.theme'));
+      } catch (e) {}
+      var dark = choice === 'dark' ||
+          (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+    })();
+  </script>
+
   <title>usta</title>
   <link rel="manifest" href="manifest.json">
 </head>

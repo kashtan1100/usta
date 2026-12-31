@@ -41,6 +41,7 @@ void main() {
     };
 
     Widget map({LatLng? area}) => MaterialApp(
+      theme: AppTheme.light,
       localizationsDelegates: const [
         Translations.delegate,
         ...GlobalMaterialLocalizations.delegates,

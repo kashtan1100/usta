@@ -33,16 +33,16 @@ class WorkRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(caption, style: AppText.small),
+            Text(caption, style: context.text.small),
             Text(
               work.title,
-              style: AppText.button.copyWith(color: AppColors.ink),
+              style: AppText.button.copyWith(color: context.colors.ink),
             ),
           ],
         ),
       ),
       if (arrow)
-        const AppIcon(AppIcons.next, size: 20, color: AppColors.textSecondary),
+        AppIcon(AppIcons.next, size: 20, color: context.colors.textSecondary),
     ],
   );
 }

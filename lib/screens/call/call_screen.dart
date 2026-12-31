@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/calls.dart';
 import '../../l10n/formats.dart';
@@ -76,10 +75,10 @@ class _CallScreenState extends State<CallScreen> {
         _timer.cancel();
         calls.end();
       },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      child: AnnotatedRegion(
+        value: AppSystemBars.brand(context),
         child: Scaffold(
-          backgroundColor: AppColors.primary,
+          backgroundColor: context.colors.brand,
           body: SafeArea(
             left: false,
             right: false,
@@ -138,8 +137,8 @@ class _CallScreenState extends State<CallScreen> {
           child: Text(
             widget.master.name,
             textAlign: TextAlign.center,
-            style: AppText.display.copyWith(
-              color: AppColors.surface,
+            style: context.text.display.copyWith(
+              color: context.colors.onBrand,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -149,7 +148,9 @@ class _CallScreenState extends State<CallScreen> {
           Text(
             trades,
             textAlign: TextAlign.center,
-            style: AppText.input.copyWith(color: AppColors.primaryLight),
+            style: context.text.input.copyWith(
+              color: context.colors.onBrandSoft,
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
@@ -157,8 +158,8 @@ class _CallScreenState extends State<CallScreen> {
           listenable: calls,
           builder: (context, _) => Text(
             t.clock(calls.elapsed, padded: true),
-            style: AppText.section.copyWith(
-              color: AppColors.surface,
+            style: context.text.section.copyWith(
+              color: context.colors.onBrand,
               fontWeight: FontWeight.w600,
               // Цифры одной ширины, иначе время дрожит.
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -255,7 +256,9 @@ class _CallButton extends StatelessWidget {
               width: 68,
               height: 68,
               decoration: BoxDecoration(
-                color: highlighted ? AppColors.surface : AppColors.primaryDark,
+                color: highlighted
+                    ? context.colors.onBrand
+                    : context.colors.brandDark,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Center(
@@ -263,15 +266,17 @@ class _CallButton extends StatelessWidget {
                   icon,
                   size: 28,
                   color: highlighted
-                      ? AppColors.primaryDark
-                      : AppColors.surface,
+                      ? context.colors.brandDark
+                      : context.colors.onBrand,
                 ),
               ),
             ),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: AppColors.surface),
+              style: context.text.caption.copyWith(
+                color: context.colors.onBrand,
+              ),
             ),
           ],
         ),

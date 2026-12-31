@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Код из СМС: по клетке на цифру.
 ///
@@ -93,7 +92,7 @@ class _AppCodeFieldState extends State<AppCodeField> {
             liveRegion: true,
             child: Text(
               errorText,
-              style: AppText.small.copyWith(color: AppColors.danger),
+              style: context.text.small.copyWith(color: context.colors.danger),
             ),
           ),
       ],
@@ -109,31 +108,30 @@ class _AppCodeFieldState extends State<AppCodeField> {
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(AppRadius.control),
               border: Border.all(
                 width: 2,
                 color: widget.errorText != null
-                    ? AppColors.danger
+                    ? context.colors.danger
                     : i < code.length
-                    ? AppColors.primary
-                    : AppColors.surface,
+                    ? context.colors.primary
+                    : context.colors.surface,
               ),
             ),
             child: i < code.length
                 ? Text(code[i], style: _digitStyle)
                 : i == code.length && _focus.hasFocus
                 // Курсор: сюда встанет следующая цифра.
-                ? Container(width: 2, height: 28, color: AppColors.primary)
+                ? Container(width: 2, height: 28, color: context.colors.primary)
                 : null,
           ),
         ),
     ],
   );
 
-  static final _digitStyle = AppText.display.copyWith(
-    fontWeight: FontWeight.w700,
-  );
+  TextStyle get _digitStyle =>
+      context.text.display.copyWith(fontWeight: FontWeight.w700);
 
   Widget _input() => TextSelectionTheme(
     data: const TextSelectionThemeData(

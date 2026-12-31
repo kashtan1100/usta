@@ -89,12 +89,12 @@ class MasterCard extends StatelessWidget {
                   similar == null
                       ? counts
                       : t('search.similar', {'count': similar.length}),
-                  style: AppText.caption,
+                  style: context.text.caption,
                 ),
               ),
               Text(
                 t('common.priceFrom', {'price': t.amount(master.priceFrom)}),
-                style: AppText.captionStrong,
+                style: context.text.captionStrong,
               ),
             ],
           ),
@@ -124,7 +124,7 @@ class _Trailing extends StatelessWidget {
         children: [
           if (rating != null) AppRating(t.rating(rating)),
           if (distance != null)
-            Text(t.distance(distance), style: AppText.caption),
+            Text(t.distance(distance), style: context.text.caption),
         ],
       );
     },

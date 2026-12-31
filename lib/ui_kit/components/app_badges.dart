@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Кружок с числом: непрочитанные сообщения.
 class AppCountBadge extends StatelessWidget {
@@ -16,14 +16,14 @@ class AppCountBadge extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: context.colors.primary,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         '$count',
         textAlign: TextAlign.center,
-        style: AppText.small.copyWith(
-          color: AppColors.surface,
+        style: context.text.small.copyWith(
+          color: context.colors.onPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -43,31 +43,39 @@ class AppPhotoLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: accent ? AppColors.accent : AppColors.surface,
+        color: accent ? context.colors.accent : AppColors.photoLabel,
         borderRadius: BorderRadius.circular(AppRadius.image),
       ),
-      child: Text(text, style: AppText.captionStrong),
+      child: Text(
+        text,
+        style: context.text.captionStrong.copyWith(
+          color: AppColors.onPhotoLabel,
+        ),
+      ),
     );
   }
 }
 
 enum AppStatusTone {
   /// Ждём ответа.
-  waiting(AppColors.accent, AppColors.onAccent),
+  waiting,
 
   /// Всё хорошо.
-  good(AppColors.primaryLight, AppColors.primaryDark),
+  good,
 
   /// Отказ.
-  bad(AppColors.danger, AppColors.surface),
+  bad,
 
   /// Закрыто, ничего не нужно.
-  neutral(AppColors.background, AppColors.textSecondary);
+  neutral;
 
-  const AppStatusTone(this.background, this.foreground);
-
-  final Color background;
-  final Color foreground;
+  /// Фон и то, что на нём.
+  (Color, Color) of(AppColors colors) => switch (this) {
+    waiting => (colors.accent, colors.onAccent),
+    good => (colors.primarySoft, colors.onPrimarySoft),
+    bad => (colors.dangerFill, colors.onDanger),
+    neutral => (colors.background, colors.textSecondary),
+  };
 }
 
 /// Состояние записи: «Ждёт ответа», «Подтверждена». Не нажимается.
@@ -79,16 +87,17 @@ class AppStatusLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (background, foreground) = tone.of(context.colors);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: tone.background,
+        color: background,
         borderRadius: BorderRadius.circular(AppRadius.image),
       ),
       child: Text(
         text,
-        style: AppText.small.copyWith(
-          color: tone.foreground,
+        style: context.text.small.copyWith(
+          color: foreground,
           fontWeight: FontWeight.w600,
         ),
       ),

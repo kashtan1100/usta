@@ -46,7 +46,7 @@ class _CoverScrollViewState extends State<CoverScrollView> {
                   _controller.hasClients &&
                   _controller.offset > widget.coverHeight - statusBar;
               return coverGone
-                  ? const ColoredBox(color: AppColors.surface)
+                  ? ColoredBox(color: context.colors.surface)
                   : const SizedBox.shrink();
             },
           ),

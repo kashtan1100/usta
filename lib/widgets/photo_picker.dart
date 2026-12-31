@@ -13,7 +13,6 @@ Future<String?> pickPhoto(BuildContext context) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: AppColors.background,
   constraints: const BoxConstraints(maxWidth: AppWidth.form),
   builder: (_) => const _TestPhotos(),
 );

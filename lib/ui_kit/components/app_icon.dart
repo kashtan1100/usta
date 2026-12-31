@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../foundation/app_colors.dart';
+import '../foundation/app_theme.dart';
+
 /// Все иконки. Новая: положить `имя.svg` в assets/icons и добавить имя сюда.
 enum AppIcons {
   // Общие
@@ -53,9 +56,32 @@ enum AppIcons {
   logo;
 
   String get asset => 'assets/icons/$name.svg';
+
+  /// Цвет, если другого не просили: как в макете, только из палитры.
+  /// null: рисунок в несколько цветов, не перекрашивать.
+  Color? _color(AppColors colors) => switch (this) {
+    logo => null,
+    star => colors.star,
+    pin => colors.accent,
+    back || share || filters => colors.ink,
+    phone || close => colors.onPrimarySoft,
+    search ||
+    plumber ||
+    electrician ||
+    finishing ||
+    tiling ||
+    furniture ||
+    climate ||
+    welding ||
+    home ||
+    calendarFilled ||
+    chatFilled ||
+    more => colors.primary,
+    _ => colors.textSecondary,
+  };
 }
 
-/// Иконка кита. Без [color] остаётся в цвете макета.
+/// Иконка кита. Без [color] своя, как в макете, и подходит к теме.
 class AppIcon extends StatelessWidget {
   const AppIcon(this.icon, {super.key, this.size = 24, this.color});
 
@@ -65,7 +91,7 @@ class AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = this.color;
+    final color = this.color ?? icon._color(context.colors);
     return SvgPicture.asset(
       icon.asset,
       width: size,

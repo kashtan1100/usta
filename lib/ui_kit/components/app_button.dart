@@ -3,22 +3,25 @@ import 'package:flutter/material.dart';
 import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
 import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 enum AppButtonKind {
   /// Главное действие. На экране одна такая кнопка.
-  primary(AppColors.primary, AppColors.surface),
+  primary,
 
   /// Остальные действия.
-  secondary(AppColors.primaryLight, AppColors.primaryDark),
+  secondary,
 
   /// Опасное действие: удалить, завершить.
-  danger(AppColors.danger, AppColors.surface);
+  danger;
 
-  const AppButtonKind(this.background, this.foreground);
-
-  final Color background;
-  final Color foreground;
+  /// Фон и то, что на нём.
+  (Color, Color) of(AppColors colors) => switch (this) {
+    primary => (colors.primary, colors.onPrimary),
+    secondary => (colors.primarySoft, colors.onPrimarySoft),
+    danger => (colors.dangerFill, colors.onDanger),
+  };
 }
 
 /// Кнопка высотой 52.
@@ -44,15 +47,16 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null || loading;
-    final foreground = enabled ? kind.foreground : AppColors.textSecondary;
+    final (background, active) = kind.of(context.colors);
+    final foreground = enabled ? active : context.colors.textSecondary;
     final icon = this.icon;
 
     return FilledButton(
       onPressed: loading ? null : onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: kind.background,
-        foregroundColor: kind.foreground,
-        disabledBackgroundColor: loading ? kind.background : AppColors.track,
+        backgroundColor: background,
+        foregroundColor: active,
+        disabledBackgroundColor: loading ? background : context.colors.track,
         disabledForegroundColor: foreground,
         minimumSize: const Size(0, AppSizes.control),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),

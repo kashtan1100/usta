@@ -28,7 +28,7 @@ class PhotoCover extends StatelessWidget {
     final t = context.t;
     return Stack(
       children: [
-        child,
+        AnnotatedRegion(value: AppSystemBars.photo(context), child: child),
         Positioned(
           left: 0,
           right: 0,

@@ -66,11 +66,11 @@ class CollectionCard extends StatelessWidget {
                   collection.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.label,
+                  style: context.text.label,
                 ),
                 Text(
                   context.t('common.works', {'count': collection.worksCount}),
-                  style: AppText.small,
+                  style: context.text.small,
                 ),
               ],
             ),

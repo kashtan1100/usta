@@ -135,7 +135,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
         onPressed: _isOff(LoginProvider.phone) ? null : _getCode,
       ),
       children: [
-        Text(t('login.hint'), style: AppText.lead),
+        Text(t('login.hint'), style: context.text.lead),
         AppPhoneField(
           label: t('field.phone'),
           autofocus: true,
@@ -155,12 +155,14 @@ class _PhoneScreenState extends State<PhoneScreen> {
                   text: part,
                   // TODO: открывать условия сервиса (макета нет).
                   style: index == 1
-                      ? AppText.captionStrong.copyWith(color: AppColors.primary)
+                      ? context.text.captionStrong.copyWith(
+                          color: context.colors.primary,
+                        )
                       : null,
                 ),
             ],
           ),
-          style: AppText.caption,
+          style: context.text.caption,
         ),
       ],
     );
@@ -176,7 +178,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
         Text(
           t('common.or'),
           textAlign: TextAlign.center,
-          style: AppText.caption,
+          style: context.text.caption,
         ),
         for (final provider in [LoginProvider.telegram, LoginProvider.google])
           AppButton(
@@ -192,7 +194,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
               'names': off.map((provider) => t(provider.labelKey)).join(', '),
             }),
             textAlign: TextAlign.center,
-            style: AppText.caption,
+            style: context.text.caption,
           ),
       ],
     );

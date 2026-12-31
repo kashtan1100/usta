@@ -48,7 +48,7 @@ class PlacesScreen extends StatelessWidget {
         children: [
           Text(
             t(session.isSignedIn ? 'place.hint' : 'place.guestHint'),
-            style: AppText.caption,
+            style: context.text.caption,
           ),
           for (final place in places.list) _row(context, place),
         ],
@@ -70,7 +70,7 @@ class PlacesScreen extends StatelessWidget {
         child: AppListRow(
           leading: AppIcon(
             isCurrent ? AppIcons.check : AppIcons.pin,
-            color: AppColors.primaryDark,
+            color: context.colors.onPrimarySoft,
           ),
           title: place.label,
           subtitle: [

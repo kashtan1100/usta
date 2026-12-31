@@ -18,7 +18,7 @@ class MessageBubble extends StatelessWidget {
     final side = message.fromMe ? Alignment.centerRight : Alignment.centerLeft;
 
     return switch (message) {
-      TextMessage(:final text) => _aside(side, _text(text, time)),
+      TextMessage(:final text) => _aside(side, _text(context, text, time)),
       PhotoMessage(:final photo) => Align(
         alignment: side,
         child: Semantics(
@@ -34,16 +34,16 @@ class MessageBubble extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: AppSpacing.xs,
         children: [
-          const AppIcon(
+          AppIcon(
             AppIcons.phone,
             size: 16,
-            color: AppColors.textSecondary,
+            color: context.colors.textSecondary,
           ),
           Flexible(
             child: Text(
               '${t('chat.callLog', {'duration': t.callDuration(duration)})}'
               ', $time',
-              style: AppText.small,
+              style: context.text.small,
             ),
           ),
         ],
@@ -62,13 +62,13 @@ class MessageBubble extends StatelessWidget {
     ),
   );
 
-  Widget _text(String text, String time) {
+  Widget _text(BuildContext context, String text, String time) {
     final fromMe = message.fromMe;
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: fromMe ? AppColors.primary : AppColors.surface,
+          color: fromMe ? context.colors.brand : context.colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Column(
@@ -77,14 +77,16 @@ class MessageBubble extends StatelessWidget {
             Text(
               text,
               style: fromMe
-                  ? AppText.input.copyWith(color: AppColors.surface)
-                  : AppText.input,
+                  ? context.text.input.copyWith(color: context.colors.onBrand)
+                  : context.text.input,
             ),
             Text(
               time,
               style: fromMe
-                  ? AppText.small.copyWith(color: AppColors.primaryLight)
-                  : AppText.small,
+                  ? context.text.small.copyWith(
+                      color: context.colors.onBrandSoft,
+                    )
+                  : context.text.small,
             ),
           ],
         ),

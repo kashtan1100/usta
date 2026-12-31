@@ -3,39 +3,80 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_text.dart';
 
-/// Тема для стандартных виджетов Flutter: диалогов, календаря, меню.
-/// Компоненты кита берут стили напрямую из AppColors и AppText.
+/// Две темы приложения. Меняют цвета, размеры и шрифт одни и те же.
+///
+/// Стандартным виджетам Flutter (меню, курсор, выделение) цвета даёт
+/// [ThemeData], компонентам кита и экранам: `context.colors`, `context.text`.
 abstract final class AppTheme {
-  static final ThemeData light = ThemeData(
-    fontFamily: AppText.family,
-    // Иначе в браузере и на компьютере кнопки и чипы становятся ниже.
-    visualDensity: VisualDensity.standard,
-    scaffoldBackgroundColor: AppColors.background,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primary,
-      onPrimary: AppColors.surface,
-      secondaryContainer: AppColors.primaryLight,
-      onSecondaryContainer: AppColors.primaryDark,
-      tertiary: AppColors.accent,
-      onTertiary: AppColors.onAccent,
-      error: AppColors.danger,
-      surface: AppColors.surface,
-      onSurface: AppColors.ink,
-      onSurfaceVariant: AppColors.textSecondary,
-    ),
-    textTheme: const TextTheme(
-      displaySmall: AppText.display,
-      headlineSmall: AppText.title,
-      titleLarge: AppText.section,
-      titleMedium: AppText.name,
-      titleSmall: AppText.label,
-      bodyLarge: AppText.input,
-      bodyMedium: AppText.body,
-      bodySmall: AppText.caption,
-      labelLarge: AppText.button,
-      labelMedium: AppText.small,
-      labelSmall: AppText.tiny,
-    ),
-  );
+  static final ThemeData light = _theme(Brightness.light, AppColors.light);
+  static final ThemeData dark = _theme(Brightness.dark, AppColors.dark);
+
+  static ThemeData _theme(Brightness brightness, AppColors colors) {
+    final text = AppText(colors);
+    return ThemeData(
+      fontFamily: AppText.family,
+      // Иначе в браузере и на компьютере кнопки и чипы становятся ниже.
+      visualDensity: VisualDensity.standard,
+      scaffoldBackgroundColor: colors.background,
+      colorScheme: ColorScheme.fromSeed(
+        brightness: brightness,
+        seedColor: AppColors.light.primary,
+        primary: colors.primary,
+        onPrimary: colors.onPrimary,
+        secondaryContainer: colors.primarySoft,
+        onSecondaryContainer: colors.onPrimarySoft,
+        tertiary: colors.accent,
+        onTertiary: colors.onAccent,
+        error: colors.danger,
+        onError: colors.surface,
+        surface: colors.surface,
+        onSurface: colors.ink,
+        onSurfaceVariant: colors.textSecondary,
+      ),
+      textTheme: TextTheme(
+        displaySmall: text.display,
+        headlineSmall: text.title,
+        titleLarge: text.section,
+        titleMedium: text.name,
+        titleSmall: text.label,
+        bodyLarge: text.input,
+        bodyMedium: text.body,
+        bodySmall: text.caption,
+        labelLarge: AppText.button,
+        labelMedium: text.small,
+        labelSmall: text.tiny,
+      ),
+      // Здесь, а не там, где открывают: иначе уже открытое осталось бы
+      // в прежней теме.
+      bottomSheetTheme: BottomSheetThemeData(
+        modalBackgroundColor: colors.background,
+      ),
+      popupMenuTheme: PopupMenuThemeData(color: colors.surface),
+      snackBarTheme: SnackBarThemeData(backgroundColor: colors.inverse),
+      extensions: [_AppStyle(colors, text)],
+    );
+  }
+}
+
+/// Цвета и тексты той темы, которая сейчас включена. Кто их взял,
+/// перерисуется сам, когда тему сменят.
+extension AppThemeContext on BuildContext {
+  AppColors get colors => _style.colors;
+  AppText get text => _style.text;
+
+  _AppStyle get _style => Theme.of(this).extension<_AppStyle>()!;
+}
+
+class _AppStyle extends ThemeExtension<_AppStyle> {
+  const _AppStyle(this.colors, this.text);
+
+  final AppColors colors;
+  final AppText text;
+
+  @override
+  _AppStyle copyWith() => this;
+
+  /// Тема меняется сразу, без перехода через серое.
+  @override
+  _AppStyle lerp(_AppStyle? other, double t) => t < 0.5 ? this : other ?? this;
 }

@@ -23,17 +23,17 @@ class RatingSummary extends StatelessWidget {
         spacing: AppSpacing.lg,
         children: [
           if (rating == null)
-            Text(t('rating.empty'), style: AppText.body)
+            Text(t('rating.empty'), style: context.text.body)
           else
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: AppSpacing.sm,
               children: [
                 const AppIcon(AppIcons.star, size: 28),
-                Text(t.rating(rating), style: AppText.display),
+                Text(t.rating(rating), style: context.text.display),
                 Text(
                   t('common.reviews', {'count': master.reviewsCount}),
-                  style: AppText.caption,
+                  style: context.text.caption,
                 ),
               ],
             ),
@@ -55,14 +55,14 @@ class RatingSummary extends StatelessWidget {
           if (stats.noAnswer > 0)
             Text(
               t('rating.noAnswerCount', {'count': stats.noAnswer}),
-              style: AppText.body,
+              style: context.text.body,
             ),
           if (stats.openDisputes > 0)
             Text(
               t('rating.disputesCount', {'count': stats.openDisputes}),
-              style: AppText.body,
+              style: context.text.body,
             ),
-          Text(t('rating.how'), style: AppText.caption),
+          Text(t('rating.how'), style: context.text.caption),
         ],
       ),
     );

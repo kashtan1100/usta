@@ -254,10 +254,10 @@ class _BookingPageState extends State<_BookingPage> {
           Text(
             '${t.fullDay(_booking.day)}, '
             '${_booking.window}',
-            style: AppText.section,
+            style: context.text.section,
           ),
           for (final hint in t.bookingHints(_booking))
-            Text(hint, style: AppText.body),
+            Text(hint, style: context.text.body),
         ],
       ),
     );
@@ -271,17 +271,17 @@ class _BookingPageState extends State<_BookingPage> {
       child: Column(
         spacing: AppSpacing.xxs,
         children: [
-          Text(t('booking.code'), style: AppText.name),
+          Text(t('booking.code'), style: context.text.name),
           Text(
             code,
             // Читать по цифрам, а не как число.
             semanticsLabel: code.split('').join(' '),
-            style: AppText.code,
+            style: context.text.code,
           ),
           Text(
             t('booking.codeWhy'),
             textAlign: TextAlign.center,
-            style: AppText.caption,
+            style: context.text.caption,
           ),
         ],
       ),
@@ -303,10 +303,10 @@ class _BookingPageState extends State<_BookingPage> {
         subtitle: t(toMe ? 'booking.client' : 'booking.master'),
         trailing: master == null
             ? null
-            : const AppIcon(
+            : AppIcon(
                 AppIcons.next,
                 size: 20,
-                color: AppColors.textSecondary,
+                color: context.colors.textSecondary,
               ),
       ),
     );
@@ -355,8 +355,8 @@ class _BookingPageState extends State<_BookingPage> {
   Widget _line(String label, String value) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: AppText.small),
-      Text(value, style: AppText.body),
+      Text(label, style: context.text.small),
+      Text(value, style: context.text.body),
     ],
   );
 }

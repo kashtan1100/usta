@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 const _max = 5;
@@ -20,7 +19,7 @@ class AppRating extends StatelessWidget {
       spacing: AppSpacing.xxs,
       children: [
         const AppIcon(AppIcons.star, size: 16),
-        Text(value, style: AppText.label),
+        Text(value, style: context.text.label),
       ],
     );
   }
@@ -44,7 +43,7 @@ class AppStars extends StatelessWidget {
             AppIcon(
               AppIcons.star,
               size: 16,
-              color: i <= value ? null : AppColors.track,
+              color: i <= value ? null : context.colors.starEmpty,
             ),
         ],
       ),
@@ -84,7 +83,7 @@ class AppStarsInput extends StatelessWidget {
                   child: AppIcon(
                     AppIcons.star,
                     size: 42,
-                    color: i <= value ? null : AppColors.track,
+                    color: i <= value ? null : context.colors.starEmpty,
                   ),
                 ),
               ),

@@ -58,17 +58,17 @@ class BookingPlace extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t('field.address'), style: AppText.small),
+                    Text(t('field.address'), style: context.text.small),
                     if (distance != null)
                       Text(
                         t('booking.fromMe', {'distance': t.distance(distance)}),
-                        style: AppText.label,
+                        style: context.text.label,
                       ),
                     Text(
                       booking.address.isEmpty
                           ? t('booking.addressLater')
                           : booking.address,
-                      style: AppText.body,
+                      style: context.text.body,
                     ),
                   ],
                 ),

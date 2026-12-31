@@ -36,7 +36,7 @@ class BookingCard extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.xxs,
             children: [
-              Text(t.bookingWhen(booking), style: AppText.stat),
+              Text(t.bookingWhen(booking), style: context.text.stat),
               AppStatusLabel(t.bookingStatus(booking), tone: booking.tone),
             ],
           ),
@@ -51,11 +51,11 @@ class BookingCard extends StatelessWidget {
             subtitleMaxLines: 2,
             trailing: review == null ? null : AppStars(review.stars),
           ),
-          if (note != null) Text(note, style: AppText.caption),
+          if (note != null) Text(note, style: context.text.caption),
           if (distance != null)
             Text(
               t('booking.fromMe', {'distance': t.distance(distance)}),
-              style: AppText.caption,
+              style: context.text.caption,
             ),
           if (booking.toMe && booking.isWaiting) BookingAnswer(booking),
         ],

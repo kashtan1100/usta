@@ -3,25 +3,29 @@ import 'package:flutter/material.dart';
 import '../../l10n/translations.dart';
 import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 enum AppIconButtonKind {
-  /// Белая: шапка экрана, поверх фото.
-  surface(AppColors.surface, AppColors.ink),
+  /// Цвет карточки: шапка экрана, поверх фото.
+  surface,
 
   /// Светлая бирюза: позвонить из чата.
-  secondary(AppColors.primaryLight, AppColors.primaryDark),
+  secondary,
 
   /// Бирюза: отправить сообщение.
-  primary(AppColors.primary, AppColors.surface),
+  primary,
 
   /// Цвет фона: на белой панели.
-  muted(AppColors.background, AppColors.ink);
+  muted;
 
-  const AppIconButtonKind(this.background, this.foreground);
-
-  final Color background;
-  final Color foreground;
+  /// Фон и то, что на нём.
+  (Color, Color) of(AppColors colors) => switch (this) {
+    surface => (colors.surface, colors.ink),
+    secondary => (colors.primarySoft, colors.onPrimarySoft),
+    primary => (colors.primary, colors.onPrimary),
+    muted => (colors.background, colors.ink),
+  };
 }
 
 /// Квадратная кнопка с иконкой, 44. [label] читает экранный диктор.
@@ -47,12 +51,13 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (background, foreground) = kind.of(context.colors);
     return IconButton(
       tooltip: label,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: kind.background,
-        disabledBackgroundColor: AppColors.track,
+        backgroundColor: background,
+        disabledBackgroundColor: context.colors.track,
         fixedSize: Size.square(size),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -63,8 +68,8 @@ class AppIconButton extends StatelessWidget {
       icon: AppIcon(
         icon,
         color: onPressed == null
-            ? AppColors.textSecondary
-            : color ?? kind.foreground,
+            ? context.colors.textSecondary
+            : color ?? foreground,
       ),
     );
   }

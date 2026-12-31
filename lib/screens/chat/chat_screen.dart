@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/chats.dart';
 import '../../models/master.dart';
@@ -14,8 +13,8 @@ class ChatScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: ChatView(
           chat: chats.withMaster(master),

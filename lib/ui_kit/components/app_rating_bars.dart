@@ -2,9 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Сколько каких оценок: пять строк с полосками, сверху «5».
@@ -32,11 +31,13 @@ class AppRatingBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final most = counts.values.fold(1, max);
     return Column(
-      children: [for (var stars = 5; stars >= 1; stars--) _row(stars, most)],
+      children: [
+        for (var stars = 5; stars >= 1; stars--) _row(context, stars, most),
+      ],
     );
   }
 
-  Widget _row(int stars, int most) {
+  Widget _row(BuildContext context, int stars, int most) {
     final count = counts[stars] ?? 0;
     final isSelected = stars == selected;
     return Semantics(
@@ -45,7 +46,7 @@ class AppRatingBars extends StatelessWidget {
       label: '${label(stars)}: $count',
       excludeSemantics: true,
       child: Material(
-        color: isSelected ? AppColors.primaryLight : AppColors.surface,
+        color: isSelected ? context.colors.primarySoft : context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.image),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -62,7 +63,7 @@ class AppRatingBars extends StatelessWidget {
                   // «1» уже остальных цифр, а полоски должны стоять ровно.
                   ConstrainedBox(
                     constraints: const BoxConstraints(minWidth: 12),
-                    child: Text('$stars', style: AppText.label),
+                    child: Text('$stars', style: context.text.label),
                   ),
                   const AppIcon(AppIcons.star, size: 16),
                   Expanded(
@@ -71,8 +72,8 @@ class AppRatingBars extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: count / most,
                         minHeight: 8,
-                        color: AppColors.primary,
-                        backgroundColor: AppColors.track,
+                        color: context.colors.primary,
+                        backgroundColor: context.colors.track,
                       ),
                     ),
                   ),
@@ -81,7 +82,7 @@ class AppRatingBars extends StatelessWidget {
                     child: Text(
                       '$count',
                       textAlign: TextAlign.end,
-                      style: AppText.caption,
+                      style: context.text.caption,
                     ),
                   ),
                 ],

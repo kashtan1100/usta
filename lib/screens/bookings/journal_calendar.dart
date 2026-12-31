@@ -127,7 +127,7 @@ class _JournalCalendarState extends State<JournalCalendar> {
           ),
         ],
         if (day != null) ...[
-          Text(t.fullDay(day), style: AppText.name),
+          Text(t.fullDay(day), style: context.text.name),
           for (final booking in days[day] ?? const <Booking>[])
             BookingCard(
               key: ValueKey('day ${booking.id}'),
@@ -135,7 +135,7 @@ class _JournalCalendarState extends State<JournalCalendar> {
               onTap: () => widget.onOpen(booking),
             ),
           if (days[day] == null)
-            Text(t('booking.dayEmpty'), style: AppText.caption),
+            Text(t('booking.dayEmpty'), style: context.text.caption),
         ],
       ],
     );

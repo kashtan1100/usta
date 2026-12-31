@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_button.dart';
 
 /// Вопрос перед действием, которое нельзя отменить: выйти, удалить.
@@ -19,7 +18,7 @@ Future<bool> showAppConfirm(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.colors.surface,
       insetPadding: const EdgeInsets.all(AppSpacing.page),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -35,9 +34,9 @@ Future<bool> showAppConfirm(
             children: [
               Semantics(
                 header: true,
-                child: Text(title, style: AppText.section),
+                child: Text(title, style: context.text.section),
               ),
-              Text(text, style: AppText.body),
+              Text(text, style: context.text.body),
               const SizedBox(height: AppSpacing.sm),
               AppButton(
                 label: confirmLabel,

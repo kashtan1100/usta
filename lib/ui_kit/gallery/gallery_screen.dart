@@ -7,7 +7,10 @@ import '../ui_kit.dart';
 ///
 /// Добавили компонент в кит: добавьте его и сюда.
 class GalleryScreen extends StatefulWidget {
-  const GalleryScreen({super.key});
+  const GalleryScreen({super.key, this.isDark = false, this.onDarkChanged});
+
+  final bool isDark;
+  final ValueChanged<bool>? onDarkChanged;
 
   @override
   State<GalleryScreen> createState() => _GalleryScreenState();
@@ -45,6 +48,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
         ).push(MaterialPageRoute<void>(builder: (_) => const _ExamplePage())),
       ),
       children: [
+        AppSwitchRow(
+          label: 'Тёмная тема',
+          value: widget.isDark,
+          onChanged: (dark) => widget.onDarkChanged?.call(dark),
+        ),
         _colors(),
         _texts(),
         _icons(),
@@ -60,45 +68,62 @@ class _GalleryScreenState extends State<GalleryScreen> {
     );
   }
 
+  /// Слева цвет светлой темы, справа тёмной.
   Widget _colors() {
-    const colors = {
-      'primary': AppColors.primary,
-      'primaryDark': AppColors.primaryDark,
-      'primaryLight': AppColors.primaryLight,
-      'accent': AppColors.accent,
-      'onAccent': AppColors.onAccent,
-      'ink': AppColors.ink,
-      'textSecondary': AppColors.textSecondary,
-      'background': AppColors.background,
-      'surface': AppColors.surface,
-      'danger': AppColors.danger,
-      'track': AppColors.track,
-      'switchOff': AppColors.switchOff,
-      'headerButton': AppColors.headerButton,
-      'favorite': AppColors.favorite,
-      'avatarBlue': AppColors.avatarBlue,
-      'avatarPlum': AppColors.avatarPlum,
+    final colors = <String, Color Function(AppColors)>{
+      'primary': (c) => c.primary,
+      'onPrimary': (c) => c.onPrimary,
+      'primarySoft': (c) => c.primarySoft,
+      'onPrimarySoft': (c) => c.onPrimarySoft,
+      'brand': (c) => c.brand,
+      'brandDark': (c) => c.brandDark,
+      'brandButton': (c) => c.brandButton,
+      'onBrand': (c) => c.onBrand,
+      'onBrandSoft': (c) => c.onBrandSoft,
+      'accent': (c) => c.accent,
+      'onAccent': (c) => c.onAccent,
+      'ink': (c) => c.ink,
+      'textSecondary': (c) => c.textSecondary,
+      'background': (c) => c.background,
+      'surface': (c) => c.surface,
+      'segment': (c) => c.segment,
+      'inverse': (c) => c.inverse,
+      'onInverse': (c) => c.onInverse,
+      'danger': (c) => c.danger,
+      'dangerFill': (c) => c.dangerFill,
+      'onDanger': (c) => c.onDanger,
+      'favorite': (c) => c.favorite,
+      'star': (c) => c.star,
+      'starEmpty': (c) => c.starEmpty,
+      'track': (c) => c.track,
+      'switchOff': (c) => c.switchOff,
+      'avatarBlue': (_) => AppColors.avatarBlue,
+      'avatarPlum': (_) => AppColors.avatarPlum,
+      'onAvatar': (_) => AppColors.onAvatar,
+      'photoLabel': (_) => AppColors.photoLabel,
+      'onPhotoLabel': (_) => AppColors.onPhotoLabel,
     };
     return AppSection(
       title: 'AppColors',
       child: AppGrid(
-        minItemWidth: 160,
-        minColumns: 2,
+        minItemWidth: 200,
+        minColumns: 1,
         children: [
           for (final MapEntry(key: name, value: color) in colors.entries)
             Row(
               spacing: AppSpacing.sm,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                    border: Border.all(color: AppColors.track),
+                for (final palette in [AppColors.light, AppColors.dark])
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color(palette),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: context.colors.track),
+                    ),
                   ),
-                ),
-                Expanded(child: Text(name, style: AppText.captionStrong)),
+                Expanded(child: Text(name, style: context.text.captionStrong)),
               ],
             ),
         ],
@@ -107,22 +132,22 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }
 
   Widget _texts() {
-    const styles = {
-      'display': AppText.display,
-      'code': AppText.code,
-      'title': AppText.title,
-      'section': AppText.section,
-      'stat': AppText.stat,
-      'name': AppText.name,
+    final styles = {
+      'display': context.text.display,
+      'code': context.text.code,
+      'title': context.text.title,
+      'section': context.text.section,
+      'stat': context.text.stat,
+      'name': context.text.name,
       'button': AppText.button,
-      'input': AppText.input,
-      'lead': AppText.lead,
-      'body': AppText.body,
-      'label': AppText.label,
-      'caption': AppText.caption,
-      'captionStrong': AppText.captionStrong,
-      'small': AppText.small,
-      'tiny': AppText.tiny,
+      'input': context.text.input,
+      'lead': context.text.lead,
+      'body': context.text.body,
+      'label': context.text.label,
+      'caption': context.text.caption,
+      'captionStrong': context.text.captionStrong,
+      'small': context.text.small,
+      'tiny': context.text.tiny,
     };
     return AppSection(
       title: 'AppText',
@@ -138,7 +163,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   '${style.fontSize!.round()}/'
                   '${(style.fontSize! * style.height!).round()}, '
                   '${style.fontWeight!.value}',
-                  style: AppText.small,
+                  style: context.text.small,
                 ),
               ],
             ),
@@ -161,11 +186,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
               children: [
                 AppIcon(
                   icon,
-                  color: icon == AppIcons.logo ? null : AppColors.primary,
+                  color: icon == AppIcons.logo ? null : context.colors.primary,
                 ),
                 Text(
                   icon.name,
-                  style: AppText.tiny,
+                  style: context.text.tiny,
                   textAlign: TextAlign.center,
                 ),
               ],

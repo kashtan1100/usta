@@ -12,22 +12,33 @@ import 'ui_kit/ui_kit.dart';
 /// ```
 void main() => runApp(const GalleryApp());
 
-class GalleryApp extends StatelessWidget {
+class GalleryApp extends StatefulWidget {
   const GalleryApp({super.key});
+
+  @override
+  State<GalleryApp> createState() => _GalleryAppState();
+}
+
+class _GalleryAppState extends State<GalleryApp> {
+  bool _isDark = false;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Usta UI kit',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: _isDark ? AppTheme.dark : AppTheme.light,
+      themeAnimationStyle: AnimationStyle.noAnimation,
       locale: const Locale('ru'),
       supportedLocales: Translations.supportedLocales,
       localizationsDelegates: const [
         Translations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
-      home: const GalleryScreen(),
+      home: GalleryScreen(
+        isDark: _isDark,
+        onDarkChanged: (dark) => setState(() => _isDark = dark),
+      ),
     );
   }
 }

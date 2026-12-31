@@ -8,19 +8,22 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MediaQuery(
-        data: MediaQueryData(padding: EdgeInsets.only(top: 40)),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: CoverScrollView(
-            coverHeight: 200,
-            child: SizedBox(height: 3000),
+      Theme(
+        data: AppTheme.light,
+        child: const MediaQuery(
+          data: MediaQueryData(padding: EdgeInsets.only(top: 40)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: CoverScrollView(
+              coverHeight: 200,
+              child: SizedBox(height: 3000),
+            ),
           ),
         ),
       ),
     );
     final strip = find.byWidgetPredicate(
-      (w) => w is ColoredBox && w.color == AppColors.surface,
+      (w) => w is ColoredBox && w.color == AppColors.light.surface,
     );
     expect(strip, findsNothing);
 

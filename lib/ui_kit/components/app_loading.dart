@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
+import '../foundation/app_theme.dart';
 
 /// Ждём ответа, показать пока нечего. На кнопке: `AppButton(loading: true)`.
 class AppLoading extends StatelessWidget {
@@ -17,7 +17,7 @@ class AppLoading extends StatelessWidget {
         dimension: 36,
         child: CircularProgressIndicator(
           strokeWidth: 3,
-          color: AppColors.primary,
+          color: context.colors.primary,
           semanticsLabel: label,
         ),
       ),

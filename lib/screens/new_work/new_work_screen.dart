@@ -166,7 +166,7 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
           children: [
             Text(
               t('field.collection'),
-              style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+              style: context.text.caption.copyWith(fontWeight: FontWeight.w500),
             ),
             Wrap(
               spacing: AppSpacing.sm,

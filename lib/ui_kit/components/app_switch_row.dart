@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Строка с переключателем. Нажимается вся строка.
 class AppSwitchRow extends StatelessWidget {
@@ -22,7 +21,7 @@ class AppSwitchRow extends StatelessWidget {
     return Semantics(
       toggled: value,
       child: Material(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -32,7 +31,7 @@ class AppSwitchRow extends StatelessWidget {
             child: Row(
               spacing: AppSpacing.lg,
               children: [
-                Expanded(child: Text(label, style: AppText.input)),
+                Expanded(child: Text(label, style: context.text.input)),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   width: 52,
@@ -42,14 +41,16 @@ class AppSwitchRow extends StatelessWidget {
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   decoration: BoxDecoration(
-                    color: value ? AppColors.primary : AppColors.switchOff,
+                    color: value
+                        ? context.colors.primary
+                        : context.colors.switchOff,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const SizedBox.square(
+                  child: SizedBox.square(
                     dimension: 26,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.colors.onPrimary,
                         shape: BoxShape.circle,
                       ),
                     ),

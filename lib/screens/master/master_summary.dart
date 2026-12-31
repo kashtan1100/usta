@@ -50,11 +50,11 @@ class MasterSummary extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(master.name, style: AppText.title),
+                  Text(master.name, style: context.text.title),
                   Text(
                     t.masterInfo(master),
-                    style: AppText.body.copyWith(
-                      color: AppColors.textSecondary,
+                    style: context.text.body.copyWith(
+                      color: context.colors.textSecondary,
                     ),
                   ),
                   if (!isOwn) _Distance(master),
@@ -68,7 +68,8 @@ class MasterSummary extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [for (final stat in stats) Expanded(child: stat)],
         ),
-        if (master.about.isNotEmpty) Text(master.about, style: AppText.body),
+        if (master.about.isNotEmpty)
+          Text(master.about, style: context.text.body),
         Row(
           spacing: AppSpacing.md,
           children: [
@@ -120,7 +121,7 @@ class _Distance extends StatelessWidget {
           'distance': t.distance(distance),
           'place': place!.label,
         }),
-        style: AppText.caption,
+        style: context.text.caption,
       );
     },
   );

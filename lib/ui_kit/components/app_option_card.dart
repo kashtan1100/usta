@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Крупный вариант выбора: «Я клиент» или «Я мастер».
@@ -32,13 +31,13 @@ class AppOptionCard extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: AppColors.surface,
+        color: context.colors.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(
             width: 2,
-            color: selected ? AppColors.primary : AppColors.surface,
+            color: selected ? context.colors.primary : context.colors.surface,
           ),
         ),
         child: InkWell(
@@ -53,21 +52,25 @@ class AppOptionCard extends StatelessWidget {
                   height: 56,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: accent ? AppColors.accent : AppColors.primaryLight,
+                    color: accent
+                        ? context.colors.accent
+                        : context.colors.primarySoft,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: AppIcon(
                     icon,
                     size: 28,
-                    color: accent ? AppColors.onAccent : AppColors.primaryDark,
+                    color: accent
+                        ? context.colors.onAccent
+                        : context.colors.onPrimarySoft,
                   ),
                 ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: AppText.stat),
-                      Text(subtitle, style: AppText.caption),
+                      Text(title, style: context.text.stat),
+                      Text(subtitle, style: context.text.caption),
                     ],
                   ),
                 ),
@@ -77,15 +80,15 @@ class AppOptionCard extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: selected
-                        ? AppColors.primary
-                        : AppColors.primaryLight,
+                        ? context.colors.primary
+                        : context.colors.primarySoft,
                     shape: BoxShape.circle,
                   ),
                   child: selected
-                      ? const AppIcon(
+                      ? AppIcon(
                           AppIcons.check,
                           size: 18,
-                          color: AppColors.surface,
+                          color: context.colors.onPrimary,
                         )
                       : null,
                 ),

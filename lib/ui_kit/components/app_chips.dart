@@ -3,9 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../l10n/translations.dart';
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Чип выбора: фильтр, день, профессия.
@@ -35,12 +34,13 @@ class AppChip extends StatelessWidget {
       child: FilledButton(
         onPressed: onTap,
         style: _chipStyle(
+          context,
           background: selected
-              ? AppColors.ink
+              ? context.colors.inverse
               : muted
-              ? AppColors.background
-              : AppColors.surface,
-          foreground: selected ? AppColors.surface : AppColors.ink,
+              ? context.colors.background
+              : context.colors.surface,
+          foreground: selected ? context.colors.onInverse : context.colors.ink,
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
         child: Text(label),
@@ -61,8 +61,9 @@ class AppFilterChip extends StatelessWidget {
     return FilledButton(
       onPressed: onRemove,
       style: _chipStyle(
-        background: AppColors.primaryLight,
-        foreground: AppColors.primaryDark,
+        context,
+        background: context.colors.primarySoft,
+        foreground: context.colors.onPrimarySoft,
         padding: const EdgeInsets.only(left: 14, right: 10),
       ),
       child: Row(
@@ -75,7 +76,11 @@ class AppFilterChip extends StatelessWidget {
               semanticsLabel: context.t('search.removeFilter', {'name': label}),
             ),
           ),
-          const AppIcon(AppIcons.close, size: 18, color: AppColors.primaryDark),
+          AppIcon(
+            AppIcons.close,
+            size: 18,
+            color: context.colors.onPrimarySoft,
+          ),
         ],
       ),
     );
@@ -105,18 +110,19 @@ class AppChipRow extends StatelessWidget {
   }
 }
 
-ButtonStyle _chipStyle({
+ButtonStyle _chipStyle(
+  BuildContext context, {
   required Color background,
   required Color foreground,
   required EdgeInsets padding,
 }) => FilledButton.styleFrom(
   backgroundColor: background,
   foregroundColor: foreground,
-  disabledBackgroundColor: AppColors.track,
-  disabledForegroundColor: AppColors.textSecondary,
+  disabledBackgroundColor: context.colors.track,
+  disabledForegroundColor: context.colors.textSecondary,
   minimumSize: const Size(0, AppSizes.touch),
   padding: padding,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   shape: const StadiumBorder(),
-  textStyle: AppText.captionStrong,
+  textStyle: context.text.captionStrong,
 );

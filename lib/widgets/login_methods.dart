@@ -91,7 +91,7 @@ class _LoginMethodsState extends State<LoginMethods> {
     return AppCard(
       onTap: value != null || isOff ? null : () => _connect(provider),
       child: AppListRow(
-        leading: AppIcon(provider.icon, color: AppColors.textSecondary),
+        leading: AppIcon(provider.icon, color: context.colors.textSecondary),
         title: t(provider.labelKey),
         subtitle: switch (value) {
           _? when provider == LoginProvider.phone => t.phone(value),
@@ -103,7 +103,7 @@ class _LoginMethodsState extends State<LoginMethods> {
             : AppIcon(
                 value == null ? AppIcons.plus : AppIcons.check,
                 size: 20,
-                color: AppColors.primary,
+                color: context.colors.primary,
               ),
       ),
     );

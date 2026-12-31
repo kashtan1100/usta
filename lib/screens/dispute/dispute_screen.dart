@@ -63,7 +63,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
         onPressed: _send,
       ),
       children: [
-        Text(t('dispute.hint'), style: AppText.lead),
+        Text(t('dispute.hint'), style: context.text.lead),
         AppTextField(
           label: t('dispute.reason'),
           controller: _reason,
@@ -74,7 +74,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
           inputFormatters: [LengthLimitingTextInputFormatter(1000)],
           onChanged: (_) => setState(() => _showError = false),
         ),
-        Text(t('dispute.warning'), style: AppText.caption),
+        Text(t('dispute.warning'), style: context.text.caption),
       ],
     );
   }

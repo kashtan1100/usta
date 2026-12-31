@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Переключение между вкладками: «Мастера» и «Работы».
 class AppSegmented extends StatelessWidget {
@@ -24,7 +23,7 @@ class AppSegmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight,
+        color: context.colors.primarySoft,
         borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Row(
@@ -38,15 +37,15 @@ class AppSegmented extends StatelessWidget {
                   onPressed: () => onChanged(index),
                   style: FilledButton.styleFrom(
                     backgroundColor: index == selected
-                        ? AppColors.surface
-                        : AppColors.primaryLight,
+                        ? context.colors.segment
+                        : context.colors.primarySoft,
                     foregroundColor: index == selected
-                        ? AppColors.ink
-                        : AppColors.primaryDark,
+                        ? context.colors.ink
+                        : context.colors.onPrimarySoft,
                     minimumSize: const Size(0, AppSizes.touch),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    textStyle: AppText.label,
+                    textStyle: context.text.label,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadius.image),
                     ),

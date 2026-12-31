@@ -3,10 +3,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../l10n/translations.dart';
-import '../foundation/app_colors.dart';
 import '../foundation/app_map_tiles.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 import 'app_icon_button.dart';
 
@@ -21,12 +20,8 @@ class AppMapMarker {
   });
 
   /// Булавка: на точку показывает её нижний конец.
-  AppMapMarker.pin(this.point, {Color color = AppColors.primary})
-    // Под остриём в рисунке пусто, поэтому чуть ниже.
-    : child = Transform.translate(
-        offset: const Offset(0, 5),
-        child: AppIcon(AppIcons.pinFilled, size: 40, color: color),
-      ),
+  const AppMapMarker.pin(this.point)
+    : child = const _Pin(),
       size = 40,
       isPin = true;
 
@@ -36,7 +31,19 @@ class AppMapMarker {
   final bool isPin;
 }
 
-/// Карта. Занимает всё место, которое дали.
+class _Pin extends StatelessWidget {
+  const _Pin();
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+    // Под остриём в рисунке пусто, поэтому чуть ниже.
+    offset: const Offset(0, 5),
+    child: AppIcon(AppIcons.pinFilled, size: 40, color: context.colors.primary),
+  );
+}
+
+/// Карта. Занимает всё место, которое дали. Плитки приходят светлые,
+/// в тёмной теме перекрашиваются здесь же.
 ///
 /// С [interactive] false это просто картинка: внутри карточек и форм, чтобы
 /// не мешала прокрутке. Двигать карту из кода: [controller].
@@ -156,6 +163,7 @@ class _AppMapState extends State<AppMap> {
     final area = widget.area;
     final fit = widget.fit;
     final onTap = widget.onTap;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: widget.label,
       container: true,
@@ -180,7 +188,7 @@ class _AppMapState extends State<AppMap> {
                         ),
                   minZoom: 4,
                   maxZoom: AppMapTiles.maxZoom,
-                  backgroundColor: AppColors.track,
+                  backgroundColor: context.colors.track,
                   cameraConstraint: const CameraConstraint.containLatitude(),
                   interactionOptions: InteractionOptions(
                     // Повёрнутая карта только путает.
@@ -202,6 +210,9 @@ class _AppMapState extends State<AppMap> {
                     tileProvider: _tiles,
                     maxNativeZoom: AppMapTiles.maxZoom.toInt(),
                     errorTileCallback: _onTileError,
+                    // Меняем именно это: с новым ключом или обёрткой слой
+                    // начался бы заново, а источник у него уже закрыт.
+                    tileBuilder: isDark ? _darkTile : null,
                     evictErrorTileStrategy:
                         EvictErrorTileStrategy.notVisibleRespectMargin,
                   ),
@@ -212,8 +223,8 @@ class _AppMapState extends State<AppMap> {
                           point: area,
                           radius: 1000,
                           useRadiusInMeter: true,
-                          color: AppColors.primary.withValues(alpha: 0.18),
-                          borderColor: AppColors.primary,
+                          color: context.colors.primary.withValues(alpha: 0.18),
+                          borderColor: context.colors.primary,
                           borderStrokeWidth: 2,
                         ),
                       ],
@@ -237,16 +248,16 @@ class _AppMapState extends State<AppMap> {
             ),
           ),
           if (widget.centerPin)
-            const Positioned.fill(
+            Positioned.fill(
               child: IgnorePointer(
                 child: Center(
                   // Нижний конец булавки ровно посередине.
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: 36),
+                    padding: const EdgeInsets.only(bottom: 36),
                     child: AppIcon(
                       AppIcons.pinFilled,
                       size: 48,
-                      color: AppColors.primary,
+                      color: context.colors.primary,
                     ),
                   ),
                 ),
@@ -289,12 +300,24 @@ class _AppMapState extends State<AppMap> {
     );
   }
 
+  /// Светлое становится тёмным, цвета остаются собой, но бледнее: парк
+  /// зелёный, вода синяя, а булавки и аватары заметнее всего.
+  static Widget _darkTile(BuildContext _, Widget tile, TileImage _) =>
+      ColorFiltered(colorFilter: _darkTiles, child: tile);
+
+  static const _darkTiles = ColorFilter.matrix(<double>[
+    ...[0.07, -0.66, -0.07, 0, 192],
+    ...[-0.20, -0.39, -0.07, 0, 200],
+    ...[-0.20, -0.66, 0.20, 0, 202],
+    ...[0, 0, 0, 1, 0],
+  ]);
+
   Widget _failure(String text) => Center(
     child: Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Row(
@@ -304,7 +327,7 @@ class _AppMapState extends State<AppMap> {
           Flexible(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              child: Text(text, style: AppText.small),
+              child: Text(text, style: context.text.small),
             ),
           ),
           if (widget.interactive)
@@ -313,7 +336,7 @@ class _AppMapState extends State<AppMap> {
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, AppSizes.touch),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                textStyle: AppText.captionStrong,
+                textStyle: context.text.captionStrong,
               ),
               child: Text(context.t('common.retry')),
             ),
@@ -325,11 +348,11 @@ class _AppMapState extends State<AppMap> {
   Widget _attribution() {
     final text = Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      color: AppColors.surface.withValues(alpha: 0.85),
+      color: context.colors.surface.withValues(alpha: 0.85),
       child: Text(
         AppMapTiles.attribution,
         textScaler: TextScaler.noScaling,
-        style: AppText.small,
+        style: context.text.small,
       ),
     );
     final onTap = widget.onAttribution;

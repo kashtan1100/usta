@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/bookings.dart';
 import '../../data/catalog.dart';
@@ -108,10 +107,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!didPop) _show(HomeMenuItem.home);
       },
       child: LiveBookings(
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
+        child: AnnotatedRegion(
           value: showHeader
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark,
+              ? AppSystemBars.header(context)
+              : AppSystemBars.of(context),
           child: Scaffold(
             body: Column(
               children: [
@@ -174,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 24),
             Semantics(
               header: true,
-              child: Text(context.t('home.nearby'), style: AppText.title),
+              child: Text(context.t('home.nearby'), style: context.text.title),
             ),
             const SizedBox(height: AppSpacing.lg),
             CatalogView(

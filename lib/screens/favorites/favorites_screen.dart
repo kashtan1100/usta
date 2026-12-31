@@ -60,7 +60,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text(context.t('nav.favorites'), style: AppText.display),
+              child: Text(
+                context.t('nav.favorites'),
+                style: context.text.display,
+              ),
             ),
             _content(),
           ],

@@ -61,14 +61,14 @@ class PointField extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(14),
               child: AppListRow(
-                leading: const AppIcon(AppIcons.pin, color: AppColors.primary),
+                leading: AppIcon(AppIcons.pin, color: context.colors.primary),
                 title: t(point == null ? 'place.noPoint' : 'place.changePoint'),
                 subtitle: hint,
                 trailing: point == null
-                    ? const AppIcon(
+                    ? AppIcon(
                         AppIcons.next,
                         size: 20,
-                        color: AppColors.textSecondary,
+                        color: context.colors.textSecondary,
                       )
                     : AppIconButton(
                         icon: AppIcons.close,

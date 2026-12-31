@@ -124,7 +124,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               child: Text(
                 t('review.question'),
                 textAlign: TextAlign.center,
-                style: AppText.section,
+                style: context.text.section,
               ),
             ),
             AppStarsInput(

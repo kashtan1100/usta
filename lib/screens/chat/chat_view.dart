@@ -114,7 +114,7 @@ class _ChatViewState extends State<ChatView> {
             !DateUtils.isSameDay(messages[index - 1].time, message.time))
           Text(
             t.day(message.time, now: now),
-            style: AppText.small,
+            style: context.text.small,
             textAlign: TextAlign.center,
           ),
         MessageBubble(message),
@@ -187,7 +187,7 @@ class _Header extends StatelessWidget {
     final t = context.t;
     final master = chat.master;
     return Material(
-      color: AppColors.surface,
+      color: context.colors.surface,
       child: Padding(
         padding: EdgeInsets.only(
           top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
@@ -206,7 +206,7 @@ class _Header extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(master.name, style: AppText.name),
+                      child: Text(master.name, style: context.text.name),
                     ),
                     ListenableBuilder(
                       listenable: calls,
@@ -220,7 +220,7 @@ class _Header extends StatelessWidget {
                                 ...t.masterTrades(master),
                                 if (master.online) t('chat.online'),
                               ].join(', '),
-                        style: AppText.small,
+                        style: context.text.small,
                       ),
                     ),
                   ],

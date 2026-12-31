@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -79,8 +78,8 @@ class _PointScreenState extends State<PointScreen> {
       label: t('map.pick'),
       onPressed: point == null ? null : () => Navigator.of(context).pop(point),
     );
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: Stack(
           children: [
@@ -115,11 +114,13 @@ class _PointScreenState extends State<PointScreen> {
             spacing: AppSpacing.lg,
             children: [
               if (problem == null)
-                Text(t('map.move'), style: AppText.caption)
+                Text(t('map.move'), style: context.text.caption)
               else
                 Text(
                   t(problem.textKey),
-                  style: AppText.caption.copyWith(color: AppColors.danger),
+                  style: context.text.caption.copyWith(
+                    color: context.colors.danger,
+                  ),
                 ),
               // На телефоне две подписи рядом не помещаются, а на боку мало
               // места в высоту.

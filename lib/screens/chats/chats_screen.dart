@@ -82,7 +82,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text(t('nav.chats'), style: AppText.display),
+              child: Text(t('nav.chats'), style: context.text.display),
             ),
             const SizedBox(height: AppSpacing.xl),
             if (list.isEmpty)
@@ -149,7 +149,7 @@ class _ChatRow extends StatelessWidget {
           children: [
             Text(
               t.shortDate(last.time, now: DateTime.now()),
-              style: AppText.small,
+              style: context.text.small,
             ),
             if (chat.unread > 0)
               Semantics(

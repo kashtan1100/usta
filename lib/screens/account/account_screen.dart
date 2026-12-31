@@ -9,6 +9,7 @@ import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
 import '../../widgets/login_methods.dart';
+import '../../widgets/theme_chooser.dart';
 import '../login/phone_screen.dart';
 import '../master_form/master_form_screen.dart';
 import '../profile/profile_screen.dart';
@@ -86,6 +87,7 @@ class _AccountScreenState extends State<AccountScreen> {
         title: t('account.guest'),
         hint: t('account.guestHint'),
       ),
+      const ThemeChooser(),
       const AccountActions(),
     ],
   );
@@ -111,7 +113,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
       children: [
         if (isMaster)
-          Text(t('account.masterHint'), style: AppText.lead)
+          Text(t('account.masterHint'), style: context.text.lead)
         else
           AppTextField(
             label: t('account.name'),
@@ -123,6 +125,7 @@ class _AccountScreenState extends State<AccountScreen> {
             onChanged: (_) => setState(() => _showError = false),
           ),
         const LoginMethods(),
+        const ThemeChooser(),
         const AccountActions(),
       ],
     );

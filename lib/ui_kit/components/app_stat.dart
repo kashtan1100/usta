@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Показатель: крупное значение и подпись под ним.
 class AppStat extends StatelessWidget {
@@ -15,8 +15,8 @@ class AppStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Text(value, style: AppText.stat),
-        Text(label, style: AppText.small),
+        Text(value, style: context.text.stat),
+        Text(label, style: context.text.small),
       ],
     );
   }

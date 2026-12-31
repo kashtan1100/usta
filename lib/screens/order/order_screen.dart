@@ -248,7 +248,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 inputFormatters: [LengthLimitingTextInputFormatter(80)],
                 onChanged: (_) => setState(() {}),
               ),
-              Text(t('booking.nameHint'), style: AppText.caption),
+              Text(t('booking.nameHint'), style: context.text.caption),
             ],
           ),
         _where(),
@@ -281,9 +281,9 @@ class _OrderScreenState extends State<OrderScreen> {
             label: t('field.address'),
             child: AppCard(
               child: AppListRow(
-                leading: const AppIcon(
+                leading: AppIcon(
                   AppIcons.pin,
-                  color: AppColors.primaryDark,
+                  color: context.colors.onPrimarySoft,
                 ),
                 title: place.label,
                 subtitle: place.title.isEmpty
@@ -293,7 +293,7 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ),
           ),
-        Text(t('order.addressHint'), style: AppText.caption),
+        Text(t('order.addressHint'), style: context.text.caption),
         AppButton(
           label: t(place == null ? 'order.pickPlace' : 'order.changePlace'),
           icon: AppIcons.pin,
@@ -377,7 +377,7 @@ class _OrderScreenState extends State<OrderScreen> {
               Text(
                 '${t('booking.answerBy', {'time': t.deadline(slots.answerBy(day, hour))})}. '
                 '${t('booking.answerByHint')}.',
-                style: AppText.caption,
+                style: context.text.caption,
               ),
           ],
         ),

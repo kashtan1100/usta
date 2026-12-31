@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_layout.dart';
 import '../foundation/app_sizes.dart';
+import '../foundation/app_theme.dart';
 import 'app_content.dart';
 
 /// Белая панель внизу экрана, обычно с одной главной кнопкой.
@@ -15,7 +15,7 @@ class AppBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: context.colors.surface,
       child: SafeArea(
         top: false,
         left: false,

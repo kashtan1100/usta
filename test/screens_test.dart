@@ -44,7 +44,7 @@ import 'package:usta/widgets/master_row.dart';
 
 import 'fake_server.dart';
 
-/// Открывает экраны на разных размерах. Если что-то не поместилось,
+/// Открывает экраны на разных размерах, в светлой и тёмной теме. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
 void main() {
   const screens = {
@@ -71,6 +71,10 @@ void main() {
       bottom: insets.bottom,
     );
     tester.platformDispatcher.textScaleFactorTestValue = scale;
+    // Обе темы без лишних повторов: крупный шрифт проверяем в тёмной.
+    tester.platformDispatcher.platformBrightnessTestValue = scale == 1
+        ? Brightness.light
+        : Brightness.dark;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     rootBundle.clear();

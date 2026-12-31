@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/api.dart';
 import '../../data/session.dart';
@@ -80,8 +79,8 @@ class _RoleScreenState extends State<RoleScreen> {
       onPressed: _continue,
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: isDesktop ? _desktop(button) : _phone(),
         bottomNavigationBar: isDesktop ? null : AppBottomBar(child: button),
@@ -98,7 +97,10 @@ class _RoleScreenState extends State<RoleScreen> {
         children: [
           Stack(
             children: [
-              AppImage(_cover, height: coverHeight, radius: 0),
+              AnnotatedRegion(
+                value: AppSystemBars.photo(context),
+                child: AppImage(_cover, height: coverHeight, radius: 0),
+              ),
               if (Navigator.of(context).canPop()) _backButton(),
             ],
           ),
@@ -157,10 +159,10 @@ class _RoleScreenState extends State<RoleScreen> {
       children: [
         Semantics(
           header: true,
-          child: Text(t('role.title'), style: AppText.display),
+          child: Text(t('role.title'), style: context.text.display),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text(t('role.hint'), style: AppText.lead),
+        Text(t('role.hint'), style: context.text.lead),
         const SizedBox(height: AppSpacing.xl),
         AppOptionCard(
           icon: AppIcons.profile,

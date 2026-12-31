@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Часть формы, которая не поле ввода: подпись как у `AppTextField`,
 /// под ней чипы, фото или звёзды и текст ошибки.
@@ -27,7 +26,7 @@ class AppField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+          style: context.text.caption.copyWith(fontWeight: FontWeight.w500),
         ),
         child,
         if (errorText != null) AppErrorText(errorText),
@@ -47,7 +46,7 @@ class AppErrorText extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     textAlign: textAlign,
-    style: AppText.small.copyWith(color: AppColors.danger),
+    style: context.text.small.copyWith(color: context.colors.danger),
   );
 }
 

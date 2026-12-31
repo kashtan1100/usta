@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
+import '../foundation/app_theme.dart';
 
 /// Белая карточка. С [onTap] нажимается целиком.
 /// [selected]: бирюзовая, открытая сейчас строка списка.
@@ -22,7 +22,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.primaryLight : AppColors.surface,
+      color: selected ? context.colors.primarySoft : context.colors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

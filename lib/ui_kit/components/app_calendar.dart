@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_card.dart';
 import 'app_icon.dart';
 import 'app_icon_button.dart';
@@ -90,7 +89,7 @@ class _AppCalendarState extends State<AppCalendar> {
                   child: Text(
                     t.month(_month),
                     textAlign: TextAlign.center,
-                    style: AppText.label,
+                    style: context.text.label,
                   ),
                 ),
               ),
@@ -107,7 +106,7 @@ class _AppCalendarState extends State<AppCalendar> {
                       t.weekdayShort(weekday),
                       textAlign: TextAlign.center,
                       maxLines: 1,
-                      style: AppText.small,
+                      style: context.text.small,
                     ),
                   ),
               ],
@@ -158,10 +157,10 @@ class _AppCalendarState extends State<AppCalendar> {
     final selected = inRange && widget.isSelected(day);
     final marked = inRange && (widget.isMarked?.call(day) ?? false);
     final color = selected
-        ? AppColors.surface
+        ? context.colors.onInverse
         : enabled
-        ? AppColors.ink
-        : AppColors.switchOff;
+        ? context.colors.ink
+        : context.colors.switchOff;
 
     return Semantics(
       label: context.t.fullDay(day),
@@ -180,23 +179,23 @@ class _AppCalendarState extends State<AppCalendar> {
             alignment: Alignment.center,
             children: [
               if (day == widget.today && !selected)
-                const SizedBox.square(
+                SizedBox.square(
                   dimension: 38,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border.fromBorderSide(
-                        BorderSide(color: AppColors.primary, width: 1.5),
+                        BorderSide(color: context.colors.primary, width: 1.5),
                       ),
                       shape: BoxShape.circle,
                     ),
                   ),
                 ),
               if (selected)
-                const SizedBox.square(
+                SizedBox.square(
                   dimension: 38,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.ink,
+                      color: context.colors.inverse,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -204,17 +203,17 @@ class _AppCalendarState extends State<AppCalendar> {
               Text(
                 '${day.day}',
                 style: enabled || selected
-                    ? AppText.label.copyWith(color: color)
-                    : AppText.body.copyWith(color: color),
+                    ? context.text.label.copyWith(color: color)
+                    : context.text.body.copyWith(color: color),
               ),
               if (marked)
-                const Positioned(
+                Positioned(
                   bottom: 3,
                   child: SizedBox.square(
                     dimension: 5,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),

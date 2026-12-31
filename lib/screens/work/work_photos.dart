@@ -18,7 +18,7 @@ class WorkPhotos extends StatelessWidget {
     if (before == null) return AppImage(work.image, height: height, radius: 0);
 
     return ColoredBox(
-      color: AppColors.surface,
+      color: context.colors.surface,
       child: Row(
         spacing: AppSpacing.xxs,
         children: [

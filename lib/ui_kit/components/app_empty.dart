@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Пустой экран или список: иконка, что случилось и что делать дальше.
@@ -31,11 +30,13 @@ class AppEmpty extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpacing.sm,
         children: [
-          AppIcon(icon, size: 42, color: AppColors.textSecondary),
-          Text(title, style: AppText.section, textAlign: TextAlign.center),
+          AppIcon(icon, size: 42, color: context.colors.textSecondary),
+          Text(title, style: context.text.section, textAlign: TextAlign.center),
           Text(
             hint,
-            style: AppText.body.copyWith(color: AppColors.textSecondary),
+            style: context.text.body.copyWith(
+              color: context.colors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
           if (action != null)

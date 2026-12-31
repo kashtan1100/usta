@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
 import '../../data/session.dart';
@@ -53,8 +52,8 @@ class _MasterPage extends StatelessWidget {
             ),
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+    return AnnotatedRegion(
+      value: AppSystemBars.of(context),
       child: Scaffold(
         body: isDesktop
             ? SingleChildScrollView(child: _desktop(context, requestButton))
@@ -84,7 +83,7 @@ class _MasterPage extends StatelessWidget {
             child: AppImage(master.cover, height: coverHeight, radius: 0),
           ),
           ColoredBox(
-            color: AppColors.surface,
+            color: context.colors.surface,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: AppContent(child: MasterSummary(master: master)),

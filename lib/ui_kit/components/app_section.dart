@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../foundation/app_colors.dart';
 import '../foundation/app_sizes.dart';
-import '../foundation/app_text.dart';
+import '../foundation/app_theme.dart';
 
 /// Раздел экрана: заголовок, ссылка справа и содержимое.
 class AppSection extends StatelessWidget {
@@ -38,13 +37,15 @@ class AppSection extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(title, style: AppText.section),
+                child: Text(title, style: context.text.section),
               ),
             ),
             if (count != null)
               Text(
                 '$count',
-                style: AppText.body.copyWith(color: AppColors.textSecondary),
+                style: context.text.body.copyWith(
+                  color: context.colors.textSecondary,
+                ),
               ),
             if (actionLabel != null)
               InkWell(
@@ -57,7 +58,9 @@ class AppSection extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: Text(
                     actionLabel,
-                    style: AppText.label.copyWith(color: AppColors.primary),
+                    style: context.text.label.copyWith(
+                      color: context.colors.primary,
+                    ),
                   ),
                 ),
               ),

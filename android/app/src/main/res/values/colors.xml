@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Фон до первого экрана: AppColors.light.background. -->
+    <color name="background">#F4F5F1</color>
+</resources>

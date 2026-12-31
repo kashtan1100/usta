@@ -102,7 +102,7 @@ class _MastersMapState extends State<MastersMap> {
                                       : t('search.notOnMap', {
                                           'count': missing,
                                         }),
-                                  style: AppText.caption,
+                                  style: context.text.caption,
                                 ),
                               ),
                           ] else
@@ -153,7 +153,9 @@ class _Marker extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: selected ? AppColors.primary : AppColors.surface,
+                color: selected
+                    ? context.colors.primary
+                    : context.colors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.control),
               ),
               child: MasterAvatar(masters.first, size: selected ? 48 : 42),

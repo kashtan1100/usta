@@ -32,8 +32,8 @@ class WorkCard extends StatelessWidget {
           children: [
             AppImage(work.image, height: photoHeight),
             const SizedBox(height: AppSpacing.sm),
-            Text(work.title, style: AppText.label),
-            Text('${t.term(work.term)}, $price', style: AppText.caption),
+            Text(work.title, style: context.text.label),
+            Text('${t.term(work.term)}, $price', style: context.text.caption),
           ],
         ),
       ),
