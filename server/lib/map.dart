@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -98,37 +101,81 @@ Future<http.Response> _load(
 }
 
 /// Большой экран просит десятки картинок сразу, а Яндекс на слишком частые
-/// запросы отвечает 429, и на карте остаются дыры. Поэтому не больше
-/// [_perSecond] запросов в секунду, лишние ждут очереди.
+/// запросы отвечает 429, и на карте остаются дыры. Бесплатно он разрешает
+/// 30 запросов в секунду, берём с запасом [_perSecond]. Одновременно открыто
+/// не больше [_maxOpen], лишние ждут очереди. После 429 пробуем ещё раз.
+/// Предел: https://yandex.ru/maps-api/docs/tiles-api/index.html
 class _Paced {
   _Paced(this._client);
 
   static const _perSecond = 25;
+  static const _maxOpen = 10;
   static const _second = Duration(seconds: 1);
+
+  /// Сколько ждать после каждого отказа 429. Кончились: отдаём отказ.
+  static const _pauses = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
+  /// На один запрос и на картинку целиком, вместе с очередью и паузами.
+  static const _requestLimit = Duration(seconds: 10);
+  static const _totalLimit = Duration(seconds: 20);
 
   final http.Client _client;
 
   /// Когда ушли последние запросы, включая тех, кто ещё ждёт.
   final _starts = <DateTime>[];
 
+  int _open = 0;
+  final _queue = Queue<Completer<void>>();
+
   Future<http.Response> get(Uri url) async {
-    for (var attempt = 1; ; attempt++) {
-      await _turn();
-      final response = await _client
-          .get(url)
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode != 429 || attempt == 3) return response;
-      await Future<void>.delayed(_second);
+    final deadline = DateTime.now().add(_totalLimit);
+    for (var attempt = 0; ; attempt++) {
+      final response = await _send(url, deadline);
+      if (response.statusCode != 429 || attempt == _pauses.length) {
+        return response;
+      }
+      // Место в очереди на время паузы свободно для других.
+      await Future<void>.delayed(_pauses[attempt]);
     }
   }
 
-  Future<void> _turn() async {
+  Future<http.Response> _send(Uri url, DateTime deadline) async {
+    if (_open == _maxOpen) {
+      final place = Completer<void>();
+      _queue.add(place);
+      await place.future;
+    } else {
+      _open++;
+    }
+    try {
+      await _turn(deadline);
+      final left = deadline.difference(DateTime.now());
+      return await _client
+          .get(url)
+          .timeout(left < _requestLimit ? left : _requestLimit);
+    } finally {
+      // Место сразу переходит следующему.
+      if (_queue.isEmpty) {
+        _open--;
+      } else {
+        _queue.removeFirst().complete();
+      }
+    }
+  }
+
+  Future<void> _turn(DateTime deadline) async {
     final now = DateTime.now();
     var start = now;
     if (_starts.length == _perSecond) {
-      final free = _starts.removeAt(0).add(_second);
+      final free = _starts.first.add(_second);
       if (free.isAfter(now)) start = free;
     }
+    if (!start.isBefore(deadline)) throw TimeoutException('Очередь к карте');
+    if (_starts.length == _perSecond) _starts.removeAt(0);
     _starts.add(start);
     if (start.isAfter(now)) await Future<void>.delayed(start.difference(now));
   }
@@ -140,5 +187,10 @@ int? _lastWarning;
 void _warn(int status) {
   if (_lastWarning == status) return;
   _lastWarning = status;
-  print('Карта Яндекса не отвечает, код $status. Проверьте YANDEX_MAPS_KEY.');
+  final hint = switch (status) {
+    403 => 'Проверьте YANDEX_MAPS_KEY.',
+    429 => 'Слишком много запросов, с ключом всё в порядке.',
+    _ => 'Попробуйте позже.',
+  };
+  print('Карта Яндекса не отвечает, код $status. $hint');
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:postgres/postgres.dart';
@@ -82,9 +84,14 @@ void main() {
   test('много картинок сразу: по очереди, после 429 ещё раз', () async {
     final starts = <DateTime>[];
     final refused = <Uri>{};
+    var open = 0;
+    var mostOpen = 0;
     final server = app(
       yandex: (request) async {
         starts.add(DateTime.now());
+        if (++open > mostOpen) mostOpen = open;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        open--;
         // Каждую пятую первый раз не отдаём.
         final isRefused =
             int.parse(request.url.queryParameters['x']!) % 5 == 0 &&
@@ -103,6 +110,7 @@ void main() {
     ]);
     expect(tiles.map((tile) => tile.statusCode).toSet(), {200});
     expect(starts, hasLength(72));
+    expect(mostOpen, 10);
     // 26-й запрос не раньше, чем через секунду после первого.
     for (var i = 25; i < starts.length; i++) {
       expect(
@@ -111,6 +119,38 @@ void main() {
       );
     }
   });
+
+  test(
+    '429 не кончается: паузы растут, потом отказ без слов о ключе',
+    () async {
+      final starts = <DateTime>[];
+      final printed = <String>[];
+      final server = app(
+        yandex: (_) async {
+          starts.add(DateTime.now());
+          return http.Response('', 429);
+        },
+      );
+      final response = await runZoned(
+        () => get(server, '/map/14/1/1'),
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => printed.add(line),
+        ),
+      );
+      expect(response.statusCode, 502);
+      expect(starts, hasLength(4));
+      for (final (i, pause) in [500, 1000, 2000].indexed) {
+        expect(
+          starts[i + 1].difference(starts[i]).inMilliseconds,
+          inInclusiveRange(pause - 50, pause + 400),
+        );
+      }
+      final log = printed.join('\n');
+      expect(log, contains('код 429'));
+      expect(log, isNot(contains('YANDEX_MAPS_KEY')));
+      expect(log, isNot(contains('secret-key')));
+    },
+  );
 
   test('таких картинок не бывает: Яндекс не спрашиваем', () async {
     for (final path in ['/map/21/0/0', '/map/2/4/0', '/map/2/0/4']) {
