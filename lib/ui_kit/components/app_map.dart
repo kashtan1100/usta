@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../l10n/translations.dart';
+import '../foundation/app_colors.dart';
 import '../foundation/app_map_tiles.dart';
 import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
@@ -31,6 +32,11 @@ class AppMapMarker {
   final bool isPin;
 }
 
+/// Булавки и круг. Карту Яндекса не затемняем, на ней и в тёмной теме нужен
+/// тёмный цвет, иначе булавку не видно.
+Color _markColor(BuildContext context) =>
+    AppMapTiles.canRecolor ? context.colors.primary : AppColors.light.primary;
+
 class _Pin extends StatelessWidget {
   const _Pin();
 
@@ -38,7 +44,7 @@ class _Pin extends StatelessWidget {
   Widget build(BuildContext context) => Transform.translate(
     // Под остриём в рисунке пусто, поэтому чуть ниже.
     offset: const Offset(0, 5),
-    child: AppIcon(AppIcons.pinFilled, size: 40, color: context.colors.primary),
+    child: AppIcon(AppIcons.pinFilled, size: 40, color: _markColor(context)),
   );
 }
 
@@ -254,10 +260,9 @@ class _AppMapState extends State<AppMap> {
                               point: area,
                               radius: widget.areaRadius,
                               useRadiusInMeter: true,
-                              color: context.colors.primary.withValues(
-                                alpha: 0.18,
-                              ),
-                              borderColor: context.colors.primary,
+                              color: _markColor(context)
+                                  .withValues(alpha: 0.18),
+                              borderColor: _markColor(context),
                               borderStrokeWidth: 2,
                             ),
                           ],
@@ -292,7 +297,7 @@ class _AppMapState extends State<AppMap> {
                     child: AppIcon(
                       AppIcons.pinFilled,
                       size: 48,
-                      color: context.colors.primary,
+                      color: _markColor(context),
                     ),
                   ),
                 ),
