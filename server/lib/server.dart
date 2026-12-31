@@ -6,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'bookings.dart';
+import 'chats.dart';
 import 'config.dart';
 import 'favorites.dart';
 import 'google.dart';
@@ -42,6 +43,7 @@ Handler createHandler(
   addScheduleRoutes(router, db, clock);
   addBookingRoutes(router, db, clock);
   addReviewRoutes(router, db);
+  addChatRoutes(router, db, clock);
   addAccountRoutes(router, db, clock);
   addPlaceRoutes(router, db);
   addFavoriteRoutes(router, db);
