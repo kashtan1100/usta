@@ -4,12 +4,14 @@
 
 ## Запуск
 
+Двойной щелчок по `start-server.cmd` в папке проекта. Окно не закрывать. То же самое командой:
+
 ```powershell
 cd C:\workUniver\usta\server
 dart run bin/server.dart
 ```
 
-Команда сама запускает базу и обновляет таблицы. Адрес: http://localhost:8090, из эмулятора Android: http://10.0.2.2:8090.
+Команда сама запускает базу и обновляет таблицы. После выключения компьютера база сначала проверяет файлы, это может занять пару минут. Адрес: http://localhost:8090, из эмулятора Android: http://10.0.2.2:8090.
 
 | Команда | Что делает |
 |---|---|
@@ -29,6 +31,7 @@ PostgreSQL распакован в `C:\workUniver\postgres\pgsql`, данные 
 | `DEV` | `true`: код входа виден в приложении |
 | `TELEGRAM_BOT_TOKEN` | вход через Telegram, ключ выдаёт @BotFather |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | вход через Google, ключи из Google Cloud Console |
+| `YANDEX_MAPS_KEY` | карта Яндекса, ключ Tiles API из https://developer.tech.yandex.ru. Без него OpenStreetMap |
 | `DB_NAME`, `PORT` | другая база и порт, чтобы проверять отдельно от рабочей |
 
 Без ключа способ входа выключен. СМС-сервиса пока нет, подключать в `lib/sms.dart`.
@@ -41,6 +44,7 @@ PostgreSQL распакован в `C:\workUniver\postgres\pgsql`, данные 
 - `lib/masters.dart`: каталог. `lib/schedule.dart`: свободные окна и срок ответа. `lib/reviews.dart`: отзывы и рейтинг.
 - `lib/visits.dart`: кто, что и когда может сделать с записью. `lib/bookings.dart`: меняет базу по этим правилам.
 - `lib/favorites.dart`, `lib/places.dart`: избранное и места.
+- `lib/map.dart`: картинки карты Яндекса. Идут через сервер, ключ в приложение не попадает. Сохранять и перекрашивать их нельзя.
 - Ошибка всегда `{"error": "код"}`, приложение переводит его ключом `error.<код>`.
 - Время в JSON в UTC. День и окна записи считать по Ташкенту.
 - `DEV=true`: код входа виден в приложении, СМС не отправляется. Для настоящего запуска выключить.
@@ -55,6 +59,7 @@ PostgreSQL распакован в `C:\workUniver\postgres\pgsql`, данные 
 | `GET /masters`, `/masters/<id>` | каталог, один мастер |
 | `GET /masters/<id>/slots` | свободные окна |
 | `GET /masters/<id>/reviews` | отзывы по страницам |
+| `GET /map`, `/map/<z>/<x>/<y>` | есть ли карта Яндекса, её картинка |
 | `GET /auth/methods` | какие способы входа подключены |
 | `POST /auth/start`, `/auth/verify` | начать вход, ввести код |
 

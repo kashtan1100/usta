@@ -37,6 +37,8 @@ class Api {
   final http.Client _client;
   final String _url;
 
+  String get url => _url;
+
   static const _timeout = Duration(seconds: 15);
 
   /// Другой адрес: `flutter run --dart-define=API_URL=http://...`.

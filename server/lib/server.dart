@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -10,6 +11,7 @@ import 'favorites.dart';
 import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
+import 'map.dart';
 import 'masters.dart';
 import 'places.dart';
 import 'reviews.dart';
@@ -19,13 +21,15 @@ import 'telegram.dart';
 
 /// Все адреса сервера. Новый раздел: свой файл в `lib` и строка здесь.
 ///
-/// [telegram] запускает тот, кто его создал. [sms], [google] и [clock] нужны тестам.
+/// [telegram] запускает тот, кто его создал. [sms], [google], [mapClient]
+/// и [clock] нужны тестам.
 Handler createHandler(
   Pool<void> db,
   Config config, {
   TelegramBot? telegram,
   SmsSender? sms,
   GoogleLogin? google,
+  http.Client? mapClient,
   Clock clock = DateTime.now,
 }) {
   final logins = Logins(db);
@@ -41,6 +45,7 @@ Handler createHandler(
   addAccountRoutes(router, db, clock);
   addPlaceRoutes(router, db);
   addFavoriteRoutes(router, db);
+  addMapRoutes(router, config, client: mapClient);
   addAuthRoutes(
     router,
     logins,

@@ -48,6 +48,9 @@ class Config {
   /// Бот для входа через Telegram, ключ выдаёт @BotFather.
   String? get telegramToken => _optional('TELEGRAM_BOT_TOKEN');
 
+  /// Карта Яндекса, ключ Tiles API из кабинета разработчика.
+  String? get yandexMapsKey => _optional('YANDEX_MAPS_KEY');
+
   /// Вход через Google, ключи из Google Cloud Console.
   String? get googleClientId => _optional('GOOGLE_CLIENT_ID');
   String? get googleClientSecret => _optional('GOOGLE_CLIENT_SECRET');

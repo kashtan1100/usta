@@ -1,0 +1,80 @@
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:postgres/postgres.dart';
+import 'package:shelf/shelf.dart';
+import 'package:test/test.dart';
+import 'package:usta_server/config.dart';
+import 'package:usta_server/server.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late Pool<void> db;
+  setUpAll(() async => db = await openTestDatabase());
+  tearDownAll(() => db.close());
+
+  Handler app({
+    String key = 'secret-key',
+    Future<http.Response> Function(http.Request)? yandex,
+  }) => createHandler(
+    db,
+    Config.load(overrides: {'DEV': 'true', 'YANDEX_MAPS_KEY': key}),
+    mapClient: MockClient(yandex ?? (_) async => fail('В сеть не ходим')),
+  );
+  Future<Response> get(Handler app, String path) async =>
+      app(Request('GET', Uri.parse('http://localhost:8090$path')));
+
+  test('без ключа карты Яндекса нет', () async {
+    final server = app(key: '');
+    final about = await get(server, '/map');
+    expect(await about.readAsString(), '{"yandex":false}');
+    expect((await get(server, '/map/14/9902/5137')).statusCode, 404);
+  });
+
+  test('с ключом отдаём картинку, ключ остаётся на сервере', () async {
+    late Uri asked;
+    final server = app(
+      yandex: (request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          [1, 2, 3],
+          200,
+          headers: {'content-type': 'image/png'},
+        );
+      },
+    );
+    expect(await (await get(server, '/map')).readAsString(), '{"yandex":true}');
+    final tile = await get(server, '/map/14/9902/5137');
+    expect(tile.headers['content-type'], 'image/png');
+    expect(tile.headers['cache-control'], 'no-store');
+    expect(await tile.read().expand((part) => part).toList(), [1, 2, 3]);
+    expect(asked.host, 'tiles.api-maps.yandex.ru');
+    expect(asked.queryParameters, {
+      'apikey': 'secret-key',
+      'lang': 'ru_RU',
+      'l': 'map',
+      'x': '9902',
+      'y': '5137',
+      'z': '14',
+      'projection': 'web_mercator',
+      'scale': '2',
+    });
+  });
+
+  test('таких картинок не бывает: Яндекс не спрашиваем', () async {
+    for (final path in ['/map/21/0/0', '/map/2/4/0', '/map/2/0/4']) {
+      expect((await get(app(), path)).statusCode, 404, reason: path);
+    }
+  });
+
+  test('Яндекс отказал или нет связи: ключ в ответ не попадает', () async {
+    for (final yandex in <Future<http.Response> Function(http.Request)>[
+      (_) async => http.Response('{"message":"Forbidden secret-key"}', 403),
+      (request) async => throw http.ClientException('нет связи', request.url),
+    ]) {
+      final response = await get(app(yandex: yandex), '/map/2/1/1');
+      expect(response.statusCode, 502);
+      expect(await response.readAsString(), '{"error":"mapFailed"}');
+    }
+  });
+}

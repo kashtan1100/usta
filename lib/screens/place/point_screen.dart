@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../data/links.dart';
 import '../../data/location.dart';
+import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 
@@ -11,7 +14,8 @@ import '../../ui_kit/ui_kit.dart';
 /// с выбранной точкой. Макета нет.
 ///
 /// Где человек сейчас, спрашиваем только по кнопке. Не разрешил или
-/// не получилось: объясняем, и он находит место сам.
+/// не получилось: объясняем, и он находит место сам. Место неточное: показываем
+/// круг, и выбрать можно, только когда карту сдвинули.
 class PointScreen extends StatefulWidget {
   const PointScreen({super.key, this.initial});
 
@@ -31,6 +35,12 @@ class _PointScreenState extends State<PointScreen> {
   bool _locating = false;
   LocationProblem? _problem;
 
+  /// Нашли, но с ошибкой больше [_exact].
+  FoundLocation? _rough;
+
+  /// Метров. Дальше это уже другой дом.
+  static const _exact = 100.0;
+
   @override
   void dispose() {
     _map.dispose();
@@ -46,8 +56,9 @@ class _PointScreenState extends State<PointScreen> {
     setState(() {
       _locating = true;
       _problem = null;
+      _rough = null;
     });
-    LatLng? found;
+    FoundLocation? found;
     LocationProblem? problem;
     try {
       found = await findLocation();
@@ -59,7 +70,24 @@ class _PointScreenState extends State<PointScreen> {
       _locating = false;
       _problem = problem;
     });
-    if (found != null) _moveTo(found, _closeZoom);
+    if (found == null) return;
+    if (found.accuracy <= _exact) return _moveTo(found.point, _closeZoom);
+    _map.move(found.point, _zoomFor(found));
+    setState(() {
+      _rough = found;
+      _point = null;
+    });
+  }
+
+  /// Чтобы круг, в котором человек может быть, был виден целиком.
+  double _zoomFor(FoundLocation found) {
+    final meters =
+        40075016 * cos(found.point.latitude * pi / 180) / 256; // Масштаб 0.
+    final size = _map.camera.nonRotatedSize.shortestSide;
+    return (log(meters * size / (found.accuracy * 2.2)) / ln2).clamp(
+      4.0,
+      _closeZoom,
+    );
   }
 
   @override
@@ -67,6 +95,7 @@ class _PointScreenState extends State<PointScreen> {
     final t = context.t;
     final point = _point;
     final problem = _problem;
+    final rough = _rough;
     final locate = AppButton(
       label: t('map.locate'),
       kind: AppButtonKind.secondary,
@@ -90,6 +119,8 @@ class _PointScreenState extends State<PointScreen> {
                 label: t('map.move'),
                 controller: _map,
                 centerPin: true,
+                area: rough?.point,
+                areaRadius: rough?.accuracy ?? 0,
                 onMoved: (point) => setState(() => _point = point),
                 // Нажали на карту: булавка переезжает туда.
                 onTap: (point) => _moveTo(point, _map.camera.zoom),
@@ -114,7 +145,14 @@ class _PointScreenState extends State<PointScreen> {
             spacing: AppSpacing.lg,
             children: [
               if (problem == null)
-                Text(t('map.move'), style: context.text.caption)
+                Text(
+                  rough == null
+                      ? t('map.move')
+                      : t('map.rough', {
+                          'distance': t.accuracy(rough.accuracy),
+                        }),
+                  style: context.text.caption,
+                )
               else
                 Text(
                   t(problem.textKey),

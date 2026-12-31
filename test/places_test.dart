@@ -37,7 +37,7 @@ void main() {
 
   setUp(() async {
     server = await FakeServer.install();
-    findLocation = () async => chilanzar;
+    findLocation = () async => (point: chilanzar, accuracy: 10.0);
   });
 
   Future<void> start(WidgetTester tester) async {
@@ -225,6 +225,26 @@ void main() {
     expect(server.places.single['title'], 'Дом');
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('место неточное: говорим об этом и ждём, пока сдвинут карту', (
+    tester,
+  ) async {
+    findLocation = () async => (point: chilanzar, accuracy: 2400.0);
+    await start(tester);
+    await tap(tester, find.text('Выбрать место'));
+    await tap(tester, find.text('Определить моё место'));
+    expect(find.textContaining('ошибка до 3 км'), findsOneWidget);
+    AppButton pick() => tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Выбрать эту точку'),
+    );
+    expect(pick().onPressed, isNull);
+    final map = tester.widget<AppMap>(find.byType(AppMap));
+    expect(map.area, chilanzar);
+    expect(map.areaRadius, 2400);
+    await tester.drag(find.byType(AppMap), const Offset(80, 60));
+    await tester.pumpAndSettle();
+    expect(pick().onPressed, isNotNull);
   });
 
   for (final problem in LocationProblem.values) {

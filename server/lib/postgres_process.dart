@@ -16,12 +16,18 @@ class PostgresProcess {
 
   bool get isCreated => File(p.join(config.pgData, 'PG_VERSION')).existsSync();
 
-  Future<bool> isRunning() async {
+  Future<bool> isRunning() async => await _state() == _ready;
+
+  /// Ответ `pg_isready`: 0 готова, 1 ещё запускается, 2 не отвечает.
+  Future<int> _state() async {
     final result = await Process.run(_bin('pg_isready'), [
       '-h', '127.0.0.1', '-p', '${config.dbPort}', '-q', //
     ]);
-    return result.exitCode == 0;
+    return result.exitCode;
   }
+
+  static const _ready = 0;
+  static const _starting = 1;
 
   /// Создаёт пустую базу и случайный пароль в `.env`.
   Future<void> create() async {
@@ -60,24 +66,45 @@ class PostgresProcess {
       'TELEGRAM_BOT_TOKEN=\n'
       '# Вход через Google: ключи из Google Cloud Console\n'
       'GOOGLE_CLIENT_ID=\n'
-      'GOOGLE_CLIENT_SECRET=\n',
+      'GOOGLE_CLIENT_SECRET=\n'
+      '# Карта Яндекса: ключ Tiles API, https://developer.tech.yandex.ru\n'
+      'YANDEX_MAPS_KEY=\n',
       mode: FileMode.append,
     );
   }
 
   Future<void> start() async {
-    if (await isRunning()) return;
+    final state = await _state();
+    if (state == _ready) return;
     if (!isCreated) {
       throw StateError('Базы ещё нет. Создайте её: dart run bin/db.dart init');
     }
-    // detached: база продолжает работать, когда команда закончилась.
-    await Process.start(_bin('pg_ctl'), [
-      'start', '-D', config.pgData, //
-      '-l', p.join(config.pgData, 'server.log'),
-    ], mode: ProcessStartMode.detached);
-    for (var i = 0; i < 60; i++) {
+    if (state != _starting) {
+      // detached: база продолжает работать, когда команда закончилась.
+      await Process.start(_bin('pg_ctl'), [
+        'start', '-D', config.pgData, //
+        '-l', p.join(config.pgData, 'server.log'),
+      ], mode: ProcessStartMode.detached);
+    }
+    // Компьютер выключили вместе с базой: сначала она проверяет свои файлы,
+    // на это уходит минута и больше. Пока отвечает «запускаюсь», ждём.
+    final watch = Stopwatch()..start();
+    var silent = 0;
+    var isTold = false;
+    while (silent < 60 && watch.elapsed < const Duration(minutes: 10)) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (await isRunning()) return;
+      switch (await _state()) {
+        case _ready:
+          return;
+        case _starting:
+          silent = 0;
+        default:
+          silent++;
+      }
+      if (!isTold && watch.elapsed > const Duration(seconds: 5)) {
+        isTold = true;
+        stdout.writeln('База запускается, это может занять пару минут...');
+      }
     }
     throw StateError(
       'PostgreSQL не запустился, смотрите ${config.pgData}\\server.log',

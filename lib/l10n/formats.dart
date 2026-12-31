@@ -57,6 +57,11 @@ extension Formats on Translations {
       ? this('common.kmLess')
       : this('common.km', {'count': number(kilometers.round())});
 
+  /// Насколько неточно место, вверх: 230 → «300 м», 2400 → «3 км».
+  String accuracy(double meters) => meters <= 900
+      ? this('common.meters', {'count': (meters / 100).ceil() * 100})
+      : this('common.kilometers', {'count': number((meters / 1000).ceil())});
+
   /// Меньше суток показываем в часах, иначе в днях.
   String term(Duration value) => value.inDays > 0
       ? this('common.days', {'count': value.inDays})

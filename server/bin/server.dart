@@ -19,17 +19,24 @@ Future<void> main() async {
     stderr.writeln(error.message);
     exit(1);
   }
+  final HttpServer socket;
+  try {
+    // Только этот компьютер. Эмулятор Android ходит сюда по адресу 10.0.2.2.
+    socket = await HttpServer.bind(InternetAddress.loopbackIPv4, config.port);
+  } on SocketException {
+    stderr.writeln(
+      'Адрес http://localhost:${config.port} занят. '
+      'Скорее всего, сервер уже запущен в другом окне.',
+    );
+    exit(1);
+  }
   final db = openDatabase(config);
   await migrate(db);
   final token = config.telegramToken;
   final telegram = token == null ? null : TelegramBot(token, Logins(db));
   if (telegram != null) unawaited(telegram.run());
   watchOverdue(db);
-  // Только этот компьютер. Эмулятор Android ходит сюда по адресу 10.0.2.2.
-  final server = await serve(
-    createHandler(db, config, telegram: telegram),
-    InternetAddress.loopbackIPv4,
-    config.port,
-  );
-  stdout.writeln('Сервер Usta: http://localhost:${server.port}');
+  serveRequests(socket, createHandler(db, config, telegram: telegram));
+  stdout.writeln('Сервер Usta работает: http://localhost:${socket.port}');
+  stdout.writeln('Не закрывайте это окно, пока смотрите приложение.');
 }

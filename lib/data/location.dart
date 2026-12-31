@@ -27,11 +27,16 @@ class LocationException implements Exception {
   final LocationProblem problem;
 }
 
+/// Где человек и на сколько метров это место может быть неточным. Телефон
+/// знает место до нескольких метров, а компьютер без GPS угадывает его
+/// по Wi-Fi или по адресу в интернете и может ошибиться на километры.
+typedef FoundLocation = ({LatLng point, double accuracy});
+
 /// Где человек сейчас. Спрашивает разрешение, поэтому звать только
 /// по нажатию. Отказ это [LocationException]. Тесты подменяют.
-Future<LatLng> Function() findLocation = _find;
+Future<FoundLocation> Function() findLocation = _find;
 
-Future<LatLng> _find() async {
+Future<FoundLocation> _find() async {
   try {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -47,7 +52,10 @@ Future<LatLng> _find() async {
       throw const LocationException(LocationProblem.off);
     }
     final position = await _position();
-    return LatLng(position.latitude, position.longitude);
+    return (
+      point: LatLng(position.latitude, position.longitude),
+      accuracy: position.accuracy,
+    );
   } on LocationException {
     rethrow;
   } on PermissionDeniedException {

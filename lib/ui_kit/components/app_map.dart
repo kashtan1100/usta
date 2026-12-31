@@ -43,7 +43,7 @@ class _Pin extends StatelessWidget {
 }
 
 /// Карта. Занимает всё место, которое дали. Плитки приходят светлые,
-/// в тёмной теме перекрашиваются здесь же.
+/// в тёмной теме перекрашиваются здесь же, если источник это разрешает.
 ///
 /// С [interactive] false это просто картинка: внутри карточек и форм, чтобы
 /// не мешала прокрутке. Двигать карту из кода: [controller].
@@ -61,6 +61,7 @@ class AppMap extends StatefulWidget {
     this.controller,
     this.markers = const [],
     this.area,
+    this.areaRadius = 1000,
     this.interactive = true,
     this.centerPin = false,
     this.onMoved,
@@ -87,8 +88,9 @@ class AppMap extends StatefulWidget {
   final MapController? controller;
   final List<AppMapMarker> markers;
 
-  /// Середина круга в километр: «где-то здесь».
+  /// Середина круга: «где-то здесь». [areaRadius] в метрах.
   final LatLng? area;
+  final double areaRadius;
   final bool interactive;
 
   /// Булавка всегда посередине, двигают под ней карту.
@@ -239,7 +241,9 @@ class _AppMapState extends State<AppMap> {
                         errorTileCallback: _onTileError,
                         // Меняем именно это: с новым ключом или обёрткой слой
                         // начался бы заново, а источник у него уже закрыт.
-                        tileBuilder: isDark ? _darkTile : null,
+                        tileBuilder: isDark && AppMapTiles.canRecolor
+                            ? _darkTile
+                            : null,
                         evictErrorTileStrategy:
                             EvictErrorTileStrategy.notVisibleRespectMargin,
                       ),
@@ -248,7 +252,7 @@ class _AppMapState extends State<AppMap> {
                           circles: [
                             CircleMarker(
                               point: area,
-                              radius: 1000,
+                              radius: widget.areaRadius,
                               useRadiusInMeter: true,
                               color: context.colors.primary.withValues(
                                 alpha: 0.18,
