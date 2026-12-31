@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../data/places.dart';
 import '../../data/test_data.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../models/trade.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/comes_to_me.dart';
 
 /// Фильтры поиска. Кнопка «Показать» закрывает экран и возвращает
 /// выбранные [SearchFilters], «Назад» оставляет прежние.
@@ -32,9 +34,16 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   void _set(SearchFilters filters) => setState(() => _filters = filters);
 
+  Future<void> _setComesToMe(bool value) async {
+    if (value && !await askPlaceWithPoint(context)) return;
+    if (mounted) _set(_filters.copyWith(comesToMe: value));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final place = places.current;
+    final hasPoint = place?.point != null;
     final trades = {..._mainTrades, if (_allTrades) ...Trade.values};
 
     return AppPage(
@@ -110,6 +119,14 @@ class _FiltersScreenState extends State<FiltersScreen> {
         Column(
           spacing: AppSpacing.sm,
           children: [
+            AppSwitchRow(
+              label: t('filters.comesToMe'),
+              hint: hasPoint
+                  ? t('filters.comesToMeHint', {'place': place!.label})
+                  : t('filters.comesToMeNoPlace'),
+              value: _filters.comesToMe && hasPoint,
+              onChanged: _setComesToMe,
+            ),
             AppSwitchRow(
               label: t('filters.beforeAfter'),
               value: _filters.beforeAfter,

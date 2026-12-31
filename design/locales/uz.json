@@ -36,7 +36,9 @@
     "km": "≈ {count} km",
     "kmLess": "1 km dan kam",
     "meters": "{count} m",
-    "kilometers": "{count} km"
+    "kilometers": "{count} km",
+    "less": "Kamroq",
+    "greater": "Köproq"
   },
   "nav": {
     "home": "Asosiy",
@@ -70,7 +72,13 @@
     "allReviews": "Hammasi {count}",
     "addFavorite": "Sevimlilarga qöşiş",
     "removeFavorite": "Sevimlilardan olib taşlaş",
-    "fromPlace": "«{place}» manzilidan {distance}"
+    "fromPlace": "«{place}» manzilidan {distance}",
+    "zone": "Qayerga boradi",
+    "insideZone": "«{place}» manziliga boradi",
+    "nearZone": "«{place}» odatdagidan sal uzoqroq, lekin usta boradi",
+    "outsideZone": "«{place}» usta boradigan joydan uzoqroq. Yöl haqi haqida kelişiş kerak",
+    "zoneNoPlace": "Joyni tanlang, usta u yerga boriş-bormasligini körsatamiz",
+    "zoneNoPoint": "«{place}» xaritada belgilanmagan. Belgilang, usta u yerga boriş-bormasligini körsatamiz"
   },
   "work": {
     "withMaterials": "material bilan birga",
@@ -275,7 +283,10 @@
     "beforeAfter": "Oldingi va keyingi rasmlari bor",
     "freeThisWeek": "Şu hafta böş",
     "reset": "Tozalaş",
-    "show": "Körsatiş: {count}"
+    "show": "Körsatiş: {count}",
+    "comesToMe": "Menga keladi",
+    "comesToMeHint": "«{place}» manziliga, yöl haqisiz",
+    "comesToMeNoPlace": "Xaritada belgilangan joy kerak"
   },
   "chats": {
     "unread": "{count, plural, other {# ta öqilmagan}}",
@@ -555,5 +566,40 @@
     "warning": "Kelmaganingiz tasdiqlansa, reyting e’tirozsiz holatdan köproq pasayadi. E’tirozlar soni çeklangan",
     "submit": "Yuboriş",
     "sent": "E’tiroz yuborildi"
+  },
+  "zone": {
+    "title": "Qayerga boraman",
+    "anywhere": "Istalgan joyga. Xaritada hududni belgilaş mumkin",
+    "within": "{distance} radiusda",
+    "circles": "{count, plural, other {# ta doira}}",
+    "withNear": "{zone}, sal uzoqroq yana {distance}",
+    "emptyTitle": "Hozir siz istalgan joyga borasiz",
+    "emptyText": "Har qanday buyurtma odatdagidek işlaydi: vaqtida javob bermasangiz, yöl uzoq bölsa ham sizga biriktiriladi",
+    "emptyHint": "Hududni pastdagi tugma bilan belgilang yoki xaritada kerakli joyni bosing",
+    "mark": "Hududni belgilaş",
+    "skip": "Ötkazib yuboriş",
+    "hint": "Doirani suriş uçun örtasidan, ölçamini özgartiriş uçun çetidan torting",
+    "circle": "{number}-doira",
+    "radius": "Boradigan masofam",
+    "near": "Sal uzoqroq",
+    "nearHint": "Doiralar atrofidagi oç halqa: u yerga ham borişga tayyorsiz",
+    "off": "öçirilgan",
+    "add": "Doira qöşiş",
+    "enough": "Köpi bilan {count} ta doira qöyiş mumkin",
+    "remove": "Doirani olib taşlaş",
+    "clear": "Butun hududni olib taşlaş",
+    "moveHandle": "{number}-doira: suriş",
+    "resizeHandle": "{number}-doira: ölçamini özgartiriş",
+    "legend": "Buyurtma bilan nima böladi",
+    "insideTitle": "Qizil: boraman",
+    "insideText": "Hammasi odatdagidek. Vaqtida javob bermasangiz, buyurtma sizga biriktiriladi",
+    "nearTitle": "Oç rang: sal uzoqroq",
+    "nearText": "Xuddi şunday, yöl haqisiz",
+    "outsideTitle": "Rangsiz: yana ham uzoqroq",
+    "outsideText": "Buyurtma özi biriktirilmaydi. Yöl haqi haqida mijoz bilan kelişasiz",
+    "leaveTitle": "Saqlamasdan çiqasizmi?",
+    "leaveText": "Hududdagi özgarişlar yöqoladi",
+    "leave": "Çiqiş",
+    "stay": "Qoliş"
   }
 }

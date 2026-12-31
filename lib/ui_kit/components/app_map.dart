@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,6 +10,7 @@ import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 import 'app_icon_button.dart';
+import 'app_map_zone.dart';
 
 /// То, что лежит на карте: аватар мастера, булавка. [size] без учёта
 /// размера шрифта, нажимаемое не меньше 44.
@@ -68,6 +70,8 @@ class AppMap extends StatefulWidget {
     this.markers = const [],
     this.area,
     this.areaRadius = 1000,
+    this.zone,
+    this.layer,
     this.interactive = true,
     this.centerPin = false,
     this.onMoved,
@@ -97,6 +101,12 @@ class AppMap extends StatefulWidget {
   /// Середина круга: «где-то здесь». [areaRadius] в метрах.
   final LatLng? area;
   final double areaRadius;
+
+  /// Куда мастер ездит, под булавками.
+  final AppMapZone? zone;
+
+  /// Свой слой flutter_map поверх булавок: ручки у `AppZoneMap`.
+  final Widget? layer;
   final bool interactive;
 
   /// Булавка всегда посередине, двигают под ней карту.
@@ -123,13 +133,19 @@ class _AppMapState extends State<AppMap> {
   int _attempt = 0;
   bool _failed = false;
 
+  /// Новый номер: картинку показать с другого места.
+  int _picture = 0;
+
   @override
   void didUpdateWidget(AppMap old) {
     super.didUpdateWidget(old);
     // Картинка строится заново, а прежняя, уходя, закрывает свой источник:
     // из закрытого пришли бы пустые плитки.
     if (!widget.interactive &&
-        (widget.center != old.center || widget.area != old.area)) {
+        (widget.center != old.center ||
+            widget.area != old.area ||
+            !listEquals(widget.fit, old.fit))) {
+      _picture++;
       _tiles = AppMapTiles.provider();
       _failed = false;
     }
@@ -213,7 +229,7 @@ class _AppMapState extends State<AppMap> {
                   final (center, zoom) = _start(size);
                   return FlutterMap(
                     // Картинку двигать нечем, поэтому строим её заново.
-                    key: interactive ? null : ValueKey((widget.center, area)),
+                    key: interactive ? null : ValueKey(_picture),
                     mapController: interactive ? _controller : null,
                     options: MapOptions(
                       initialCenter: center,
@@ -267,6 +283,7 @@ class _AppMapState extends State<AppMap> {
                             ),
                           ],
                         ),
+                      if (widget.zone case final zone?) AppMapZoneLayer(zone),
                       MarkerLayer(
                         markers: [
                           for (final marker in widget.markers)
@@ -281,6 +298,7 @@ class _AppMapState extends State<AppMap> {
                             ),
                         ],
                       ),
+                      ?widget.layer,
                     ],
                   );
                 },

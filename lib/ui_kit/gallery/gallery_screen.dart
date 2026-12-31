@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../ui_kit.dart';
 
@@ -23,6 +24,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int _stars = 4;
   int? _onlyStars;
   int _step = 1;
+  int _km = 5;
+  int _circle = 0;
+  final _circles = [
+    const AppMapCircle(LatLng(41.31, 69.24), 5000),
+    const AppMapCircle(LatLng(41.33, 69.32), 4000),
+  ];
   DateTime _date = DateTime.utc(2027, 1, 12);
   int? _amount = 500000;
   bool _switch = true;
@@ -97,6 +104,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
       'starEmpty': (c) => c.starEmpty,
       'track': (c) => c.track,
       'switchOff': (c) => c.switchOff,
+      'zone': (c) => c.zone,
+      'onZone': (c) => c.onZone,
       'avatarBlue': (_) => AppColors.avatarBlue,
       'avatarPlum': (_) => AppColors.avatarPlum,
       'onAvatar': (_) => AppColors.onAvatar,
@@ -344,7 +353,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _choices() => AppSection(
-    title: 'AppSwitchRow, AppOptionCard, AppStarsInput',
+    title: 'AppSwitchRow, AppSliderRow, AppOptionCard, AppStarsInput',
     child: Column(
       spacing: AppSpacing.md,
       children: [
@@ -352,6 +361,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
           label: 'Есть фото до и после',
           value: _switch,
           onChanged: (value) => setState(() => _switch = value),
+        ),
+        AppCard(
+          child: AppSliderRow(
+            label: 'Езжу на',
+            value: _km,
+            max: 50,
+            text: (value) => '$value км',
+            onChanged: (value) => setState(() => _km = value),
+          ),
         ),
         AppOptionCard(
           icon: AppIcons.home,
@@ -463,7 +481,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _map() => AppSection(
-    title: 'AppMap',
+    title: 'AppMap, AppZoneMap, AppZoneMark',
     child: Column(
       spacing: AppSpacing.md,
       children: [
@@ -486,9 +504,40 @@ class _GalleryScreenState extends State<GalleryScreen> {
             interactive: false,
           ),
         ),
+        SizedBox(height: 320, child: _zoneMap()),
+        Row(
+          spacing: AppSpacing.sm,
+          children: [for (final tone in AppZoneTone.values) AppZoneMark(tone)],
+        ),
       ],
     ),
   );
+
+  Widget _zoneMap() {
+    final circle = _circles[_circle];
+    final zone = AppMapZone([..._circles], near: 3000);
+    void change(LatLng center, double radius) =>
+        setState(() => _circles[_circle] = AppMapCircle(center, radius));
+    return AppZoneMap(
+      label: 'Зона',
+      center: AppMap.start,
+      fit: zone.bounds,
+      zone: zone,
+      selected: _circle,
+      radiusText: (step) => '${circle.radius / 1000 + step * 0.5} км',
+      onSelect: (index) => setState(() => _circle = index),
+      onMove: (center) => change(center, circle.radius),
+      onResize: (radius) => change(circle.center, radius.clamp(1000, 30000)),
+      onStep: (by) => change(circle.center, circle.radius + by * 500),
+      onNudge: (east, north) => change(
+        LatLng(
+          circle.center.latitude + north / 100,
+          circle.center.longitude + east / 100,
+        ),
+        circle.radius,
+      ),
+    );
+  }
 
   Widget _small() => AppSection(
     title: 'Мелочи',

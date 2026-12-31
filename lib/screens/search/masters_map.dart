@@ -4,12 +4,14 @@ import 'package:latlong2/latlong.dart';
 import '../../data/links.dart';
 import '../../data/places.dart';
 import '../../l10n/translations.dart';
+import '../../l10n/zone_labels.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
 import '../../widgets/master_row.dart';
 
-/// Найденные мастера на карте. Нажали на аватар: внизу появляется карточка.
+/// Найденные мастера на карте. Нажали на аватар: внизу появляется карточка,
+/// а на карте его зона.
 ///
 /// Точки мастеров округлены до километра, поэтому у соседей они могут
 /// совпасть: тогда на аватаре число, а карточек внизу несколько.
@@ -56,6 +58,8 @@ class _MastersMapState extends State<MastersMap> {
                   showHint ? text.scale(150) : 56,
                 ),
                 label: t('search.map'),
+                // Зоны нескольких соседей не различить.
+                zone: selected?.length == 1 ? selected!.first.zone.onMap : null,
                 onTap: (_) => setState(() => _selected = null),
                 onAttribution: () => openLink(AppMapTiles.attributionLink),
                 markers: [

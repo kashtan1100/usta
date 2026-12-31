@@ -10,8 +10,10 @@ import '../../widgets/point_field.dart';
 import '../../widgets/trade_chips.dart';
 import '../new_work/new_work_screen.dart';
 import '../profile/profile_screen.dart';
+import '../zone/zone_screen.dart';
 
-/// Анкета мастера, первый шаг из трёх. Дальше идут работы ([NewWorkScreen]).
+/// Анкета мастера, первый шаг из трёх. Дальше идут первая работа
+/// ([NewWorkScreen]) и куда он выезжает ([ZoneScreen]), их можно пропустить.
 /// Ответы сразу попадают в [session], «Назад» ничего не теряет.
 /// На сервер анкета уходит целиком по кнопке.
 class MasterFormScreen extends StatefulWidget {
@@ -51,11 +53,17 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
       return;
     }
     if (!mounted) return;
-    // Под новой работой лежит кабинет: туда ведут и «Назад», и «Выложить».
+    // Под новой работой лежит зона, под ней кабинет: к следующему ведут
+    // и «Назад», и «Выложить», и «Пропустить».
     Navigator.of(context)
       ..pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
         (route) => route.isFirst,
+      )
+      ..push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ZoneScreen(isOffer: true),
+        ),
       )
       ..push(MaterialPageRoute<void>(builder: (_) => const NewWorkScreen()));
   }

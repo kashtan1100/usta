@@ -42,6 +42,7 @@ import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
+import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
 import '../tool/uz_cyrillic.dart';
@@ -289,7 +290,17 @@ void main() {
               ..addBooking(toMe: toMe, status: 'closed', days: -4)
               ..addBooking(toMe: toMe, status: 'expired', days: -5);
           }
-          server.addClientChats();
+          server
+            ..addClientChats()
+            // Кнопки и ползунки зоны, она же на странице мастера.
+            ..zones = {
+              'zones': [
+                {'lat': 41.28, 'lng': 69.2, 'radiusKm': 12.5},
+                {'lat': 41.36, 'lng': 69.35, 'radiusKm': 2.5},
+              ],
+              'nearKm': 3,
+            };
+          server.masters.first.addAll(server.zones);
           for (final (kind, delta) in [
             ('review', 0.04),
             ('no_show', -0.31),
@@ -348,6 +359,7 @@ void main() {
             const ProfileScreen(),
             const NewWorkScreen(),
             const ScheduleScreen(),
+            const ZoneScreen(isOffer: true),
             const RatingScreen(),
             const HistoryScreen(toMe: true),
             const PlacesScreen(),

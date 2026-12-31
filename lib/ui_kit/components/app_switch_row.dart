@@ -10,9 +10,13 @@ class AppSwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.hint,
   });
 
   final String label;
+
+  /// Пояснение под подписью.
+  final String? hint;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -31,7 +35,16 @@ class AppSwitchRow extends StatelessWidget {
             child: Row(
               spacing: AppSpacing.lg,
               children: [
-                Expanded(child: Text(label, style: context.text.input)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: context.text.input),
+                      if (hint case final hint?)
+                        Text(hint, style: context.text.caption),
+                    ],
+                  ),
+                ),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   width: 52,

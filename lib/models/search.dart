@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import 'master.dart';
 import 'trade.dart';
 import 'work.dart';
@@ -12,6 +14,7 @@ class SearchFilters {
     this.ratingMin,
     this.beforeAfter = false,
     this.freeThisWeek = false,
+    this.comesToMe = false,
   });
 
   final Trade? trade;
@@ -24,6 +27,10 @@ class SearchFilters {
   final bool beforeAfter;
   final bool freeThisWeek;
 
+  /// Выезжает к выбранному месту без платы за проезд. Пока место с точкой
+  /// не выбрано, не влияет.
+  final bool comesToMe;
+
   /// Поля, где бывает null, передаются функцией: `trade: () => null`.
   SearchFilters copyWith({
     Trade? Function()? trade,
@@ -33,6 +40,7 @@ class SearchFilters {
     double? Function()? ratingMin,
     bool? beforeAfter,
     bool? freeThisWeek,
+    bool? comesToMe,
   }) => SearchFilters(
     trade: trade == null ? this.trade : trade(),
     district: district == null ? this.district : district(),
@@ -41,13 +49,15 @@ class SearchFilters {
     ratingMin: ratingMin == null ? this.ratingMin : ratingMin(),
     beforeAfter: beforeAfter ?? this.beforeAfter,
     freeThisWeek: freeThisWeek ?? this.freeThisWeek,
+    comesToMe: comesToMe ?? this.comesToMe,
   );
 
-  bool _allowsMaster(Master master) =>
+  bool _allowsMaster(Master master, LatLng? place) =>
       (trade == null || master.trades.contains(trade)) &&
       (district == null || master.worksIn(district!)) &&
       (ratingMin == null || (master.rating ?? 0) >= ratingMin!) &&
-      (!freeThisWeek || master.freeThisWeek);
+      (!freeThisWeek || master.freeThisWeek) &&
+      (!comesToMe || place == null || master.zone.comesTo(place));
 
   bool _allowsPrice(int price) =>
       price >= (priceMin ?? 0) && (priceMax == null || price <= priceMax!);
@@ -64,17 +74,21 @@ class SearchResults {
   /// Цену сравниваем с тем, что видно на карточке: у мастера это «цена от»,
   /// у работы её стоимость.
   ///
-  /// [tradeLabel]: название профессии на языке интерфейса.
+  /// [tradeLabel]: название профессии на языке интерфейса. [place]: куда
+  /// нужен мастер, для [SearchFilters.comesToMe].
   factory SearchResults.find(
     List<Master> source, {
     required String query,
     required SearchFilters filters,
     required String Function(Trade trade) tradeLabel,
+    LatLng? place,
   }) {
     final masters = <FoundMaster>[];
     final works = <FoundWork>[];
 
-    for (final master in source.where(filters._allowsMaster)) {
+    for (final master in source.where(
+      (master) => filters._allowsMaster(master, place),
+    )) {
       final labels = master.trades.map(tradeLabel).toList();
       final byMaster = master.matches(query, labels);
       final found = [

@@ -40,6 +40,7 @@ import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/search/masters_map.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
+import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 import 'package:usta/widgets/master_row.dart';
 
@@ -306,7 +307,9 @@ void main() {
         await tester.enterText(fields.at(4), 'Повесил блок');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await open(find.text('Выложить работу'), ProfileScreen);
+        // Последний шаг анкеты: зона, её можно пропустить.
+        await open(find.text('Выложить работу'), ZoneScreen);
+        await open(find.text('Пропустить'), ProfileScreen);
         // Сообщение «Работа выложена» исчезает само.
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
@@ -591,10 +594,46 @@ void main() {
         await open(find.byTooltip('Назад'), SearchScreen);
         await open(find.byTooltip('Назад'), HomeScreen);
 
+        // Зона мастера глазами клиента, у выбранного места.
+        server.masters.first.addAll({
+          'zones': [
+            {'lat': 41.28, 'lng': 69.2, 'radiusKm': 5},
+            {'lat': 41.36, 'lng': 69.35, 'radiusKm': 2.5},
+          ],
+          'nearKm': 3,
+        });
+        await catalog.load();
+        await tester.pumpAndSettle();
+        await open(find.text('Алишер'), MasterScreen);
+        expect(find.text('Куда выезжает'), findsOneWidget);
+        await open(find.text('Выбрать другое место'), PlacesScreen);
+        await open(find.byTooltip('Назад'), MasterScreen);
+        await open(find.byTooltip('Назад'), HomeScreen);
+
         // Точка мастера в кабинете.
         await open(find.text('Профиль'), ProfileScreen);
         await open(find.text('Изменить точку'), PointScreen);
         await open(find.byTooltip('Назад'), ProfileScreen);
+
+        // Куда выезжаю: круги, пояс, уход без сохранения.
+        await open(find.text('Куда выезжаю'), ZoneScreen);
+        expect(find.text('Сейчас вы едете куда угодно'), findsOneWidget);
+        await open(find.text('Отметить зону'), ZoneScreen);
+        for (var i = 0; i < 4; i++) {
+          await open(find.text('Добавить круг'), ZoneScreen);
+        }
+        expect(find.textContaining('не больше 5'), findsOneWidget);
+        await open(find.byTooltip('Езжу на: Больше'), ZoneScreen);
+        await open(find.byTooltip('Чуть дальше: Больше'), ZoneScreen);
+        await open(find.text('Изменить место'), PointScreen);
+        await open(find.byTooltip('Назад'), ZoneScreen);
+        await open(find.byTooltip('Назад').last, Dialog);
+        await open(find.text('Остаться'), ZoneScreen);
+        await open(find.text('Сохранить'), ZoneScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад').last, ProfileScreen);
+        expect(find.textContaining('5 кругов, чуть дальше'), findsOneWidget);
       });
     }
   });

@@ -51,6 +51,7 @@ void main() {
         'onAccent': (c.onAccent, c.accent),
         'onInverse': (c.onInverse, c.inverse),
         'onDanger': (c.onDanger, c.dangerFill),
+        'onZone': (c.onZone, c.zone),
         'danger на surface': (c.danger, c.surface),
         'danger на background': (c.danger, c.background),
         'onPhotoLabel': (AppColors.onPhotoLabel, AppColors.photoLabel),
@@ -66,6 +67,8 @@ void main() {
         'accent на brandButton': (c.accent, c.brandButton),
         'accent на brand': (c.accent, c.brand),
         'primary на track': (c.primary, c.track),
+        'zone': (c.zone, c.surface),
+        'zone на карте без плиток': (c.zone, c.track),
         // В светлой эти цвета из макетов чуть слабее, их не меняем.
         if (c == AppColors.dark) ...{
           'star': (c.star, c.surface),

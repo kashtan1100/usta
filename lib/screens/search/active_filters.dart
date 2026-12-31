@@ -3,7 +3,8 @@ import '../../l10n/translations.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Чипы включённых фильтров. Нажатие убирает свой фильтр.
+/// Чипы включённых фильтров. Нажатие убирает свой фильтр. «Выезжает ко мне»
+/// здесь нет: у него в поиске своя кнопка.
 List<AppFilterChip> activeFilters(
   Translations t,
   SearchFilters filters, {

@@ -17,10 +17,17 @@ import '../../ui_kit/ui_kit.dart';
 /// не получилось: объясняем, и он находит место сам. Место неточное: показываем
 /// круг, и выбрать можно, только когда карту сдвинули.
 class PointScreen extends StatefulWidget {
-  const PointScreen({super.key, this.initial});
+  const PointScreen({
+    super.key,
+    this.initial,
+    this.zoom = _PointScreenState._closeZoom,
+  });
 
   /// null: начинаем с Ташкента, и выбрать можно, только когда карту сдвинули.
   final LatLng? initial;
+
+  /// С каким масштабом показать [initial].
+  final double zoom;
 
   @override
   State<PointScreen> createState() => _PointScreenState();
@@ -115,7 +122,7 @@ class _PointScreenState extends State<PointScreen> {
             Positioned.fill(
               child: AppMap(
                 center: widget.initial ?? AppMap.start,
-                zoom: widget.initial == null ? AppMap.startZoom : _closeZoom,
+                zoom: widget.initial == null ? AppMap.startZoom : widget.zoom,
                 label: t('map.move'),
                 controller: _map,
                 centerPin: true,

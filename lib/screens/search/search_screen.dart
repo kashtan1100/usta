@@ -7,6 +7,7 @@ import '../../models/nearby.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/catalog_view.dart';
+import '../../widgets/comes_to_me.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/work_card.dart';
 import '../filters/filters_screen.dart';
@@ -57,6 +58,7 @@ class _SearchScreenState extends State<SearchScreen> {
     query: _query.text,
     filters: filters,
     tradeLabel: (trade) => context.t(trade.labelKey),
+    place: places.current?.point,
   );
 
   Future<T?> _open<T>(Widget screen) {
@@ -77,6 +79,14 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     );
     if (filters != null && mounted) setState(() => _filters = filters);
+  }
+
+  Future<void> _toggleComesToMe() async {
+    final isOn = _filters.comesToMe && places.current?.point != null;
+    if (!isOn && !await askPlaceWithPoint(context)) return;
+    if (mounted) {
+      setState(() => _filters = _filters.copyWith(comesToMe: !isOn));
+    }
   }
 
   @override
@@ -166,7 +176,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ),
-        if (_tab == 0 || filterChips.isNotEmpty) _chips(filterChips),
+        _chips(filterChips),
         _tab == 0 ? _masters(results.masters) : _works(results.works),
       ],
     );
@@ -180,6 +190,11 @@ class _SearchScreenState extends State<SearchScreen> {
           selected: _onMap,
           onTap: () => setState(() => _onMap = !_onMap),
         ),
+      AppChip(
+        label: context.t('filters.comesToMe'),
+        selected: _filters.comesToMe && places.current?.point != null,
+        onTap: _toggleComesToMe,
+      ),
       ...filterChips,
     ],
   );

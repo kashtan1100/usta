@@ -5,6 +5,7 @@ import 'rating.dart';
 import 'review.dart';
 import 'text_search.dart';
 import 'trade.dart';
+import 'travel_zone.dart';
 import 'work.dart';
 
 class Master {
@@ -28,6 +29,7 @@ class Master {
     this.experienceYears,
     this.experience,
     this.point,
+    this.zone = const TravelZone(),
   });
 
   final int id;
@@ -70,6 +72,9 @@ class Master {
   /// Где работает. null, если не отметил. У чужих мастеров округлена до
   /// километра, точная только у себя: `session.ownMaster`.
   final LatLng? point;
+
+  /// Куда ездит. Пустая: куда угодно.
+  final TravelZone zone;
 
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);

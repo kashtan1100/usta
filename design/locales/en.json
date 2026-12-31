@@ -36,7 +36,9 @@
     "km": "≈ {count} km",
     "kmLess": "less than 1 km",
     "meters": "{count} m",
-    "kilometers": "{count} km"
+    "kilometers": "{count} km",
+    "less": "Less",
+    "greater": "More"
   },
   "nav": {
     "home": "Home",
@@ -70,7 +72,13 @@
     "allReviews": "All {count}",
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
-    "fromPlace": "{distance} from “{place}”"
+    "fromPlace": "{distance} from “{place}”",
+    "zone": "Travel area",
+    "insideZone": "Travels to “{place}”",
+    "nearZone": "“{place}” is a bit farther than usual, but the pro will come",
+    "outsideZone": "“{place}” is outside the travel area. You will need to agree on a travel fee",
+    "zoneNoPlace": "Choose a place to see if the pro travels there",
+    "zoneNoPoint": "“{place}” has no point on the map. Mark it to see if the pro travels there"
   },
   "work": {
     "withMaterials": "work and materials",
@@ -275,7 +283,10 @@
     "beforeAfter": "Has before and after photos",
     "freeThisWeek": "Free this week",
     "reset": "Reset",
-    "show": "Show {count}"
+    "show": "Show {count}",
+    "comesToMe": "Travels to me",
+    "comesToMeHint": "To “{place}”, with no travel fee",
+    "comesToMeNoPlace": "Needs a place marked on the map"
   },
   "chats": {
     "unread": "{count, plural, other {# unread}}",
@@ -555,5 +566,40 @@
     "warning": "If the no-show is confirmed, your rating will drop more than without a dispute. The number of disputes is limited",
     "submit": "Send",
     "sent": "Dispute sent"
+  },
+  "zone": {
+    "title": "Where I travel",
+    "anywhere": "Anywhere. You can mark an area on the map",
+    "within": "Within {distance}",
+    "circles": "{count, plural, one {# circle} other {# circles}}",
+    "withNear": "{zone}, plus {distance} a bit farther",
+    "emptyTitle": "Right now you travel anywhere",
+    "emptyText": "Every request works as usual: if you don’t reply in time, it’s assigned to you, even if it’s far away",
+    "emptyHint": "Mark an area with the button below, or tap a spot on the map",
+    "mark": "Mark an area",
+    "skip": "Skip",
+    "hint": "Drag the middle of the circle to move it, and the edge to resize it",
+    "circle": "Circle {number}",
+    "radius": "I travel up to",
+    "near": "A bit farther",
+    "nearHint": "The pale ring around the circles: you’re ready to go there too",
+    "off": "off",
+    "add": "Add a circle",
+    "enough": "You can have up to {count} circles",
+    "remove": "Remove circle",
+    "clear": "Remove the whole area",
+    "moveHandle": "Circle {number}: move",
+    "resizeHandle": "Circle {number}: resize",
+    "legend": "What happens to a request",
+    "insideTitle": "Red: I travel here",
+    "insideText": "Works as usual. If you don’t reply in time, the request is assigned to you",
+    "nearTitle": "Pale: a bit farther",
+    "nearText": "Same rules, no travel fee",
+    "outsideTitle": "No color: farther away",
+    "outsideText": "The request is never assigned on its own. You agree on a travel fee with the client",
+    "leaveTitle": "Leave without saving?",
+    "leaveText": "Changes to your area will be lost",
+    "leave": "Leave",
+    "stay": "Stay"
   }
 }

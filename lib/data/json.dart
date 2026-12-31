@@ -10,12 +10,13 @@ import '../models/rating.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
 import '../models/trade.dart';
+import '../models/travel_zone.dart';
 import '../models/user_role.dart';
 import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
 /// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
-/// `places.dart`, `schedule.dart` и `chats.dart`.
+/// `places.dart`, `schedule.dart`, `zones.dart` и `chats.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -55,6 +56,39 @@ Master masterFromJson(Json json) {
     searchWords: _strings(json['searchWords']),
     freeThisWeek: json['freeThisWeek'] as bool,
     point: _point(json['point']),
+    zone: zoneFromJson(json),
+  );
+}
+
+/// Поля `zones` и `nearKm`: у мастера и в ответе `/me/zones`.
+TravelZone zoneFromJson(Json json) => TravelZone(
+  circles: [
+    // Аккаунт, который запомнила прежняя версия приложения, зон не знает.
+    for (final circle in json['zones'] as List? ?? const <dynamic>[])
+      ZoneCircle(
+        center: _point(circle)!,
+        radiusKm: (circle['radiusKm'] as num).toDouble(),
+      ),
+  ],
+  nearKm: (json['nearKm'] as num? ?? 0).toDouble(),
+);
+
+Json zoneToJson(TravelZone zone) => {
+  'zones': [
+    for (final circle in zone.circles)
+      {...pointToJson(circle.center), 'radiusKm': circle.radiusKm},
+  ],
+  'nearKm': zone.nearKm,
+};
+
+ZoneLimits zoneLimitsFromJson(Json json) {
+  final limits = json['limits'] as Json;
+  double km(String key) => (limits[key] as num).toDouble();
+  return ZoneLimits(
+    circles: limits['zones'] as int,
+    minKm: km('minKm'),
+    maxKm: km('maxKm'),
+    nearMaxKm: km('nearMaxKm'),
   );
 }
 

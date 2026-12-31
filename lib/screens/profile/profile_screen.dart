@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../data/session.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
+import '../../l10n/zone_labels.dart';
 import '../../models/master.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -20,6 +21,7 @@ import '../new_work/new_work_screen.dart';
 import '../rating/rating_screen.dart';
 import '../schedule/schedule_screen.dart';
 import '../work/work_screen.dart';
+import '../zone/zone_screen.dart';
 
 /// Кабинет мастера. Открывать, только если `session.isMasterReady`.
 ///
@@ -100,7 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         bottom: saveButton,
         children: [
           _preview(master),
-          _links(),
+          _links(master),
           _about(),
           _works(master),
           ..._account,
@@ -122,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 spacing: AppSpacing.section,
                 children: [
                   _preview(master),
-                  _links(),
+                  _links(master),
                   _about(saveButton),
                   ..._account,
                 ],
@@ -158,21 +160,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _links() => Column(
+  Widget _links(Master master) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.md,
     children: [
       _link(
         AppIcons.star,
         'rating.mine',
-        'rating.mineHint',
+        context.t('rating.mineHint'),
         const RatingScreen(),
       ),
       _link(
         AppIcons.calendar,
         'schedule.title',
-        'schedule.hint',
+        context.t('schedule.hint'),
         const ScheduleScreen(),
+      ),
+      _link(
+        AppIcons.route,
+        'zone.title',
+        context.t.zoneSummary(master.zone),
+        const ZoneScreen(),
       ),
     ],
   );
@@ -183,7 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: AppListRow(
           leading: AppIcon(icon, color: context.colors.textSecondary),
           title: context.t(title),
-          subtitle: context.t(hint),
+          subtitle: hint,
           trailing: AppIcon(
             AppIcons.next,
             size: 20,

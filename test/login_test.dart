@@ -16,6 +16,7 @@ import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
 import 'package:usta/screens/profile/profile_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
+import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
 import 'fake_server.dart';
@@ -279,8 +280,12 @@ void main() {
     expect(form.experience, Experience.over9);
     expect(form.priceFrom, 150000);
 
-    // Работу можно добавить потом: «Назад» ведёт в кабинет.
+    // Работу можно добавить потом: «Назад» ведёт к зоне,
+    // а её можно пропустить: дальше кабинет.
     await tap(tester, find.byTooltip('Назад'));
+    expect(find.byType(ZoneScreen), findsOneWidget);
+    expect(server.zones['zones'], isEmpty);
+    await tap(tester, find.text('Пропустить'));
     expect(find.byType(ProfileScreen), findsOneWidget);
     await tap(tester, find.byTooltip('Назад'));
     expect(find.byType(HomeScreen), findsOneWidget);

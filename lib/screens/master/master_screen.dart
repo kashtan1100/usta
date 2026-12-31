@@ -16,6 +16,7 @@ import '../reviews/reviews_screen.dart';
 import 'collection_card.dart';
 import 'master_summary.dart';
 import 'works_section.dart';
+import 'zone_section.dart';
 
 /// Страница мастера.
 ///
@@ -141,7 +142,7 @@ class _MasterPage extends StatelessWidget {
   }
 }
 
-/// Коллекции, работы, рейтинг и отзывы.
+/// Коллекции, зона, работы, рейтинг и отзывы.
 class _MasterDetails extends StatelessWidget {
   const _MasterDetails({required this.master});
 
@@ -168,6 +169,7 @@ class _MasterDetails extends StatelessWidget {
               ],
             ),
           ),
+        if (master.zone.isNotEmpty) ZoneSection(master: master),
         WorksSection(master: master),
         AppSection(title: t('filters.rating'), child: RatingSummary(master)),
         if (master.reviews.isNotEmpty)

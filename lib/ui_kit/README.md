@@ -41,6 +41,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Поле сообщения в чате | `AppMessageField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
+| Число ползунком, с кнопками «меньше» и «больше» | `AppSliderRow` |
 | Крупный выбор (роль, язык) | `AppOptionCard` |
 | Карточка | `AppCard` |
 | Строка с аватаром | `AppListRow`, `AppAvatar` |
@@ -53,6 +54,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Состояние: «Ждёт ответа», «Подтверждена» | `AppStatusLabel` |
 | Выбор дня, одного или нескольких | `AppCalendar` |
 | Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
+| Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, `AppZoneMap`, `AppZoneMark` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
 | Несколько фото, которые листают | `AppGallery` |
 | Шаги анкеты | `AppSteps` |
@@ -88,6 +90,7 @@ Container(
 | `brand`, `brandDark`, `brandButton` | `onBrand`, `onBrandSoft` | шапка главной, звонок, своё сообщение |
 | `inverse` | `onInverse` | выбранный чип и день, сообщение внизу |
 | `dangerFill` | `onDanger` | опасная кнопка |
+| `zone` | `onZone` | куда мастер ездит, только на карте |
 | `photoLabel` | `onPhotoLabel` | метка поверх фото, в обеих темах одна |
 
 `surface` это карточка, а не «белый»: в тёмной теме он тёмный. Для светлого текста на заливке есть цвета `on…`.

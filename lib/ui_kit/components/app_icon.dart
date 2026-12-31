@@ -24,6 +24,8 @@ enum AppIcons {
   pinFilled,
   locate,
   route,
+  move,
+  resize,
   more,
   offline,
   calendar,

@@ -34,6 +34,8 @@ class AppColors {
     required this.starEmpty,
     required this.track,
     required this.switchOff,
+    required this.zone,
+    required this.onZone,
   });
 
   /// Бирюза: главные кнопки, ссылки, выбранное, рамка поля.
@@ -103,6 +105,12 @@ class AppColors {
   /// Выключенный переключатель, день, который нельзя выбрать.
   final Color switchOff;
 
+  /// Красное на карте: куда мастер ездит. Прозрачность задаёт `AppMapZone`.
+  final Color zone;
+
+  /// Номер и значок на [zone].
+  final Color onZone;
+
   // Одинаковые в обеих темах.
 
   static const avatarBlue = Color(0xFF566A8F);
@@ -143,6 +151,8 @@ class AppColors {
     starEmpty: Color(0xFFD3DEDA),
     track: Color(0xFFD3DEDA),
     switchOff: Color(0xFF8FA3A3),
+    zone: Color(0xFFC6362B),
+    onZone: Color(0xFFFFFFFF),
   );
 
   /// В макетах её нет. Те же бирюза, мёд и чернила: фон из чернил, чем
@@ -174,5 +184,7 @@ class AppColors {
     starEmpty: Color(0xFF637877),
     track: Color(0xFF334343),
     switchOff: Color(0xFF7A8F8E),
+    zone: Color(0xFFF0695D),
+    onZone: Color(0xFF2B0E0B),
   );
 }
