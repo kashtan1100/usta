@@ -11,6 +11,7 @@ import '../../widgets/account_actions.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
+import '../../widgets/language_chooser.dart';
 import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
@@ -269,7 +270,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// В макете этого нет, но роль обещана на экране её выбора.
-  static const _account = [LoginMethods(), ThemeChooser(), AccountActions()];
+  static const _account = [
+    LoginMethods(),
+    LanguageChooser(),
+    ThemeChooser(),
+    AccountActions(),
+  ];
 
   Widget _works(Master master) {
     // Плитка почти квадратная, как в макете: 114×112.

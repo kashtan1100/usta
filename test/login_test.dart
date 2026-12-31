@@ -26,6 +26,8 @@ void main() {
   setUp(() async => server = await FakeServer.install(role: null));
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }

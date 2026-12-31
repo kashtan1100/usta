@@ -4,21 +4,24 @@ import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
-/// Крупный вариант выбора: «Я клиент» или «Я мастер».
+/// Крупный вариант выбора: «Я клиент» или «Я мастер». Слева иконка [icon]
+/// или две буквы [mark], как у языков.
 class AppOptionCard extends StatelessWidget {
   const AppOptionCard({
     super.key,
-    required this.icon,
+    this.icon,
+    this.mark,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.selected,
     required this.onTap,
     this.accent = false,
-  });
+  }) : assert((icon == null) != (mark == null));
 
-  final AppIcons icon;
+  final AppIcons? icon;
+  final String? mark;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
 
@@ -27,6 +30,9 @@ class AppOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final markColor = accent
+        ? context.colors.onAccent
+        : context.colors.onPrimarySoft;
     return Semantics(
       button: true,
       selected: selected,
@@ -57,20 +63,24 @@ class AppOptionCard extends StatelessWidget {
                         : context.colors.primarySoft,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: AppIcon(
-                    icon,
-                    size: 28,
-                    color: accent
-                        ? context.colors.onAccent
-                        : context.colors.onPrimarySoft,
-                  ),
+                  child: icon == null
+                      // Название рядом говорит то же самое.
+                      ? ExcludeSemantics(
+                          child: Text(
+                            mark!,
+                            style: context.text.stat.copyWith(color: markColor),
+                            textScaler: TextScaler.noScaling,
+                          ),
+                        )
+                      : AppIcon(icon!, size: 28, color: markColor),
                 ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: context.text.stat),
-                      Text(subtitle, style: context.text.caption),
+                      if (subtitle case final subtitle?)
+                        Text(subtitle, style: context.text.caption),
                     ],
                   ),
                 ),

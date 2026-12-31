@@ -77,14 +77,17 @@ class AppIconButton extends StatelessWidget {
 
 /// Кнопка «Назад»: закрывает текущий экран.
 class AppBackButton extends StatelessWidget {
-  const AppBackButton({super.key});
+  const AppBackButton({super.key, this.onPressed});
+
+  /// По умолчанию закрывает экран.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return AppIconButton(
       icon: AppIcons.back,
       label: context.t('common.back'),
-      onPressed: () => Navigator.of(context).maybePop(),
+      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );
   }
 }

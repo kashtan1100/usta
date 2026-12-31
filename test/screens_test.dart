@@ -111,7 +111,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byType(RoleScreen), findsOneWidget);
-        expect(find.byTooltip('Назад'), findsNothing);
+        // Назад к выбору языка.
+        expect(find.byTooltip('Назад'), findsOneWidget);
         await open(find.text('Я клиент'), RoleScreen);
         await open(find.text('Продолжить'), HomeScreen);
 

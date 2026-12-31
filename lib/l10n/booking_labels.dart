@@ -17,9 +17,11 @@ extension BookingLabels on Translations {
   String deadline(DateTime value) {
     final local = toTashkent(value);
     final today = dayOf(DateTime.now());
-    return dayOf(value) == today
-        ? time(local)
-        : '${time(local)}, ${dayAhead(dayOf(value), today: today).toLowerCase()}';
+    if (dayOf(value) == today) return time(local);
+    final day = dayAhead(dayOf(value), today: today);
+    // «January 5» остаётся с большой буквы.
+    final isDate = day.contains(RegExp(r'\d'));
+    return '${time(local)}, ${isDate ? day : day.toLowerCase()}';
   }
 
   /// Сколько осталось на ответ: «42 минуты», «меньше минуты».

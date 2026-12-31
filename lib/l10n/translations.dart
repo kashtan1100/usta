@@ -4,22 +4,30 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/message_format.dart';
 
+import '../data/language.dart';
+import 'uzbek_dates.dart';
+
 /// Тексты интерфейса из `design/locales/<язык>.json`.
 ///
-/// Новый язык: положить рядом файл, например `uz.json`, и добавить его
-/// в [supportedLocales].
+/// Новый язык: положить рядом файл и добавить его в [AppLanguage].
+/// `uz_Cyrl.json` руками не менять, его собирает `tool/uz_cyrillic.dart`.
 class Translations {
   Translations(this.locale, Map<String, dynamic> json) {
     _flatten(json, '');
   }
 
-  static const supportedLocales = [Locale('ru')];
+  static final supportedLocales = [
+    for (final language in AppLanguage.values) language.locale,
+  ];
   static const LocalizationsDelegate<Translations> delegate = _Delegate();
 
   static Translations of(BuildContext context) =>
       Localizations.of<Translations>(context, Translations)!;
 
   final Locale locale;
+
+  /// Имя языка для чисел и дат: у узбекского важно, какие буквы.
+  String get formatLocale => '$locale';
   final Map<String, String> _messages = {};
 
   void _flatten(Map<String, dynamic> json, String prefix) {
@@ -68,8 +76,9 @@ class _Delegate extends LocalizationsDelegate<Translations> {
 
   @override
   Future<Translations> load(Locale locale) async {
+    if (locale.languageCode == 'uz') addUzbekDates();
     final source = await rootBundle.loadString(
-      'design/locales/${locale.languageCode}.json',
+      'design/locales/${locale.scriptCode == 'Cyrl' ? 'uz_Cyrl' : locale.languageCode}.json',
     );
     return Translations(locale, jsonDecode(source) as Map<String, dynamic>);
   }

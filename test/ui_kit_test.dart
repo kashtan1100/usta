@@ -74,6 +74,7 @@ void main() {
           Translations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
+        locale: const Locale('ru'),
         supportedLocales: Translations.supportedLocales,
         home: Scaffold(
           body: StatefulBuilder(

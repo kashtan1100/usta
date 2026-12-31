@@ -368,6 +368,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
           selected: _isMaster,
           onTap: () => setState(() => _isMaster = true),
         ),
+        AppOptionCard(
+          mark: 'Ру',
+          title: 'Русский',
+          selected: true,
+          onTap: () {},
+        ),
         AppStarsInput(
           value: _stars,
           onChanged: (value) => setState(() => _stars = value),

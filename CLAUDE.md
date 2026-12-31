@@ -9,7 +9,7 @@
 - Макеты в `design/html`, правила в `design/README.md`. Перед новым экраном открыть его HTML и сверяться с ним.
 - Макеты нарисованы под ширину 390. Для планшета и компьютера раскладку делаем сами в том же стиле.
 - Шрифт приложения Inter, хотя в макетах Onest. Так решил пользователь, не менять.
-- Папку `design` не менять. Исключение: новые ключи в `design/locales/ru.json`.
+- Папку `design` не менять. Исключение: тексты в `design/locales`.
 
 ## Правила
 
@@ -17,6 +17,7 @@
 - Тем две, светлая и тёмная. `AppColors.light` и `AppColors.dark` в экранах не брать: цвет не сменится вместе с темой. Новый экран смотреть в обеих.
 - Сначала искать готовый виджет в `lib/ui_kit` (таблица в `lib/ui_kit/README.md`). Новый делать, только если подходящего нет. Общий класть в кит и показывать в витрине.
 - Тексты только по ключам: `context.t('master.call')`. Сначала искать существующий ключ, новый добавлять, только если подходящего нет. Числа с формами слов: `t('common.works', {'count': n})`.
+- Языков четыре: русский, узбекский на новой латинице (Ö Ğ Ş Ç), узбекский на кириллице, английский. Новый ключ добавлять в `ru.json`, `uz.json` и `en.json`, потом `dart run tool/uz_cyrillic.dart`: он соберёт `uz_Cyrl.json`, руками его не менять.
 - Цены, рейтинг и сроки форматировать через `lib/l10n/formats.dart`.
 - Экран должен хорошо выглядеть на любой ширине: `AppPage`, `AppContent`, `AppGrid`, `AppLayout`.
 - Текст не мельче 13, нажимаемое не ниже 44.
@@ -40,9 +41,9 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом»
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales/ru.json`
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
-- `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда
+- `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
 `lib/data/`, данные с сервера:
 
@@ -55,7 +56,7 @@
 
 `lib/data/`, остальное:
 
-- `location.dart`: где человек сейчас, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, лежит на устройстве
+- `location.dart`: где человек сейчас, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, `language.dart`: выбранный язык, оба лежат на устройстве
 - `calls.dart`: заглушка звонка, в переписке о нём ничего не остаётся
 - `test_data.dart`: тестовые мастера для тестов
 
@@ -65,7 +66,8 @@
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: «Принять» и «Отказать»
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
-- `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы
+- `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы, `language_chooser.dart`: выбор языка
+- `welcome_page.dart`: первые вопросы приложения, язык и роль
 - `cover_scroll_view.dart`: прокрутка страницы с фото вверху, `photo_tiles.dart`: фото в формах, `photo_picker.dart`: заглушка выбора фото
 
 ## После работы
@@ -99,6 +101,7 @@
 
 | Экран | Файл в `lib/screens` |
 |---|---|
+| Выбор языка | `language/language_screen.dart` |
 | Профиль клиента | `account/account_screen.dart` |
 | Записи, с календарём | `bookings/bookings_screen.dart` |
 | Запись | `booking/booking_screen.dart` |

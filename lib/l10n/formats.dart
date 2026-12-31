@@ -7,31 +7,39 @@ const phoneLength = 9;
 
 /// Числа, цены и сроки в том виде, как они показаны в макетах.
 extension Formats on Translations {
+  /// В библиотеке узбекские «ming» и «mln» только латиницей.
+  String _compact(int value) {
+    final text = NumberFormat.compact(locale: formatLocale).format(value);
+    return formatLocale == 'uz_Cyrl'
+        ? text
+              .replaceAll('ming', 'минг')
+              .replaceAll('mln', 'млн')
+              .replaceAll('mlrd', 'млрд')
+        : text;
+  }
+
   /// 4.9 → «4,9»
   String rating(double value) =>
-      NumberFormat('0.0', locale.languageCode).format(value);
+      NumberFormat('0.0', formatLocale).format(value);
 
   /// На сколько изменился рейтинг: 0.12 → «+0,12», −0.5 → «−0,50».
   String ratingDelta(double value) =>
       '${value < 0 ? '−' : '+'}'
-      '${NumberFormat('0.00', locale.languageCode).format(value.abs())}';
+      '${NumberFormat('0.00', formatLocale).format(value.abs())}';
 
   /// 350000 → «350 000», 4200000 → «4,2 млн»
   String amount(int value) {
-    final format = value >= 1000000
-        ? NumberFormat.compact(locale: locale.languageCode)
-        : NumberFormat.decimalPattern(locale.languageCode);
-    return format.format(value);
+    return value >= 1000000 ? _compact(value) : number(value);
   }
 
   /// 1500000 → «1 500 000», всегда целиком. Для полей ввода.
   String number(int value) =>
-      NumberFormat.decimalPattern(locale.languageCode).format(value);
+      NumberFormat.decimalPattern(formatLocale).format(value);
 
   /// 500000 → «500 тыс.», 1500000 → «1,5 млн». Для чипов.
   /// Если коротко точно не записать, остаётся целиком: «123 456».
   String shortAmount(int value) => RegExp(r'^\d{1,3}0*$').hasMatch('$value')
-      ? NumberFormat.compact(locale: locale.languageCode).format(value)
+      ? _compact(value)
       : number(value);
 
   /// 901234567 → «+998 90 123 45 67»
@@ -68,12 +76,11 @@ extension Formats on Translations {
       : this('common.hours', {'count': value.inHours});
 
   /// «14:32»
-  String time(DateTime value) =>
-      DateFormat.Hm(locale.languageCode).format(value);
+  String time(DateTime value) => DateFormat.Hm(formatLocale).format(value);
 
   /// Для списка чатов: «14:32», «вчера», «пн», «5 дек.», «05.12.2025».
   String shortDate(DateTime value, {required DateTime now}) {
-    final language = locale.languageCode;
+    final language = formatLocale;
     return switch (_daysBetween(value, now)) {
       <= 0 => time(value),
       1 => this('common.yesterday'),
@@ -95,8 +102,8 @@ extension Formats on Translations {
   /// «5 декабря», а если год другой, «5 декабря 2025 г.»
   String date(DateTime value, {required DateTime now}) =>
       (value.year == now.year
-              ? DateFormat.MMMMd(locale.languageCode)
-              : DateFormat.yMMMMd(locale.languageCode))
+              ? DateFormat.MMMMd(formatLocale)
+              : DateFormat.yMMMMd(formatLocale))
           .format(value);
 
   /// Ближайший день: «Сегодня», «Завтра», «5 января». Год не нужен,
@@ -105,27 +112,27 @@ extension Formats on Translations {
       switch (_daysBetween(today, value)) {
         0 => this('common.today'),
         1 => this('common.tomorrow'),
-        _ => DateFormat.MMMMd(locale.languageCode).format(value),
+        _ => DateFormat.MMMMd(formatLocale).format(value),
       };
 
   /// «Вторник, 5 января»
   String fullDay(DateTime value) => toBeginningOfSentenceCase(
-    DateFormat.MMMMEEEEd(locale.languageCode).format(value),
+    DateFormat.MMMMEEEEd(formatLocale).format(value),
   );
 
   /// Заголовок календаря: «Январь 2027».
   String month(DateTime value) => toBeginningOfSentenceCase(
-    DateFormat('LLLL yyyy', locale.languageCode).format(value),
+    DateFormat('LLLL yyyy', formatLocale).format(value),
   );
 
   /// 1 → «Понедельник»
   String weekday(int number) => toBeginningOfSentenceCase(
-    DateFormat.EEEE(locale.languageCode).format(_weekday(number)),
+    DateFormat.EEEE(formatLocale).format(_weekday(number)),
   );
 
   /// 1 → «пн»
   String weekdayShort(int number) =>
-      DateFormat.E(locale.languageCode).format(_weekday(number));
+      DateFormat.E(formatLocale).format(_weekday(number));
 
   /// Любой день с этим номером: 1 января 2024 это понедельник.
   DateTime _weekday(int number) => DateTime.utc(2024, 1, number);

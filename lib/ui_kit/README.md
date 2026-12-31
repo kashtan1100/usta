@@ -41,7 +41,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Поле сообщения в чате | `AppMessageField` |
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
-| Крупный выбор (роль) | `AppOptionCard` |
+| Крупный выбор (роль, язык) | `AppOptionCard` |
 | Карточка | `AppCard` |
 | Строка с аватаром | `AppListRow`, `AppAvatar` |
 | Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |

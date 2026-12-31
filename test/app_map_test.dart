@@ -49,6 +49,7 @@ void main() {
           Translations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
+        locale: const Locale('ru'),
         supportedLocales: Translations.supportedLocales,
         home: AppMap(
           center: points.first,
@@ -85,6 +86,7 @@ void main() {
         Translations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
+      locale: const Locale('ru'),
       supportedLocales: Translations.supportedLocales,
       home: AppMap(
         center: area ?? const LatLng(41.2756, 69.2034),
