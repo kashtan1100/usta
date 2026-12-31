@@ -45,6 +45,9 @@ abstract final class AppColors {
   /// Кнопка на бирюзовой шапке.
   static const headerButton = Color(0xFF2A5D5C);
 
+  /// Сердечко мастера, который уже в избранном.
+  static const favorite = Color(0xFFB5534C);
+
   static const avatarBlue = Color(0xFF566A8F);
   static const avatarPlum = Color(0xFF8A5E6B);
 }

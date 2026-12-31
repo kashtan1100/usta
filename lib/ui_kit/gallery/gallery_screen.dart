@@ -54,6 +54,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
         _choices(),
         _calendar(),
         _cards(),
+        _map(),
         _small(),
       ],
     );
@@ -74,6 +75,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       'track': AppColors.track,
       'switchOff': AppColors.switchOff,
       'headerButton': AppColors.headerButton,
+      'favorite': AppColors.favorite,
       'avatarBlue': AppColors.avatarBlue,
       'avatarPlum': AppColors.avatarPlum,
     };
@@ -421,6 +423,34 @@ class _GalleryScreenState extends State<GalleryScreen> {
           hint: 'Что делать дальше',
         ),
         AppLoading(label: 'AppLoading'),
+      ],
+    ),
+  );
+
+  Widget _map() => AppSection(
+    title: 'AppMap',
+    child: Column(
+      spacing: AppSpacing.md,
+      children: [
+        SizedBox(
+          height: 260,
+          child: AppMap(
+            label: 'Карта',
+            center: AppMap.start,
+            centerPin: true,
+            onAttribution: () {},
+          ),
+        ),
+        const SizedBox(
+          height: 140,
+          child: AppMap(
+            label: 'Картинка с кругом',
+            center: AppMap.start,
+            zoom: 13,
+            area: AppMap.start,
+            interactive: false,
+          ),
+        ),
       ],
     ),
   );

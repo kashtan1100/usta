@@ -1,5 +1,3 @@
-import 'package:url_launcher/url_launcher.dart';
-
 import '../models/account.dart';
 import 'api.dart';
 import 'json.dart';
@@ -41,10 +39,6 @@ class LoginAttempt {
 abstract final class Auth {
   /// Сколько ждать до повторной отправки. Проверяет это сервер.
   static const resendDelay = Duration(seconds: 60);
-
-  /// Открывает ссылку вне приложения. Тесты подменяют.
-  static Future<bool> Function(Uri url) openLink = (url) =>
-      launchUrl(url, mode: LaunchMode.externalApplication);
 
   /// Какие способы подключены на сервере.
   static Future<Set<LoginProvider>> methods() async {

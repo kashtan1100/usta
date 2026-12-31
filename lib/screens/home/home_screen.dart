@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../data/bookings.dart';
 import '../../data/catalog.dart';
+import '../../data/favorites.dart';
+import '../../data/places.dart';
 import '../../data/session.dart';
-import '../../data/test_data.dart';
 import '../../l10n/translations.dart';
+import '../../models/nearby.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/catalog_view.dart';
@@ -16,6 +18,7 @@ import '../../widgets/master_card.dart';
 import '../account/account_screen.dart';
 import '../bookings/bookings_screen.dart';
 import '../chats/chats_screen.dart';
+import '../favorites/favorites_screen.dart';
 import '../master/master_screen.dart';
 import '../profile/profile_screen.dart';
 import '../search/search_screen.dart';
@@ -23,8 +26,8 @@ import 'home_header.dart';
 import 'home_menu.dart';
 import 'trade_grid.dart';
 
-/// Главная с меню. Каталог, записи и чаты меняются на месте, меню остаётся
-/// видимым. Пока главная открыта, записи обновляются: мастер увидит новую
+/// Главная с меню. Каталог, избранное, записи и чаты меняются на месте, меню
+/// остаётся видимым. Пока главная открыта, записи обновляются: мастер увидит новую
 /// заявку из любого раздела.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -34,7 +37,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// Открытый раздел: главная, записи или чаты.
+  /// Открытый раздел. Профиль открывается отдельным экраном.
   HomeMenuItem _tab = HomeMenuItem.home;
 
   @override
@@ -44,6 +47,8 @@ class _HomeScreenState extends State<HomeScreen> {
     scheduleMicrotask(() {
       catalog.load();
       session.refresh();
+      favorites.load();
+      places.load();
     });
   }
 
@@ -57,6 +62,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showCatalog() {
     _show(HomeMenuItem.home);
     catalog.load();
+  }
+
+  /// На другом устройстве могли добавить ещё.
+  void _showFavorites() {
+    _show(HomeMenuItem.favorites);
+    favorites.load();
   }
 
   @override
@@ -75,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _catalog(),
         // Над разделами на компьютере стоит шапка, она учла отступ сверху.
         for (final screen in [
+          FavoritesScreen(onFindMaster: () => _show(HomeMenuItem.home)),
           BookingsScreen(onFindMaster: () => _show(HomeMenuItem.home)),
           ChatsScreen(onFindMaster: () => _show(HomeMenuItem.home)),
         ])
@@ -105,7 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 if (showHeader)
                   HomeHeader(
-                    city: testCity,
                     onSearch: () => _open(const SearchScreen(autofocus: true)),
                   ),
                 Expanded(
@@ -130,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// В том же порядке, что и в IndexedStack.
   static const _tabs = [
     HomeMenuItem.home,
+    HomeMenuItem.favorites,
     HomeMenuItem.bookings,
     HomeMenuItem.chats,
   ];
@@ -140,11 +152,11 @@ class _HomeScreenState extends State<HomeScreen> {
     newBookings: bookings.newCount,
     onSelected: (item) => switch (item) {
       HomeMenuItem.home => _showCatalog(),
+      HomeMenuItem.favorites => _showFavorites(),
       HomeMenuItem.bookings || HomeMenuItem.chats => _show(item),
       HomeMenuItem.profile => _open(
         session.isMasterReady ? const ProfileScreen() : const AccountScreen(),
       ),
-      HomeMenuItem.favorites => null,
     },
   );
 
@@ -166,17 +178,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             CatalogView(
-              builder: (context, masters) => AppGrid(
-                minItemWidth: 330,
-                gap: AppSpacing.lg,
-                rowGap: AppSpacing.lg,
-                children: [
-                  for (final master in masters)
-                    MasterCard(
-                      master: master,
-                      onTap: () => _open(MasterScreen(master: master)),
-                    ),
-                ],
+              builder: (context, masters) => ListenableBuilder(
+                listenable: places,
+                builder: (context, _) => AppGrid(
+                  minItemWidth: 330,
+                  gap: AppSpacing.lg,
+                  rowGap: AppSpacing.lg,
+                  children: [
+                    for (final master in sortNearby(
+                      masters,
+                      places.current?.point,
+                    ))
+                      MasterCard(
+                        master: master,
+                        onTap: () => _open(MasterScreen(master: master)),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],

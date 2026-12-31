@@ -51,6 +51,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
 | Состояние: «Ждёт ответа», «Подтверждена» | `AppStatusLabel` |
 | Выбор дня, одного или нескольких | `AppCalendar` |
+| Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
 | Шаги анкеты | `AppSteps` |
 | Сетка, колонки по ширине экрана | `AppGrid` |

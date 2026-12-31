@@ -21,6 +21,7 @@ import '../order/order_screen.dart';
 import '../review/review_screen.dart';
 import '../work/work_screen.dart';
 import 'arrival_form.dart';
+import 'booking_place.dart';
 
 /// Одна запись: что с ней сейчас, кто, когда, где и что сделать. Макета нет.
 /// Обновляется сама, пока открыта. Какие кнопки показать, решает сервер:
@@ -159,14 +160,13 @@ class _BookingPageState extends State<_BookingPage> {
             onPressed: () => _open(ChatScreen(master: master)),
           ),
         if (review != null) ReviewCard(review: review),
+        if (!BookingPlace.isEmpty(_booking)) BookingPlace(_booking),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.lg,
             children: [
               _line(t('order.what'), _booking.task),
-              if (_booking.address.isNotEmpty)
-                _line(t('field.address'), _booking.address),
               ..._times(),
               if (_booking.photos.isNotEmpty) _photos(),
             ],

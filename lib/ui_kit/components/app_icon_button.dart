@@ -33,6 +33,7 @@ class AppIconButton extends StatelessWidget {
     required this.onPressed,
     this.kind = AppIconButtonKind.surface,
     this.size = AppSizes.touch,
+    this.color,
   });
 
   final AppIcons icon;
@@ -40,6 +41,9 @@ class AppIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final AppIconButtonKind kind;
   final double size;
+
+  /// Цвет иконки, если он что-то значит: закрашенное сердечко.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +62,9 @@ class AppIconButton extends StatelessWidget {
       ),
       icon: AppIcon(
         icon,
-        color: onPressed == null ? AppColors.textSecondary : kind.foreground,
+        color: onPressed == null
+            ? AppColors.textSecondary
+            : color ?? kind.foreground,
       ),
     );
   }

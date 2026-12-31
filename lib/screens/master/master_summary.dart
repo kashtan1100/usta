@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../data/places.dart';
 import '../../data/session.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
+import '../../models/nearby.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
 import '../call/call_screen.dart';
@@ -55,6 +57,7 @@ class MasterSummary extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  if (!isOwn) _Distance(master),
                 ],
               ),
             ),
@@ -96,4 +99,29 @@ class MasterSummary extends StatelessWidget {
       ],
     );
   }
+}
+
+/// «≈ 3 км от места «Дом»». Пусто, если места не выбрано.
+class _Distance extends StatelessWidget {
+  const _Distance(this.master);
+
+  final Master master;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: places,
+    builder: (context, _) {
+      final t = context.t;
+      final place = places.current;
+      final distance = masterDistance(master, place?.point);
+      if (distance == null) return const SizedBox.shrink();
+      return Text(
+        t('master.fromPlace', {
+          'distance': t.distance(distance),
+          'place': place!.label,
+        }),
+        style: AppText.caption,
+      );
+    },
+  );
 }

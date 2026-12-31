@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import 'review.dart';
 import 'schedule.dart';
 import 'work.dart';
@@ -67,6 +69,8 @@ class Booking {
     required this.masterName,
     required this.clientId,
     required this.clientName,
+    this.point,
+    this.area,
     this.photos = const [],
     this.arrivalCode,
     this.work,
@@ -101,8 +105,15 @@ class Booking {
   /// Имена рисунков для `AppImage`.
   final List<String> photos;
 
-  /// Пусто, если запись закрыта и мастеру адрес больше не нужен.
+  /// Пусто у мастера, пока он не принял заявку, и после отказа или отмены.
   final String address;
+
+  /// Куда приехать. Видна тогда же, когда [address]. null и если клиент
+  /// не отметил место на карте.
+  final LatLng? point;
+
+  /// Примерное место, до километра: для мастера, пока он не ответил.
+  final LatLng? area;
   final int masterId;
   final String masterName;
   final int clientId;

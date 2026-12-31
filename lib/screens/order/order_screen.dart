@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/api.dart';
 import '../../data/bookings.dart';
+import '../../data/places.dart';
 import '../../data/schedule.dart';
 import '../../data/session.dart';
 import '../../l10n/booking_labels.dart';
@@ -12,6 +13,7 @@ import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../models/master.dart';
+import '../../models/place.dart';
 import '../../models/schedule.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
@@ -20,6 +22,7 @@ import '../../widgets/photo_tiles.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
 import '../login/phone_screen.dart';
+import '../place/places_screen.dart';
 
 /// Заявка мастеру на день и окно. «Отправить» создаёт запись на сервере
 /// и открывает её. Кто не вошёл, входит и возвращается в эту же форму.
@@ -28,6 +31,9 @@ import '../login/phone_screen.dart';
 ///
 /// Имя спрашивает один раз: пока его нет в аккаунте. Иначе мастер не знал бы,
 /// к кому едет.
+///
+/// Куда приехать, берём из выбранного места, его можно сменить. Мест ещё нет:
+/// адрес пишут словами или отмечают на карте.
 ///
 /// Фото можно не добавлять. Ошибки появляются после первого нажатия
 /// «Отправить» и пропадают, как только поле исправили.
@@ -54,6 +60,9 @@ class _OrderScreenState extends State<OrderScreen> {
   final _timeKey = GlobalKey();
   final _nameKey = GlobalKey();
   final _addressKey = GlobalKey();
+
+  /// Выбранное место. null: адрес пишут в поле.
+  Place? _place = places.current;
 
   List<String> _photos = const [];
   DateTime? _day;
@@ -103,8 +112,9 @@ class _OrderScreenState extends State<OrderScreen> {
   String? get _dayError =>
       _slots?.days[_day] == null ? 'order.whenError' : null;
   String? get _timeError => _hour == null ? 'order.timeError' : null;
-  String? get _addressError =>
-      _address.text.trim().isEmpty ? 'order.addressError' : null;
+  String? get _addressError => _place == null && _address.text.trim().isEmpty
+      ? 'order.addressError'
+      : null;
 
   bool get _asksName => session.account?.name.trim().isEmpty ?? true;
   String? get _nameError =>
@@ -112,6 +122,17 @@ class _OrderScreenState extends State<OrderScreen> {
 
   String? _shown(String? error) =>
       _showErrors && error != null ? context.t(error) : null;
+
+  Future<void> _pickPlace() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await openPlaces(context, address: _address.text.trim());
+    if (!mounted) return;
+    final old = _place;
+    // Ничего не выбрали, но прежнее место могли исправить или удалить.
+    final place =
+        picked ?? (old == null ? null : places.fresh(old) ?? places.current);
+    setState(() => _place = place);
+  }
 
   Future<void> _send() async {
     if (_sending) return;
@@ -131,6 +152,8 @@ class _OrderScreenState extends State<OrderScreen> {
 
     final day = _day!;
     final hour = _hour!;
+    final address = _place?.fullAddress ?? _address.text.trim();
+    final point = _place?.point;
     if (!await requireSignIn(context) || !mounted) return;
 
     setState(() => _sending = true);
@@ -145,7 +168,8 @@ class _OrderScreenState extends State<OrderScreen> {
         photos: _photos,
         day: day,
         hour: hour,
-        address: _address.text.trim(),
+        address: address,
+        point: point,
       );
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -227,17 +251,54 @@ class _OrderScreenState extends State<OrderScreen> {
               Text(t('booking.nameHint'), style: AppText.caption),
             ],
           ),
-        AppTextField(
-          key: _addressKey,
-          label: t('field.address'),
-          controller: _address,
-          errorText: _shown(_addressError),
-          keyboardType: TextInputType.streetAddress,
-          autofillHints: const [AutofillHints.fullStreetAddress],
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [LengthLimitingTextInputFormatter(150)],
-          onChanged: (_) => setState(() {}),
+        _where(),
+      ],
+    );
+  }
+
+  Widget _where() {
+    final t = context.t;
+    final place = _place;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        if (place == null)
+          AppTextField(
+            key: _addressKey,
+            label: t('field.address'),
+            controller: _address,
+            errorText: _shown(_addressError),
+            keyboardType: TextInputType.streetAddress,
+            autofillHints: const [AutofillHints.fullStreetAddress],
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [LengthLimitingTextInputFormatter(150)],
+            onChanged: (_) => setState(() {}),
+          )
+        else
+          AppField(
+            label: t('field.address'),
+            child: AppCard(
+              child: AppListRow(
+                leading: const AppIcon(
+                  AppIcons.pin,
+                  color: AppColors.primaryDark,
+                ),
+                title: place.label,
+                subtitle: place.title.isEmpty
+                    ? place.details
+                    : place.fullAddress,
+                subtitleMaxLines: 3,
+              ),
+            ),
+          ),
+        Text(t('order.addressHint'), style: AppText.caption),
+        AppButton(
+          label: t(place == null ? 'order.pickPlace' : 'order.changePlace'),
+          icon: AppIcons.pin,
+          kind: AppButtonKind.secondary,
+          onPressed: _pickPlace,
         ),
       ],
     );

@@ -4,9 +4,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/data/api.dart';
-import 'package:usta/data/auth.dart';
 import 'package:usta/data/bookings.dart' as app;
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/links.dart';
+import 'package:usta/data/places.dart' as app_places;
 import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/data/test_data.dart';
@@ -39,6 +40,12 @@ class FakeServer {
   /// Записи: и свои, и к вошедшему мастеру.
   final bookings = <Map<String, dynamic>>[];
 
+  /// Избранное вошедшего человека, сначала новые.
+  var favorites = <int>[];
+
+  /// Места в аккаунте, сначала выбранное.
+  var places = <Map<String, dynamic>>[];
+
   /// Код, который клиент называет мастеру.
   static const arrivalCode = '0482';
 
@@ -62,6 +69,7 @@ class FakeServer {
   /// Что запрашивали: «POST /auth/start».
   final requests = <String>[];
 
+  int _nextPlace = 1;
   String? _provider;
   String? _phone;
 
@@ -71,7 +79,7 @@ class FakeServer {
     final server = FakeServer();
     SharedPreferences.setMockInitialValues({'role': ?role?.name});
     api = Api(client: MockClient(server._answer), url: 'http://test');
-    Auth.openLink = (url) async {
+    openLink = (url) async {
       server.opened.add(url);
       return true;
     };
@@ -101,6 +109,7 @@ class FakeServer {
     final end = start.add(const Duration(hours: 3));
     String after(Duration time) => end.add(time).toIso8601String();
     final isAccepted = status == 'accepted';
+    final hidden = toMe && _hidesAddress(status);
     final booking = {
       'id': bookings.length + 1,
       'side': toMe ? 'master' : 'client',
@@ -111,7 +120,11 @@ class FakeServer {
       'respondBy': DateTime.now().toUtc().add(answer).toIso8601String(),
       'task': 'Течёт кран на кухне',
       'photos': <String>[],
-      'address': 'Чиланзар, дом 12',
+      'address': hidden ? '' : 'Чиланзар, дом 12',
+      'point': hidden ? null : exactPoint,
+      'area': hidden && status == 'pending'
+          ? {'lat': 41.28, 'lng': 69.2}
+          : null,
       'masterId': toMe ? 999 : master,
       'masterName': toMe ? me!['name'] : testMasters[master].name,
       'clientId': toMe ? 5 : 999,
@@ -141,10 +154,19 @@ class FakeServer {
     return booking;
   }
 
+  /// Где живёт клиент из [addBooking].
+  static const exactPoint = {'lat': 41.2756, 'lng': 69.2034};
+
+  /// Мастеру адрес виден, только пока он к клиенту едет или уже был.
+  static bool _hidesAddress(String status) =>
+      const {'pending', 'declined', 'cancelled'}.contains(status);
+
   /// Приложение закрыли и открыли: в памяти ничего, на устройстве всё.
   static Future<void> restart() async {
+    app_places.places.reset();
     session.reset();
     await session.restore();
+    await app_places.places.restore();
   }
 
   /// Уже вошёл этот человек, с [form] он мастер.
@@ -164,6 +186,8 @@ class FakeServer {
               'otherTrade': form.otherTrade,
               'experience': form.experience!.name,
               'districts': form.districts,
+              'lat': form.point?.latitude,
+              'lng': form.point?.longitude,
               'priceFrom': form.priceFrom,
             }),
     };
@@ -342,10 +366,46 @@ class FakeServer {
           body: {
             'task': body['task'],
             'address': body['address'],
+            'point': _point(body),
             'photos': body['photos'],
             'work': work,
           },
         );
+      case 'GET /me/favorites':
+        result = favorites;
+      case final path when path.contains(' /me/favorites/'):
+        final id = int.parse(path.split('/').last);
+        favorites = [
+          if (request.method == 'PUT') id,
+          for (final other in favorites)
+            if (other != id) other,
+        ];
+        result = favorites;
+      case 'GET /me/places':
+        result = places;
+      case 'POST /me/places':
+        places = [
+          {...body, 'id': _nextPlace++},
+          ...places,
+        ];
+        result = places;
+      case final path when path.contains(' /me/places/'):
+        final id = int.parse(path.split('/')[3]);
+        final place = places.where((place) => place['id'] == id).firstOrNull;
+        if (place == null) {
+          error = 'notFound';
+          break;
+        }
+        final others = places.where((place) => place['id'] != id);
+        places = switch (request.method) {
+          'DELETE' => [...others],
+          'POST' => [place, ...others],
+          _ => [
+            for (final other in places)
+              if (other['id'] == id) {...body, 'id': id} else other,
+          ],
+        };
+        result = places;
       case 'GET /me/schedule':
         result = _schedule();
       case 'PUT /me/schedule':
@@ -372,6 +432,14 @@ class FakeServer {
             }[action] ??
             booking['status'];
         booking['arrivalCode'] = null;
+        if (toMe) {
+          final hidden = _hidesAddress(booking['status'] as String);
+          booking.addAll({
+            'address': hidden ? '' : 'Чиланзар, дом 12',
+            'point': hidden ? null : exactPoint,
+            'area': null,
+          });
+        }
         booking['actions'] = [
           if (action == 'arrive') 'finish',
           if (action == 'finish' && !toMe) 'review',
@@ -435,6 +503,9 @@ class FakeServer {
     'display': _phone ?? '$_provider@example.com',
   };
 
+  static Map<String, dynamic>? _point(Map<String, dynamic> json) =>
+      json['lat'] == null ? null : {'lat': json['lat'], 'lng': json['lng']};
+
   static Map<String, dynamic> _newMaster(Map<String, dynamic> form) => {
     'id': 999,
     'name': form['fullName'],
@@ -442,6 +513,7 @@ class FakeServer {
     'otherTrade': form['otherTrade'],
     'experience': form['experience'],
     'districts': form['districts'],
+    'point': _point(form),
     'priceFrom': form['priceFrom'],
     'about': '',
     'searchWords': <String>[],
@@ -464,6 +536,7 @@ class FakeServer {
       _ => 'from1to3',
     },
     'districts': master.district,
+    'point': {'lat': master.point?.latitude, 'lng': master.point?.longitude},
     'priceFrom': master.priceFrom,
     'about': master.about,
     'searchWords': master.searchWords,

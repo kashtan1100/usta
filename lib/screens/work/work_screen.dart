@@ -66,6 +66,7 @@ class WorkScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PhotoCover(
+            master: master,
             buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
             child: WorkPhotos(work: work, height: photoHeight),
           ),
@@ -114,6 +115,7 @@ class WorkScreen extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.card),
                     child: PhotoCover(
+                      master: master,
                       buttonsTop: AppSpacing.page,
                       child: WorkPhotos(work: work, height: photoHeight),
                     ),

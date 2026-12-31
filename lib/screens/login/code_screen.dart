@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/auth.dart';
+import '../../data/links.dart';
 import '../../data/session.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
@@ -102,7 +103,7 @@ class _CodeScreenState extends State<CodeScreen> {
   Future<void> _openLink() async {
     var opened = false;
     try {
-      opened = await Auth.openLink(_login.url!);
+      opened = await openLink(_login.url!);
     } on Exception {
       // Открыть нечем, скажем об этом ниже.
     }

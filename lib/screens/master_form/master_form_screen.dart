@@ -6,6 +6,7 @@ import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/point_field.dart';
 import '../../widgets/trade_chips.dart';
 import '../new_work/new_work_screen.dart';
 import '../profile/profile_screen.dart';
@@ -106,6 +107,12 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           onChanged: (text) => _set(_form.copyWith(districts: text)),
+        ),
+        PointField(
+          label: t('masterForm.point'),
+          hint: t('masterForm.pointHint'),
+          point: _form.point,
+          onChanged: (point) => _set(_form.copyWith(point: () => point)),
         ),
         AppAmountField(
           label: t('field.priceFrom'),

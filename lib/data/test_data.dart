@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../models/master.dart';
 import '../models/review.dart';
 import '../models/trade.dart';
@@ -5,7 +7,6 @@ import '../models/work.dart';
 
 /// Тестовые данные вместо сервера. Имена, профессии и рейтинги прежние,
 /// остальное условное.
-const testCity = 'Ташкент';
 
 /// Районы для выбора в фильтрах.
 const testDistricts = [
@@ -20,6 +21,7 @@ const testMasters = [
   Master(
     id: 0,
     name: 'Алишер',
+    point: LatLng(41.28, 69.2),
     trades: [Trade.plumber],
     rating: 4.8,
     district: 'Чиланзар',
@@ -125,6 +127,7 @@ const testMasters = [
   Master(
     id: 1,
     name: 'Бахтиёр',
+    point: LatLng(41.37, 69.29),
     trades: [Trade.electrician],
     rating: 4.6,
     district: 'Юнусабад',
@@ -197,6 +200,7 @@ const testMasters = [
   Master(
     id: 2,
     name: 'Дильшод',
+    point: LatLng(41.22, 69.22),
     trades: [Trade.tiling],
     searchWords: ['Плиточник'],
     rating: 4.9,
@@ -265,6 +269,7 @@ const testMasters = [
   Master(
     id: 3,
     name: 'Жасур',
+    point: LatLng(41.29, 69.25),
     trades: [Trade.plumber],
     rating: 4.3,
     district: 'Яккасарай',

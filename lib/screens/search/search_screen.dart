@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/catalog.dart';
+import '../../data/places.dart';
 import '../../l10n/translations.dart';
+import '../../models/nearby.dart';
 import '../../models/search.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/catalog_view.dart';
@@ -12,8 +14,12 @@ import '../filters/filters_screen.dart';
 import '../master/master_screen.dart';
 import '../work/work_screen.dart';
 import 'active_filters.dart';
+import 'masters_map.dart';
 
 /// Поиск мастеров и работ. Результаты меняются сразу, пока печатают.
+/// Сначала те, кто ближе к выбранному месту и с рейтингом выше.
+///
+/// Мастеров можно показать на карте. На компьютере список остаётся слева.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
@@ -38,6 +44,9 @@ class _SearchScreenState extends State<SearchScreen> {
   /// 0 мастера, 1 работы.
   int _tab = 0;
 
+  /// Мастера на карте вместо списка.
+  bool _onMap = false;
+
   @override
   void dispose() {
     _query.dispose();
@@ -45,7 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   SearchResults _find(SearchFilters filters) => SearchResults.find(
-    catalogMasters,
+    sortNearby(catalogMasters, places.current?.point),
     query: _query.text,
     filters: filters,
     tradeLabel: (trade) => context.t(trade.labelKey),
@@ -114,17 +123,22 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(top: AppSpacing.xxs, bottom: 24),
-                child: AppContent(
-                  child: CatalogView(
-                    builder: (context, _) =>
-                        _results(_find(_filters), filterChips),
-                  ),
-                ),
-              ),
+              child: _tab == 0 && _onMap && catalog.masters != null
+                  ? _map(filterChips)
+                  : SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.only(
+                        top: AppSpacing.xxs,
+                        bottom: 24,
+                      ),
+                      child: AppContent(
+                        child: CatalogView(
+                          builder: (context, _) =>
+                              _results(_find(_filters), filterChips),
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -153,8 +167,60 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ),
-        if (filterChips.isNotEmpty) AppChipRow(children: filterChips),
+        if (_tab == 0 || filterChips.isNotEmpty) _chips(filterChips),
         _tab == 0 ? _masters(results.masters) : _works(results.works),
+      ],
+    );
+  }
+
+  Widget _chips(List<Widget> filterChips) => AppChipRow(
+    children: [
+      if (_tab == 0)
+        AppChip(
+          label: context.t('search.onMap'),
+          selected: _onMap,
+          onTap: () => setState(() => _onMap = !_onMap),
+        ),
+      ...filterChips,
+    ],
+  );
+
+  /// Карта занимает всё, что осталось. Вкладок здесь нет: на телефоне
+  /// на боку для них нет места.
+  Widget _map(List<Widget> filterChips) {
+    final found = _find(_filters).masters;
+    final map = MastersMap(
+      // Нашлись другие мастера: показать сразу всех.
+      key: ValueKey(found.map((item) => item.master.id).join(',')),
+      masters: [for (final item in found) item.master],
+      onOpen: (master) => _open<void>(MasterScreen(master: master)),
+    );
+    return Column(
+      spacing: AppSpacing.lg,
+      children: [
+        AppContent(child: _chips(filterChips)),
+        Expanded(
+          child: AppLayout.of(context).isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 420,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.page,
+                          0,
+                          AppSpacing.page,
+                          24,
+                        ),
+                        child: _masters(found),
+                      ),
+                    ),
+                    Expanded(child: map),
+                  ],
+                )
+              : map,
+        ),
       ],
     );
   }

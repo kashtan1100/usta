@@ -1,7 +1,10 @@
+import 'package:latlong2/latlong.dart';
+
 import '../models/account.dart';
 import '../models/booking.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
+import '../models/place.dart';
 import '../models/rating.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
@@ -10,8 +13,8 @@ import '../models/user_role.dart';
 import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
-/// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`
-/// и `schedule.dart`.
+/// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
+/// `places.dart` и `schedule.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -50,6 +53,7 @@ Master masterFromJson(Json json) {
     ),
     searchWords: _strings(json['searchWords']),
     freeThisWeek: json['freeThisWeek'] as bool,
+    point: _point(json['point']),
   );
 }
 
@@ -74,6 +78,7 @@ Account accountFromJson(Json json) {
             fullName: master['name'] as String,
             districts: master['districts'] as String,
             priceFrom: master['priceFrom'] as int,
+            point: _point(master['point']),
           ),
   );
 }
@@ -86,7 +91,35 @@ Json masterFormToJson(MasterForm form) => {
   'experience': form.experience!.name,
   'districts': form.districts.trim(),
   'priceFrom': form.priceFrom,
+  ...pointToJson(form.point),
 };
+
+List<Place> placesFromJson(dynamic json) => [
+  for (final item in json as List)
+    Place(
+      id: item['id'] as int,
+      title: item['title'] as String,
+      address: item['address'] as String,
+      details: item['details'] as String,
+      point: _point(item),
+    ),
+];
+
+Json placeToJson(Place place) => {
+  'title': place.title,
+  'address': place.address,
+  'details': place.details,
+  ...pointToJson(place.point),
+};
+
+Json pointToJson(LatLng? point) => {
+  'lat': point?.latitude,
+  'lng': point?.longitude,
+};
+
+LatLng? _point(dynamic json) => json == null || json['lat'] == null
+    ? null
+    : LatLng((json['lat'] as num).toDouble(), (json['lng'] as num).toDouble());
 
 Json workToJson(Work work) => {
   'title': work.title,
@@ -121,6 +154,8 @@ Booking bookingFromJson(Json json) {
     task: json['task'] as String,
     photos: _strings(json['photos']),
     address: json['address'] as String,
+    point: _point(json['point']),
+    area: _point(json['area']),
     masterId: json['masterId'] as int,
     masterName: json['masterName'] as String,
     clientId: json['clientId'] as int,

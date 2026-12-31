@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import 'master_form.dart';
 import 'rating.dart';
 import 'review.dart';
@@ -25,6 +27,7 @@ class Master {
     this.online = false,
     this.experienceYears,
     this.experience,
+    this.point,
   });
 
   final int id;
@@ -63,6 +66,10 @@ class Master {
   /// Опыт: точное число лет или вариант из анкеты.
   final int? experienceYears;
   final Experience? experience;
+
+  /// Где работает. null, если не отметил. У чужих мастеров округлена до
+  /// километра, точная только у себя: `session.ownMaster`.
+  final LatLng? point;
 
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);

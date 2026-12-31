@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/booking.dart';
+import '../models/nearby.dart';
 import '../models/master.dart';
 import '../models/review.dart';
 import '../models/work.dart';
@@ -110,6 +112,7 @@ class Bookings extends ChangeNotifier {
     required int hour,
     required String task,
     required String address,
+    LatLng? point,
     List<String> photos = const [],
     Work? work,
   }) => _send('/bookings', {
@@ -119,6 +122,7 @@ class Bookings extends ChangeNotifier {
     'hour': hour,
     'task': task,
     'address': address,
+    ...pointToJson(point),
     'photos': photos,
   });
 
@@ -191,4 +195,14 @@ class Bookings extends ChangeNotifier {
     _owner = null;
     notifyListeners();
   }
+}
+
+/// Сколько километров от мастера до клиента. null, если записался я сам,
+/// заявка закрыта или кто-то из двоих не отметил себя на карте.
+double? clientDistance(Booking booking) {
+  final from = session.ownMaster?.point;
+  final to = booking.point ?? booking.area;
+  return !booking.toMe || !booking.status.isActive || from == null || to == null
+      ? null
+      : kilometers(from, to);
 }

@@ -7,16 +7,20 @@ import '../models/master.dart';
 import '../ui_kit/ui_kit.dart';
 import 'master_avatar.dart';
 
-/// Карточка вверху формы: какому мастеру заявка или о ком отзыв.
+/// Короткая карточка: какому мастеру заявка, о ком отзыв, кто на карте.
+/// С [onTap] видно и рейтинг: по ней выбирают мастера.
 class MasterRow extends StatelessWidget {
-  const MasterRow(this.master, {super.key});
+  const MasterRow(this.master, {super.key, this.onTap});
 
   final Master master;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final rating = master.rating;
     return AppCard(
+      onTap: onTap,
       child: AppListRow(
         leading: MasterAvatar(master),
         title: master.name,
@@ -24,6 +28,9 @@ class MasterRow extends StatelessWidget {
           ...t.masterTrades(master),
           t('common.priceFrom', {'price': t.amount(master.priceFrom)}),
         ].join(', '),
+        trailing: onTap == null || rating == null
+            ? null
+            : AppRating(t.rating(rating)),
       ),
     );
   }

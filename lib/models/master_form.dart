@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import 'trade.dart';
 
 /// Опыт в анкете. У крайних вариантов подпись из переводов ([labelKey]),
@@ -23,6 +25,7 @@ class MasterForm {
     this.fullName = '',
     this.districts = '',
     this.priceFrom,
+    this.point,
   });
 
   final Set<Trade> trades;
@@ -35,6 +38,9 @@ class MasterForm {
   /// Как написал мастер: «Чиланзар, Юнусабад».
   final String districts;
   final int? priceFrom;
+
+  /// Где работает, на карте. По желанию: без неё не видно расстояния.
+  final LatLng? point;
 
   bool get isComplete =>
       (trades.isNotEmpty || otherTrade) &&
@@ -50,6 +56,7 @@ class MasterForm {
     String? fullName,
     String? districts,
     int? Function()? priceFrom,
+    LatLng? Function()? point,
   }) => MasterForm(
     trades: trades ?? this.trades,
     otherTrade: otherTrade ?? this.otherTrade,
@@ -57,5 +64,6 @@ class MasterForm {
     fullName: fullName ?? this.fullName,
     districts: districts ?? this.districts,
     priceFrom: priceFrom == null ? this.priceFrom : priceFrom(),
+    point: point == null ? this.point : point(),
   );
 }

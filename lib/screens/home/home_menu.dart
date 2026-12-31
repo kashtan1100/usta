@@ -7,7 +7,7 @@ import '../../ui_kit/ui_kit.dart';
 /// У открытого раздела иконка залита.
 enum HomeMenuItem {
   home(AppIcons.homeOutline, AppIcons.home),
-  favorites(AppIcons.heart, AppIcons.heart),
+  favorites(AppIcons.heart, AppIcons.heartFilled),
   bookings(AppIcons.calendar, AppIcons.calendarFilled),
   chats(AppIcons.chat, AppIcons.chatFilled),
   profile(AppIcons.profile, AppIcons.profile);
@@ -47,8 +47,7 @@ class HomeMenu extends StatelessWidget {
           label: context.t('nav.${item.name}'),
           selected: item == current,
           count: item == HomeMenuItem.bookings ? newBookings : 0,
-          // TODO: избранное (макета нет), пока не нажимается.
-          onTap: item == HomeMenuItem.favorites ? null : () => onSelected(item),
+          onTap: () => onSelected(item),
         ),
     ];
 

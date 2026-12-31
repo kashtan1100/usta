@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../data/places.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../place/places_screen.dart';
 
 /// Шапка главной. На телефоне поиск под логотипом, шире всё в одну строку.
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key, required this.city, required this.onSearch});
+  const HomeHeader({super.key, required this.onSearch});
 
-  final String city;
   final VoidCallback onSearch;
 
   @override
@@ -17,11 +18,7 @@ class HomeHeader extends StatelessWidget {
       hint: context.t('home.searchPlaceholder'),
       onTap: onSearch,
     );
-    final cityButton = _CityButton(
-      city: city,
-      // TODO: выбор города, когда появится экран.
-      onPressed: () {},
-    );
+    const placeButton = _PlaceButton();
 
     return Material(
       color: AppColors.primary,
@@ -38,10 +35,16 @@ class HomeHeader extends StatelessWidget {
               ? Column(
                   spacing: 16,
                   children: [
-                    Row(
+                    const Row(
+                      spacing: AppSpacing.lg,
                       children: [
-                        const Expanded(child: _Logo()),
-                        cityButton,
+                        _Logo(),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: placeButton,
+                          ),
+                        ),
                       ],
                     ),
                     search,
@@ -63,7 +66,7 @@ class HomeHeader extends StatelessWidget {
                         ),
                       ),
                     ),
-                    cityButton,
+                    placeButton,
                   ],
                 ),
         ),
@@ -91,27 +94,41 @@ class _Logo extends StatelessWidget {
   }
 }
 
-class _CityButton extends StatelessWidget {
-  const _CityButton({required this.city, required this.onPressed});
-
-  final String city;
-  final VoidCallback onPressed;
+/// Выбранное место, в макете здесь город. Нажатие открывает «Мои места».
+class _PlaceButton extends StatelessWidget {
+  const _PlaceButton();
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.headerButton,
-        minimumSize: const Size(0, AppSizes.touch),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        shape: const StadiumBorder(),
-        textStyle: AppText.label.copyWith(fontWeight: FontWeight.w500),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpacing.xs,
-        children: [const AppIcon(AppIcons.pin, size: 18), Text(city)],
+    return ListenableBuilder(
+      listenable: places,
+      builder: (context, _) => FilledButton(
+        onPressed: () => openPlaces(context),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.headerButton,
+          minimumSize: const Size(0, AppSizes.touch),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          shape: const StadiumBorder(),
+          textStyle: AppText.label.copyWith(fontWeight: FontWeight.w500),
+        ),
+        // Адрес бывает длинным: место в шапке он не растягивает.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.xs,
+            children: [
+              const AppIcon(AppIcons.pin, size: 18),
+              Flexible(
+                child: Text(
+                  places.current?.label ?? context.t('place.choose'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

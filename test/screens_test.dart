@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/location.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
@@ -16,6 +18,7 @@ import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
 import 'package:usta/screens/chat/chat_view.dart';
 import 'package:usta/screens/chats/chats_screen.dart';
+import 'package:usta/screens/favorites/favorites_screen.dart';
 import 'package:usta/screens/home/home_screen.dart';
 import 'package:usta/screens/login/code_screen.dart';
 import 'package:usta/screens/login/phone_screen.dart';
@@ -23,6 +26,9 @@ import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
 import 'package:usta/screens/order/order_screen.dart';
+import 'package:usta/screens/place/place_screen.dart';
+import 'package:usta/screens/place/places_screen.dart';
+import 'package:usta/screens/place/point_screen.dart';
 import 'package:usta/screens/profile/profile_screen.dart';
 import 'package:usta/screens/review/review_screen.dart';
 import 'package:usta/screens/reviews/reviews_screen.dart';
@@ -30,9 +36,11 @@ import 'package:usta/screens/rating/rating_screen.dart';
 import 'package:usta/screens/history/history_screen.dart';
 import 'package:usta/screens/dispute/dispute_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
+import 'package:usta/screens/search/masters_map.dart';
 import 'package:usta/screens/search/search_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
+import 'package:usta/widgets/master_row.dart';
 
 import 'fake_server.dart';
 
@@ -473,6 +481,85 @@ void main() {
         await open(find.text('Сохранить'), ScheduleScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('избранное и места: $name, шрифт x$textScale', (
+        tester,
+      ) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        findLocation = () async =>
+            throw const LocationException(LocationProblem.blocked);
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await open(find.text('Избранное'), FavoritesScreen);
+        expect(find.text('Войдите, чтобы сохранять мастеров'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+            point: LatLng(41.3, 69.25),
+          ),
+        );
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await open(find.text('Избранное'), FavoritesScreen);
+        await open(find.text('Найти мастера'), HomeScreen);
+        await open(find.byTooltip('В избранное').first, HomeScreen);
+        await open(find.text('Избранное'), FavoritesScreen);
+        await open(find.text('Главная'), HomeScreen);
+
+        // Первое место: карта, отказ геолокации, адрес.
+        await open(find.text('Выбрать место'), PointScreen);
+        await open(find.text('Определить моё место'), PointScreen);
+        expect(find.textContaining('закрыт'), findsOneWidget);
+        await tester.tapAt(tester.getCenter(find.byType(AppMap)));
+        // Карта ждёт, не второе ли это нажатие.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        await open(find.text('Выбрать эту точку'), PlaceScreen);
+        await open(find.text('Другое'), PlaceScreen);
+        final fields = find.byType(TextField);
+        const address = 'Чиланзар, 9-й квартал, улица Катартал, дом 12';
+        await tester.enterText(fields.at(0), address);
+        await tester.enterText(fields.at(1), 'подъезд 3, этаж 4, квартира 45');
+        await tester.enterText(fields.at(2), 'У бабушки на старой квартире');
+        await tester.pumpAndSettle();
+        await open(find.text('Сохранить'), HomeScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.text('У бабушки на старой квартире'), PlacesScreen);
+        await open(find.byTooltip(RegExp('Изменить: ')), PlaceScreen);
+        await open(find.text('Удалить место'), Dialog);
+        await open(find.text('Отмена'), PlaceScreen);
+        await open(find.byTooltip('Назад'), PlacesScreen);
+        await open(find.byTooltip('Назад'), HomeScreen);
+
+        // Мастера на карте.
+        await open(find.text('Все'), SearchScreen);
+        await open(find.text('На карте'), MastersMap);
+        await tester.tap(find.bySemanticsLabel('Дильшод').last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await open(find.byType(MasterRow), MasterScreen);
+        await open(find.text('Позвать мастера'), OrderScreen);
+        await open(find.text('Выбрать другое место'), PlacesScreen);
+        await open(find.byTooltip('Назад'), OrderScreen);
+        await open(find.byTooltip('Назад'), MasterScreen);
+        await open(find.byTooltip('Назад'), SearchScreen);
+        await open(find.byTooltip('Назад'), HomeScreen);
+
+        // Точка мастера в кабинете.
+        await open(find.text('Профиль'), ProfileScreen);
+        await open(find.text('Изменить точку'), PointScreen);
+        await open(find.byTooltip('Назад'), ProfileScreen);
       });
     }
   });

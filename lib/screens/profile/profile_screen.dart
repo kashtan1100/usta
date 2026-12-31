@@ -10,6 +10,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
+import '../../widgets/point_field.dart';
 import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
 import '../master/master_screen.dart';
@@ -250,6 +251,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ],
+          ),
+          PointField(
+            label: t('masterForm.point'),
+            hint: t('masterForm.pointHint'),
+            point: _form.point,
+            onChanged: (point) => _set(_form.copyWith(point: () => point)),
           ),
           ?saveButton,
         ],

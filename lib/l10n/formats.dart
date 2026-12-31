@@ -52,6 +52,11 @@ extension Formats on Translations {
       '${'${value.inMinutes}'.padLeft(padded ? 2 : 1, '0')}:'
       '${(value.inSeconds % 60).toString().padLeft(2, '0')}';
 
+  /// Точнее километра расстояния не знаем: «≈ 3 км», «меньше 1 км».
+  String distance(double kilometers) => kilometers < 1
+      ? this('common.kmLess')
+      : this('common.km', {'count': number(kilometers.round())});
+
   /// Меньше суток показываем в часах, иначе в днях.
   String term(Duration value) => value.inDays > 0
       ? this('common.days', {'count': value.inDays})

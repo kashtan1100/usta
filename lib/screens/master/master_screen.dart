@@ -79,6 +79,7 @@ class _MasterPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PhotoCover(
+            master: master,
             buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
             child: AppImage(master.cover, height: coverHeight, radius: 0),
           ),
@@ -114,6 +115,7 @@ class _MasterPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     PhotoCover(
+                      master: master,
                       buttonsTop: AppSpacing.page,
                       child: AppImage(master.cover, height: 220, radius: 0),
                     ),
