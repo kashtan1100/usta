@@ -40,7 +40,7 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`
+- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд и оплата
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
@@ -51,7 +51,7 @@
 - `session.dart`: кто вошёл, роль, анкета и работы мастера. `auth.dart`: вход по телефону, через Telegram и Google
 - `catalog.dart`: мастера, `favorites.dart`: избранное, `reviews.dart`: отзывы и из чего сложился рейтинг
 - `bookings.dart`: записи и всё, что с ними делают, `schedule.dart`: свободное время и расписание мастера
-- `zones.dart`: зона вошедшего мастера. Зоны остальных приходят с каталогом: `master.zone`
+- `zones.dart`: зона вошедшего мастера и сколько стоит проезд до адреса клиента. Зоны остальных приходят с каталогом: `master.zone`
 - `places.dart`: места клиента
 - `chats.dart`: переписки обеих ролей, отправка и повтор. Открыть чат: `ChatScreen(ChatPeer.master(master))` или `ChatPeer.booking(booking)`. Черновики и неотправленное пока только в памяти
 
@@ -64,7 +64,7 @@
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
-- `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: «Принять» и «Отказать»
+- `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `travel_offer_form.dart`: назвать свою цену
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `comes_to_me.dart`: просит место с точкой для «Выезжает ко мне»
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, зона на ней `AppMapZone` и `AppZoneMap`, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
