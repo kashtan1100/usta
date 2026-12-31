@@ -21,11 +21,42 @@ import 'work_photos.dart';
 ///
 /// На телефоне и планшете всё одной колонкой, кнопка внизу. На компьютере
 /// слева фото и что сделано, справа цена, кнопка и мастер.
-class WorkScreen extends StatelessWidget {
+class WorkScreen extends StatefulWidget {
   const WorkScreen({super.key, required this.master, required this.work});
 
   final Master master;
   final Work work;
+
+  @override
+  State<WorkScreen> createState() => _WorkScreenState();
+}
+
+class _WorkScreenState extends State<WorkScreen> {
+  Master get master => widget.master;
+  Work get work => widget.work;
+
+  /// С ключом фото остаётся тем же, даже если окно стало шире и раскладка
+  /// сменилась.
+  final _gallery = GlobalKey();
+  int _photo = 0;
+
+  Widget _photos(double height) => WorkPhotos(
+    key: _gallery,
+    work: work,
+    height: height,
+    index: _photo,
+    onChanged: (index) => setState(() => _photo = index),
+  );
+
+  /// Нажали на маленькое фото: показываем его вверху крупно.
+  void _show(int index) {
+    setState(() => _photo = index);
+    Scrollable.ensureVisible(
+      _gallery.currentContext!,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +98,7 @@ class WorkScreen extends StatelessWidget {
           PhotoCover(
             master: master,
             buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-            child: WorkPhotos(work: work, height: photoHeight),
+            child: _photos(photoHeight),
           ),
           ColoredBox(
             color: context.colors.surface,
@@ -83,7 +114,8 @@ class WorkScreen extends StatelessWidget {
                 spacing: AppSpacing.section,
                 children: [
                   if (work.done.isNotEmpty) _DoneSection(work: work),
-                  if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
+                  if (work.morePhotos.isNotEmpty)
+                    _PhotosSection(work: work, onTap: _show),
                   _AuthorSection(master: master),
                   _MoreSection(master: master, work: work),
                 ],
@@ -116,11 +148,12 @@ class WorkScreen extends StatelessWidget {
                     child: PhotoCover(
                       master: master,
                       buttonsTop: AppSpacing.page,
-                      child: WorkPhotos(work: work, height: photoHeight),
+                      child: _photos(photoHeight),
                     ),
                   ),
                   if (work.done.isNotEmpty) _DoneSection(work: work),
-                  if (work.morePhotos.isNotEmpty) _PhotosSection(work: work),
+                  if (work.morePhotos.isNotEmpty)
+                    _PhotosSection(work: work, onTap: _show),
                   _MoreSection(master: master, work: work),
                 ],
               ),
@@ -235,11 +268,14 @@ class _DoneSection extends StatelessWidget {
   }
 }
 
-/// Фото, которые не попали в пару «До» и «После».
+/// Фото, которые не попали в пару «До» и «После». Нажатие открывает фото вверху.
 class _PhotosSection extends StatelessWidget {
-  const _PhotosSection({required this.work});
+  const _PhotosSection({required this.work, required this.onTap});
 
   final Work work;
+
+  /// Номер для [WorkPhotos].
+  final ValueChanged<int> onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +285,16 @@ class _PhotosSection extends StatelessWidget {
         minItemWidth: 160,
         minColumns: 2,
         children: [
-          for (final photo in work.morePhotos) AppImage(photo, height: 172),
+          for (final (index, photo) in work.morePhotos.indexed)
+            AppImageButton(
+              photo,
+              label: context.t('common.photoOf', {
+                'number': index + 2,
+                'count': work.morePhotos.length + 1,
+              }),
+              height: 172,
+              onTap: () => onTap(index + 1),
+            ),
         ],
       ),
     );

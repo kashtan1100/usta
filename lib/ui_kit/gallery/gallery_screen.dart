@@ -551,6 +551,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
             AppPhotoButton(label: 'accent', accent: true, onTap: () {}),
           ],
         ),
+        AppGallery(
+          height: 200,
+          index: 0,
+          onChanged: (_) {},
+          children: const [
+            AppImage('bathroom', height: 200, radius: 0),
+            AppImage('sink', height: 200, radius: 0),
+            AppImage('shower', height: 200, radius: 0),
+          ],
+        ),
       ],
     ),
   );

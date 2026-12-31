@@ -4,15 +4,37 @@ import '../../l10n/translations.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Фото «До» и «После» рядом. Если фото «До» нет, только результат.
+/// Все фото работы, их листают. Первым «До» и «После» рядом, а если фото
+/// «До» нет, только результат. Дальше остальные.
 class WorkPhotos extends StatelessWidget {
-  const WorkPhotos({super.key, required this.work, required this.height});
+  const WorkPhotos({
+    super.key,
+    required this.work,
+    required this.height,
+    required this.index,
+    required this.onChanged,
+  });
 
   final Work work;
   final double height;
 
+  /// Какое показать: 0 это результат, 1 первое из `work.morePhotos`.
+  final int index;
+  final ValueChanged<int> onChanged;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AppGallery(
+    height: height,
+    index: index,
+    onChanged: onChanged,
+    children: [
+      _result(context),
+      for (final photo in work.morePhotos)
+        AppImage(photo, height: height, radius: 0),
+    ],
+  );
+
+  Widget _result(BuildContext context) {
     final t = context.t;
     final before = work.before;
     if (before == null) return AppImage(work.image, height: height, radius: 0);
