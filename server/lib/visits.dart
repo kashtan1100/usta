@@ -1,6 +1,7 @@
 import 'db.dart';
 import 'http.dart';
 import 'schedule.dart';
+import 'travel.dart';
 
 /// Правила записи: кто, что и когда может с ней сделать. Здесь только
 /// решения, базу меняет `bookings.dart`.
@@ -9,7 +10,14 @@ const sides = {'client', 'master'};
 
 /// Что можно сделать с записью. [path] это и адрес, и имя для приложения.
 enum BookingAction {
-  accept({'master'}),
+  /// Мастер принимает заявку или любая сторона цену, которую назвала другая.
+  accept(sides),
+
+  /// Назвать цену проезда или ответить своей.
+  offer(sides),
+
+  /// Списание не прошло, клиент пробует ещё раз.
+  pay({'client'}),
   decline({'master'}),
   cancel({'client'}),
 
@@ -34,12 +42,17 @@ enum BookingAction {
 
 /// Запись глазами одного участника и сроки из `settings`.
 ///
-/// В [row] нужны колонки из [visitColumns] и `side`.
+/// В [row] нужны колонки из [visitColumns] и `side`. [canPay]: подключена ли
+/// оплата, без неё цену проезда не назвать.
 class Visit {
-  Visit(this.row, this._settings);
+  Visit(this.row, this._settings, {required this.canPay});
 
   final Row row;
   final Settings _settings;
+  final bool canPay;
+
+  /// Договор о проезде.
+  late final deal = Deal(row, _settings);
 
   String get side => row['side'] as String;
   String get status => row['status'] as String;
@@ -65,14 +78,46 @@ class Visit {
   DateTime? get reviewBy =>
       _finishedAt?.add(Duration(days: _settings['review_days']));
 
+  DateTime get _lateCancelFrom =>
+      starts.subtract(_minutes('late_cancel_minutes'));
+
   /// Отмена, из-за которой мастер уже не успеет найти другую работу.
+  /// Плата за проезд тогда остаётся ему.
   bool isLateCancel(DateTime now) =>
-      status == 'accepted' &&
-      !now.isBefore(starts.subtract(_minutes('late_cancel_minutes')));
+      status == 'accepted' && !now.isBefore(_lateCancelFrom);
+
+  /// `travel` для приложения: и договор, и что будет с деньгами.
+  Row? get travel => deal.toJson(
+    isPending: status == 'pending',
+    refundUntil: deal.isPaid && status == 'accepted' ? _lateCancelFrom : null,
+    refundAt: deal.isPaid && status == 'no_show' ? disputeBy : null,
+  );
+
+  /// Есть ли такое действие у этой стороны вообще. Клиенту отвечать нечего,
+  /// если о проезде не договариваются.
+  bool isMine(BookingAction action) =>
+      action.actors.contains(side) &&
+      (side == 'master' ||
+          deal.isNegotiable ||
+          !const {
+            BookingAction.accept,
+            BookingAction.offer,
+            BookingAction.pay,
+          }.contains(action));
 
   /// Это уже сделано: нажали дважды или повторили после обрыва связи.
   bool isRepeat(BookingAction action) => switch (action) {
-    BookingAction.accept => status == 'accepted' && !auto,
+    // Сошлись на цене, а оплата ещё идёт или не прошла: это тоже сделано.
+    BookingAction.accept =>
+      status == 'accepted' && !auto ||
+          status == 'pending' && deal.agreed != null,
+    BookingAction.offer =>
+      status == 'pending' &&
+          deal.agreed == null &&
+          deal.offeredBy == side &&
+          deal.turn != side,
+    BookingAction.pay =>
+      deal.isCharging || status == 'accepted' && (deal.agreed ?? 0) > 0,
     BookingAction.decline => status == 'declined',
     BookingAction.cancel => status == 'cancelled',
     BookingAction.arrive => status == 'working',
@@ -85,13 +130,19 @@ class Visit {
   /// Почему сейчас нельзя. null: можно.
   ApiError? refusal(BookingAction action, DateTime now) {
     const changed = ApiError(409, 'bookingChanged');
-    if (!action.actors.contains(side)) return ApiError.notFound;
+    if (!isMine(action)) return ApiError.notFound;
     switch (action) {
-      case BookingAction.accept || BookingAction.decline:
+      case BookingAction.accept ||
+          BookingAction.offer ||
+          BookingAction.pay ||
+          BookingAction.decline:
         if (auto) return const ApiError(409, 'answerExpired');
-        return status == 'pending' ? null : changed;
+        if (status == 'expired') return const ApiError(409, 'requestExpired');
+        return status == 'pending' ? _dealRefusal(action) : changed;
       case BookingAction.cancel:
+        if (status == 'expired') return const ApiError(409, 'requestExpired');
         if (status != 'pending' && status != 'accepted') return changed;
+        if (status == 'pending' && deal.isCharging) return _paymentBusy;
         // Окно закончилось: теперь можно только сказать, как всё прошло.
         return now.isBefore(ends) ? null : const ApiError(409, 'cancelClosed');
       case BookingAction.arrive:
@@ -119,7 +170,9 @@ class Visit {
             : null;
       case BookingAction.dispute:
         if (status != 'no_show' || hasDispute) return changed;
-        return now.isAfter(disputeBy!)
+        // Деньги уже возвращаем, значит, срок вышел.
+        final isRefunded = deal.payment?.startsWith('refund') ?? false;
+        return isRefunded || now.isAfter(disputeBy!)
             ? const ApiError(409, 'disputeClosed')
             : null;
       case BookingAction.review:
@@ -130,6 +183,32 @@ class Visit {
             : null;
     }
   }
+
+  /// Ответ на заявку, которая ещё ждёт.
+  ApiError? _dealRefusal(BookingAction action) {
+    if (deal.isCharging) return _paymentBusy;
+    final isAgreed = deal.agreed != null;
+    if (action == BookingAction.pay) {
+      if (!isAgreed) return const ApiError(409, 'bookingChanged');
+      return canPay ? null : _paymentOff;
+    }
+    // Ждём только оплату: передумать может лишь клиент, отменив заявку.
+    if (isAgreed) return const ApiError(409, 'bookingChanged');
+    // Мастер может отказать, и пока клиент думает над ценой.
+    if (action == BookingAction.decline) return null;
+    if (action == BookingAction.offer && !deal.isNegotiable) {
+      return ApiError.notFound;
+    }
+    if (deal.turn != side) return const ApiError(409, 'notYourTurn');
+    if (action == BookingAction.offer && deal.offersLeft == 0) {
+      return const ApiError(409, 'offersLimit');
+    }
+    final needsPayment = action == BookingAction.offer || deal.offered != null;
+    return needsPayment && !canPay ? _paymentOff : null;
+  }
+
+  static const _paymentBusy = ApiError(409, 'paymentBusy');
+  static const _paymentOff = ApiError(503, 'paymentUnavailable');
 
   /// Что участник может сделать прямо сейчас: по этому приложение
   /// показывает кнопки. На паузе после неверных кодов поле остаётся.
@@ -144,7 +223,9 @@ int _seconds(DateTime now, DateTime until) =>
     (until.difference(now).inMilliseconds / 1000).ceil();
 
 /// Колонки для [Visit]. В запросе запись называется `b`.
-const visitColumns = '''
+const visitColumns =
+    '''
+  $dealColumns,
   b.status, b.auto_accepted, b.starts_at, b.ends_at, b.code_locked_until,
   b.no_show_at, b.finished_at,
   EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id) AS has_dispute,

@@ -33,13 +33,18 @@ Object? _encode(Object? value) =>
 
 const _maxBody = 1024 * 1024;
 
-/// Тело запроса. Всё, что не объект JSON, это badRequest.
-Future<Map<String, dynamic>> readJson(Request request) async {
+/// Тело запроса. Всё, что не объект JSON, это badRequest. С [optional] тела
+/// может и не быть.
+Future<Map<String, dynamic>> readJson(
+  Request request, {
+  bool optional = false,
+}) async {
   final bytes = <int>[];
   await for (final chunk in request.read()) {
     bytes.addAll(chunk);
     if (bytes.length > _maxBody) throw const ApiError(413, 'tooLarge');
   }
+  if (optional && bytes.isEmpty) return const {};
   try {
     return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
   } catch (_) {

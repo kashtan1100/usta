@@ -60,6 +60,12 @@ class Settings {
   DateTime lastDay(DateTime now) =>
       dayOf(now).add(Duration(days: this['days_ahead']));
 
+  /// То же, что [answerBy], но всегда до начала окна.
+  DateTime answerBefore(DateTime start, DateTime now) {
+    final time = answerBy(now);
+    return time.isBefore(start) ? time : start;
+  }
+
   /// Срок ответа на заявку, отправленную в [now]. Ночью часы стоят: остаток
   /// времени идёт с утра. Начало окна срок ограничивает отдельно.
   DateTime answerBy(DateTime now) {
@@ -210,12 +216,12 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
   });
 
   router.get('/me/schedule', (Request request) async {
-    final user = await _requireMaster(request, db);
+    final user = await requireMaster(request, db);
     return json(await _loadSchedule(db, user, clock()));
   });
 
   router.put('/me/schedule', (Request request) async {
-    final user = await _requireMaster(request, db);
+    final user = await requireMaster(request, db);
     final body = await readJson(request);
     final hours = _readHours(body['hours']);
     final list = body['daysOff'];
@@ -277,7 +283,8 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
   });
 }
 
-Future<int> _requireMaster(Request request, Session db) async {
+/// Вошедший, у которого есть анкета мастера.
+Future<int> requireMaster(Request request, Session db) async {
   final user = await requireUser(request, db);
   final found = await db.row('SELECT id FROM masters WHERE id = @id', {
     'id': user,

@@ -4,6 +4,7 @@ import 'db.dart';
 import 'http.dart';
 import 'reviews.dart';
 import 'schedule.dart';
+import 'zones.dart';
 
 /// Каталог мастеров. Рейтинг всегда из `master_ratings`, его никто не правит.
 void addMasterRoutes(Router router, Session db, Clock clock) {
@@ -55,6 +56,7 @@ Future<List<Row>> _loadMasters(Session db, int? id, {required bool exact}) =>
          CASE WHEN m.lat IS NULL THEN NULL
               WHEN @exact::boolean THEN jsonb_build_object('lat', m.lat, 'lng', m.lng)
               ELSE rough_point(m.lat, m.lng) END AS point,
+         $zonesJson AS zones, m.near_km AS "nearKm",
          coalesce(nullif(m.cover, ''), w.items -> 0 ->> 'image', '') AS cover,
          r.rating, coalesce(r.reviews, 0) AS "reviewsCount",
          coalesce(r.on_time, 0) AS "onTime", coalesce(r.late, 0) AS late,

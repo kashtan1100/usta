@@ -14,16 +14,18 @@ import 'http.dart';
 import 'logins.dart';
 import 'map.dart';
 import 'masters.dart';
+import 'payments.dart';
 import 'places.dart';
 import 'reviews.dart';
 import 'schedule.dart';
 import 'sms.dart';
 import 'telegram.dart';
+import 'zones.dart';
 
 /// Все адреса сервера. Новый раздел: свой файл в `lib` и строка здесь.
 ///
-/// [telegram] запускает тот, кто его создал. [sms], [google], [mapClient]
-/// и [clock] нужны тестам.
+/// [telegram] запускает тот, кто его создал. [payments] общие с таймером
+/// `watchOverdue`. [sms], [google], [mapClient] и [clock] нужны тестам.
 Handler createHandler(
   Pool<void> db,
   Config config, {
@@ -31,9 +33,11 @@ Handler createHandler(
   SmsSender? sms,
   GoogleLogin? google,
   http.Client? mapClient,
+  Payments? payments,
   Clock clock = DateTime.now,
 }) {
   final logins = Logins(db);
+  payments ??= Payments(paymentsFrom(config), clock: clock);
   final router = Router(notFoundHandler: (_) => throw ApiError.notFound);
   router.get('/health', (_) async {
     await db.execute('SELECT 1');
@@ -41,7 +45,8 @@ Handler createHandler(
   });
   addMasterRoutes(router, db, clock);
   addScheduleRoutes(router, db, clock);
-  addBookingRoutes(router, db, clock);
+  addBookingRoutes(router, db, payments, clock);
+  addZoneRoutes(router, db, payments);
   addReviewRoutes(router, db);
   addChatRoutes(router, db, clock);
   addAccountRoutes(router, db, clock);

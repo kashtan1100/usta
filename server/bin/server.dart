@@ -6,6 +6,7 @@ import 'package:usta_server/bookings.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/logins.dart';
+import 'package:usta_server/payments.dart';
 import 'package:usta_server/postgres_process.dart';
 import 'package:usta_server/server.dart';
 import 'package:usta_server/telegram.dart';
@@ -36,8 +37,12 @@ Future<void> main() async {
   final telegram = token == null ? null : TelegramBot(token, Logins(db));
   if (telegram != null) unawaited(telegram.run());
   // База отключилась, пока сервер работает: запускаем её снова.
-  watchOverdue(db, onError: PostgresProcess(config).start);
-  serveRequests(socket, createHandler(db, config, telegram: telegram));
+  final payments = Payments(paymentsFrom(config));
+  watchOverdue(db, payments: payments, onError: PostgresProcess(config).start);
+  serveRequests(
+    socket,
+    createHandler(db, config, telegram: telegram, payments: payments),
+  );
   stdout.writeln('Сервер Usta работает: http://localhost:${socket.port}');
   stdout.writeln('Не закрывайте это окно, пока смотрите приложение.');
 }

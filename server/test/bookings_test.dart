@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 import 'package:usta_server/bookings.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
+import 'package:usta_server/payments.dart';
 import 'package:usta_server/schedule.dart';
 import 'package:usta_server/server.dart';
 
@@ -325,7 +326,7 @@ void main() {
   test('сервер был выключен: сроки закрываются сразу после запуска', () async {
     final id = await book();
     now = at(4, 15);
-    final timer = watchOverdue(db, clock: () => now);
+    final timer = watchOverdue(db, payments: Payments(null), clock: () => now);
     addTearDown(timer.cancel);
     for (var i = 0; i < 50 && await noAnswers() == 0; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
