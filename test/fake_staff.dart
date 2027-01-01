@@ -38,6 +38,9 @@ class FakeStaff {
   /// Возвраты по ключу: повтор второй раз не вернёт.
   final refunds = <String, Json>{};
 
+  /// Проезд, который вернули вместе с отменой заказа.
+  int? cancelledTravel;
+
   /// Сервер сделал, но ответ потерялся.
   bool loseAnswer = false;
 
@@ -246,6 +249,16 @@ class FakeStaff {
           'labor': refund['labor'],
           'materials': refund['materials'],
           'reason': refund['reason'],
+          'at': ago(1),
+          'by': {'id': 999, 'name': 'Олим'},
+        },
+      if (cancelledTravel case final travel?)
+        {
+          'kind': 'cancel',
+          'paymentId': null,
+          'labor': travel,
+          'materials': 0,
+          'reason': 'Мастер не приехал',
           'at': ago(1),
           'by': {'id': 999, 'name': 'Олим'},
         },

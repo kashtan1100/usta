@@ -134,10 +134,10 @@ extension StaffLabels on Translations {
     staffTime(event.at),
   ].join(', ');
 
-  /// «Работа 100 000 сум, Материалы 50 000 сум».
-  String moneyParts(MoneyParts parts) => [
+  /// «Работа 100 000 сум, Материалы 50 000 сум» или «Проезд 85 000 сум».
+  String moneyParts(MoneyParts parts, {bool isTravel = false}) => [
     if (parts.labor > 0 || parts.materials == 0)
-      '${this('money.labor')} ${sum(parts.labor)}',
+      '${this(isTravel ? 'travel.title' : 'money.labor')} ${sum(parts.labor)}',
     if (parts.materials > 0)
       '${this('money.materials')} ${sum(parts.materials)}',
   ].join(', ');

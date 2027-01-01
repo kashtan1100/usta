@@ -141,6 +141,7 @@ void main() {
       expect(server.staff.labor, 500000);
       expect(find.text('Плитка отвалилась'), findsNothing);
       expect(find.textContaining('«Плитка отвалилась»'), findsWidgets);
+      expect(textWith('Клиенту: Работа 300 000'), findsOneWidget);
     });
 
     testWidgets('повтор после обрыва деньги второй раз не вернёт', (
@@ -200,6 +201,21 @@ void main() {
       expect(find.text('Напишите, сколько вернуть'), findsOneWidget);
       expect(count(refund), 0);
     });
+  });
+
+  testWidgets('вернули проезд: в решении проезд, а не работа', (tester) async {
+    await open(tester, const SizedBox());
+    server.staff.cancelledTravel = 50000;
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => const StaffBookingScreen(FakeStaff.bookingId),
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(textWith('Клиенту: Проезд 50 000'), findsOneWidget);
+    expect(textWith('Клиенту: Работа'), findsNothing);
   });
 
   testWidgets('спор о неявке: прав мастер', (tester) async {

@@ -313,6 +313,7 @@ StaffBooking staffBookingFromJson(Json json) {
       json['decisions'],
       (json) => StaffDecision(
         kind: json['kind'] as String,
+        paymentId: json['paymentId'] as int?,
         back: _parts(json),
         reason: json['reason'] as String,
         at: _at(json['at']),

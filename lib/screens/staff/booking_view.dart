@@ -505,7 +505,12 @@ class _Money extends StatelessWidget {
               ].join(', '),
               [
                 if (decision.back.total > 0)
-                  t('staff.backTo', {'parts': t.moneyParts(decision.back)})
+                  t('staff.backTo', {
+                    'parts': t.moneyParts(
+                      decision.back,
+                      isTravel: booking.isAboutTravel(decision),
+                    ),
+                  })
                 else
                   t('staff.backNothing'),
                 '«${decision.reason}»',

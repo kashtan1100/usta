@@ -185,6 +185,16 @@ class StaffBooking {
   final List<StaffEstimate> estimates;
   final List<StaffPayment> payments;
   final List<StaffDecision> decisions;
+
+  /// Решение было о плате за проезд, а не о работе. За отмену и неявку
+  /// возвращают только проезд, при возврате смотрим на сам платёж.
+  bool isAboutTravel(StaffDecision decision) => switch (decision.kind) {
+    'noShow' || 'cancel' => true,
+    'refund' => payments.any(
+      (payment) => payment.id == decision.paymentId && payment.isTravel,
+    ),
+    _ => false,
+  };
   final StaffDispute? dispute;
   final StaffWorkProblem? workProblem;
   final StaffReview? review;
@@ -315,11 +325,15 @@ class StaffDecision {
     required this.back,
     required this.reason,
     required this.at,
+    this.paymentId,
     this.by,
   });
 
   /// `refund`, `noShow`, `work` или `cancel`.
   final String kind;
+
+  /// Какой платёж вернули, только у `refund`.
+  final int? paymentId;
 
   /// Сколько решили вернуть клиенту.
   final MoneyParts back;
