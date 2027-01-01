@@ -135,7 +135,7 @@ class Payments {
             OR tried_at <= @now::timestamptz - interval '1 minute')
         ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)
       RETURNING id, booking_id, estimate_id, kind, key::text AS key, amount,
-        status
+        status, back_labor + back_materials AS back
       ''',
       {'now': clock(), 'provider': provider.name, 'booking': booking},
     );
@@ -160,7 +160,11 @@ class Payments {
             isPaid: result == ChargeResult.paid,
           );
         } else {
-          final Refund refund = (key: charge.key, amount: charge.amount);
+          // Части, которые вернули раньше, ушли со своими ключами.
+          final Refund refund = (
+            key: charge.key,
+            amount: charge.amount - (row['back'] as int),
+          );
           await provider.refund(charge, refund).timeout(_timeout);
           await _refunded(db, id, kind, charge);
         }
@@ -189,7 +193,7 @@ class Payments {
             OR r.tried_at <= @now::timestamptz - interval '1 minute')
         ORDER BY r.id LIMIT 100 FOR UPDATE OF r SKIP LOCKED)
       RETURNING r.id, r.key::text AS refund_key, r.amount AS refund_amount,
-        p.booking_id, p.estimate_id, p.key::text AS key, p.amount
+        p.booking_id, p.estimate_id, p.key::text AS key, p.amount, p.kind
       ''',
       {'now': clock(), 'provider': provider.name, 'booking': booking},
     );
@@ -216,7 +220,13 @@ class Payments {
             {'id': row['id'], 'now': now},
           );
           if (changed == null) return;
-          await logBooking(tx, booking, 'work_part_refunded', 'system', now);
+          await logBooking(
+            tx,
+            booking,
+            '${row['kind']}_part_refunded',
+            'system',
+            now,
+          );
         });
       } catch (error) {
         stderr.writeln('Возврат ${row['id']}: $error');
@@ -385,7 +395,8 @@ const workPayments =
     '''
   (SELECT jsonb_agg(jsonb_build_object('estimateId', estimate_id,
     'status', status, 'amount', amount, 'labor', amount - materials,
-    'materials', materials, 'returned', back_labor + back_materials,
+    'materials', materials, 'returned', CASE WHEN status = 'released'
+      THEN back_labor + back_materials ELSE 0 END,
     'fee', kept_fee, 'paidAt', paid_at, 'settledAt', settled_at,
     'isTest', provider = '${TestPayments.testName}') ORDER BY id)
     FROM payments WHERE booking_id = b.id AND kind = 'work') AS work_payments''';
@@ -431,7 +442,8 @@ Row? sumPayments(List<Row> payments) {
 /// Последняя попытка оплаты в записи `b`, колонка для запроса.
 String lastPayment(PaymentKind kind) =>
     '''
-  (SELECT jsonb_build_object('status', status, 'amount', amount, 'fee', fee,
+  (SELECT jsonb_build_object('status', status, 'amount', amount, 'fee', kept_fee,
+    'returned', CASE WHEN status = 'released' THEN back_labor ELSE 0 END,
     'paidAt', paid_at, 'settledAt', settled_at,
     'isTest', provider = '${TestPayments.testName}')
     FROM payments WHERE booking_id = b.id AND kind = '${kind.name}'

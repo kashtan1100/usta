@@ -25,8 +25,8 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
           coalesce(sum(p.amount - p.materials - p.back_labor)
             FILTER (WHERE p.kind = 'work'), 0)::bigint AS labor,
           sum(p.materials - p.back_materials)::bigint AS materials,
-          coalesce(sum(p.amount) FILTER (WHERE p.kind = 'travel'), 0)::bigint
-            AS travel,
+          coalesce(sum(p.amount - p.back_labor)
+            FILTER (WHERE p.kind = 'travel'), 0)::bigint AS travel,
           sum(p.kept_fee)::bigint AS fee
         FROM payments p JOIN bookings b ON b.id = p.booking_id
         WHERE b.master_id = @id AND p.status IN ('paid', 'disputed', 'released')
