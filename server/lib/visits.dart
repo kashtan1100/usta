@@ -22,6 +22,15 @@ enum BookingAction {
   decline({'master'}),
   cancel({'client'}),
 
+  /// Мастер предлагает другое время вместо занятого.
+  propose({'master'}),
+
+  /// Клиент согласен на одно из них.
+  take({'client'}),
+
+  /// Клиент выбирает другое свободное время сам.
+  choose({'client'}),
+
   /// Мастер ввёл код клиента.
   arrive({'master'}),
 
@@ -77,6 +86,25 @@ class Visit {
   bool get hasReview => row['has_review'] as bool;
   DateTime get starts => row['starts_at'] as DateTime;
   DateTime get ends => row['ends_at'] as DateTime;
+
+  /// Конец первого окна. Работа может занять и соседние, но приехать мастер
+  /// обещал в первое: от него считаются опоздание, неявка и отмена.
+  DateTime get windowEnds => starts.add(windowLength);
+
+  /// Время занято или закрыто, подбирают другое.
+  bool get isMoving => status == 'moving';
+
+  /// Чей ответ ждём, пока подбирают время.
+  String get moveTurn => row['travel_turn'] as String;
+  String? get moveReason => row['move_reason'] as String?;
+  int get moveRound => row['move_round'] as int;
+  int get roundsLeft {
+    final left = _settings['move_rounds_max'] - moveRound;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Варианты мастера. Свободен ли каждый ещё, добавляет `bookings.dart`.
+  late final options = (row['move_options'] as List? ?? const []).cast<Row>();
   DateTime? get lockedUntil => row['code_locked_until'] as DateTime?;
   DateTime? get _noShowAt => row['no_show_at'] as DateTime?;
 
@@ -86,8 +114,8 @@ class Visit {
   DateTime get arriveFrom => starts.subtract(_minutes('early_minutes'));
 
   /// Включительно: позже это уже опоздание.
-  DateTime get onTimeUntil => ends.add(_minutes('late_minutes'));
-  DateTime get noShowFrom => ends.add(_minutes('no_show_minutes'));
+  DateTime get onTimeUntil => windowEnds.add(_minutes('late_minutes'));
+  DateTime get noShowFrom => windowEnds.add(_minutes('no_show_minutes'));
   DateTime? get disputeBy =>
       _noShowAt?.add(Duration(hours: _settings['dispute_hours']));
 
@@ -138,6 +166,10 @@ class Visit {
       deal.isCharging || status == 'accepted' && (deal.agreed ?? 0) > 0,
     BookingAction.decline => status == 'declined',
     BookingAction.cancel => status == 'cancelled',
+    // Повтор здесь это только те же время и варианты: смотрит `bookings.dart`.
+    BookingAction.propose ||
+    BookingAction.take ||
+    BookingAction.choose => false,
     BookingAction.arrive => status == 'working',
     BookingAction.finish => status == 'done',
     BookingAction.noShow => status == 'no_show',
@@ -162,13 +194,18 @@ class Visit {
           BookingAction.decline:
         if (auto) return const ApiError(409, 'answerExpired');
         if (status == 'expired') return const ApiError(409, 'requestExpired');
+        // Отказать можно и пока подбирают время.
+        if (isMoving && action == BookingAction.decline) return null;
         return status == 'pending' ? _dealRefusal(action) : changed;
       case BookingAction.cancel:
         if (status == 'expired') return const ApiError(409, 'requestExpired');
+        if (isMoving) return null;
         if (status != 'pending' && status != 'accepted') return changed;
         if (status == 'pending' && deal.isCharging) return _paymentBusy;
         // Окно закончилось: теперь можно только сказать, как всё прошло.
-        return now.isBefore(ends) ? null : const ApiError(409, 'cancelClosed');
+        return now.isBefore(windowEnds)
+            ? null
+            : const ApiError(409, 'cancelClosed');
       case BookingAction.arrive:
         if (status != 'accepted') return changed;
         if (now.isBefore(arriveFrom)) return const ApiError(409, 'codeEarly');
@@ -183,7 +220,24 @@ class Visit {
         // и только после окна: иначе опоздавший просто не вводил бы код,
         // и отзыв о нём было бы не оставить.
         if (side == 'master') return const ApiError(409, 'codeFirst');
-        return now.isBefore(ends) ? const ApiError(409, 'finishEarly') : null;
+        return now.isBefore(windowEnds)
+            ? const ApiError(409, 'finishEarly')
+            : null;
+      case BookingAction.propose || BookingAction.take || BookingAction.choose:
+        if (status == 'expired') return const ApiError(409, 'requestExpired');
+        if (!isMoving) return changed;
+        return switch (action) {
+          // Ищет время мастер, но ждать его клиент не обязан.
+          BookingAction.choose => null,
+          BookingAction.take =>
+            options.isEmpty
+                ? changed
+                : options.any((option) => option['free'] as bool)
+                ? null
+                : const ApiError(409, 'optionTaken', {'left': 0}),
+          _ when moveTurn != 'master' => const ApiError(409, 'notYourTurn'),
+          _ => roundsLeft > 0 ? null : const ApiError(409, 'movesLimit'),
+        };
       case BookingAction.noShow:
         if (status == 'working' || status == 'done') {
           return const ApiError(409, 'masterCame');
@@ -214,6 +268,25 @@ class Visit {
         return now.isAfter(until) ? const ApiError(409, 'reviewClosed') : null;
     }
   }
+
+  /// `move` для приложения: почему и как подбирают другое время. После того
+  /// как заявка закрылась, остаются только причина и `silent`. [suggested]:
+  /// что предложить, видит только мастер.
+  Row? moveJson(List<TimeRange>? suggested) => moveReason == null
+      ? null
+      : {
+          'reason': moveReason,
+          // Мастер вовремя ничего не предложил.
+          'silent': row['move_silent_at'] != null,
+          'round': moveRound,
+          'roundsLeft': isMoving ? roundsLeft : 0,
+          'options': isMoving ? options : const <Row>[],
+          'suggested': [
+            if (isMoving && side == 'master' && moveTurn == 'master')
+              for (final (:start, :end) in suggested ?? const <TimeRange>[])
+                {'startsAt': start, 'endsAt': end},
+          ],
+        };
 
   /// Счёт за работу: кто и когда называет сумму, соглашается и платит.
   ApiError? _billRefusal(BookingAction action, DateTime now) {
@@ -285,6 +358,10 @@ final visitColumns =
   $dealColumns,
   $billColumns,
   b.status, b.auto_accepted, b.starts_at, b.ends_at, b.code_locked_until,
-  b.no_show_at, b.finished_at,
+  b.no_show_at, b.finished_at, b.move_reason, b.move_round, b.move_silent_at,
+  (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'startsAt', o.starts_at,
+      'endsAt', o.ends_at, 'arriveAt', o.arrive_at) ORDER BY o.starts_at)
+    FROM move_options o WHERE o.booking_id = b.id AND o.round = b.move_round)
+    AS move_options,
   EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id) AS has_dispute,
   EXISTS (SELECT 1 FROM reviews WHERE booking_id = b.id) AS has_review''';

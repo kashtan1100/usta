@@ -4,6 +4,7 @@ import 'package:postgres/postgres.dart';
 
 import 'config.dart';
 import 'db.dart';
+import 'moves.dart';
 import 'schedule.dart';
 
 /// Плата за проезд и за работу: списать, вернуть, отдать мастеру.
@@ -166,10 +167,18 @@ class Payments {
     required bool isPaid,
   }) => db.runTx((tx) async {
     final now = clock();
-    // Порядок везде один: сначала запись, потом платёж.
+    final values = {'id': charge.bookingId};
+    // Порядок везде один: мастер, записи, потом платёж.
+    final master =
+        (await tx.row(
+              'SELECT master_id FROM bookings WHERE id = @id',
+              values,
+            ))!['master_id']
+            as int;
+    await lockMaster(tx, master, booking: charge.bookingId);
     final booking = await tx.row(
-      'SELECT status, starts_at FROM bookings WHERE id = @id FOR UPDATE',
-      {'id': charge.bookingId},
+      'SELECT status, starts_at FROM bookings WHERE id = @id',
+      values,
     );
     final changed = await tx.row(
       '''
@@ -193,7 +202,16 @@ class Payments {
       'system',
       now,
     );
-    if (!isPaid) return;
+    if (!isPaid) {
+      // Время держали, пока деньги были в пути. Теперь его снова видят все.
+      if (kind == PaymentKind.travel) {
+        await tx.rows(
+          'UPDATE bookings SET holds = false WHERE id = @id AND holds',
+          values,
+        );
+      }
+      return;
+    }
     final status = booking!['status'] as String;
     if (kind == PaymentKind.work) {
       // Работа ещё идёт: деньги ждут. Закончена: сразу мастеру.
@@ -212,6 +230,8 @@ class Payments {
         'id': charge.bookingId,
       });
       await logBooking(tx, charge.bookingId, 'accepted', 'system', now);
+      // Время теперь точно за ним: остальным подбираем другое.
+      await refreshRequests(tx, master, await Settings.load(tx), now);
     } else {
       // Провайдер ответил, когда заявка уже закрылась.
       await movePayment(tx, charge.bookingId, 'refunding', now);

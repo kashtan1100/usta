@@ -10,6 +10,7 @@ import 'account.dart';
 import 'db.dart';
 import 'http.dart';
 import 'masters.dart';
+import 'moves.dart';
 import 'payments.dart';
 import 'reliability.dart';
 import 'reviews.dart';
@@ -73,6 +74,21 @@ void addBookingRoutes(
     return json(await _loadBooking(db, payments, user, _id(id), now));
   });
 
+  /// Свободные и занятые окна мастера этой записи: для переноса. В отличие
+  /// от `/masters/<id>/slots` видны и на паузе: заявка уже есть.
+  router.get('/bookings/<id|[0-9]+>/slots', (Request request, String id) async {
+    final user = await requireUser(request, db);
+    final now = clock();
+    await closeOverdue(db, now);
+    final booking = await db.row(
+      'SELECT master_id FROM bookings WHERE id = @id '
+      'AND (client_id = @user OR master_id = @user)',
+      {'id': _id(id), 'user': user},
+    );
+    if (booking == null) throw ApiError.notFound;
+    return json(await slotsJson(db, booking['master_id'] as int, now));
+  });
+
   router.post('/bookings', (Request request) async {
     final user = await requireUser(request, db);
     final now = clock();
@@ -92,12 +108,15 @@ void addBookingRoutes(
         BookingAction.arrive ||
         BookingAction.dispute ||
         BookingAction.offer ||
+        BookingAction.propose ||
+        BookingAction.take ||
+        BookingAction.choose ||
         BookingAction.workOffer ||
         BookingAction.workAccept ||
         BookingAction.workPay ||
         BookingAction.workProblem ||
         BookingAction.review => await readJson(request),
-        // Тело есть, только если принимают цену.
+        // Тело есть, если принимают цену или мастер меняет часы.
         BookingAction.accept => await readJson(request, optional: true),
         _ => const <String, dynamic>{},
       };
@@ -112,51 +131,42 @@ void addBookingRoutes(
 
 /// Закрывает всё, у чего вышел срок. Возвращает, сколько их было.
 ///
-/// - Мастер не ответил: заявка закрепляется за ним, событие `no_answer`.
+/// - Мастер не ответил: время закрепляется за тем, кто просил его раньше,
+///   событие `no_answer`. Остальным подбирают другое: [acceptSilent].
 /// - Договаривались о проезде, и кто-то промолчал: `expired`, без событий.
+/// - Не предложили или не выбрали другое время: [closeMoves].
 /// - Время прошло, а что было, никто не сказал: `closed`, на рейтинг не влияет.
 /// - Мастер пришёл, но работу никто не закрыл: `done`, и деньги за работу,
 ///   если клиент заплатил заранее, теперь мастера.
 /// - Неявку никто не оспорил: плату за проезд пора вернуть.
 ///
-/// Каждый срок это один запрос: статус, журнал и событие рейтинга появляются
+/// Каждый срок это один запрос или одна транзакция: статус, журнал и событие рейтинга появляются
 /// вместе. Вызывать можно сколько угодно раз и одновременно, второй раз ту же
 /// запись запрос уже не найдёт. Время событий это срок, а не момент вызова:
 /// сервер мог быть выключен.
-Future<int> closeOverdue(Session db, DateTime now) async {
-  final answered = await db.rows(
-    '''
-    WITH late AS (
-      UPDATE bookings SET status = 'accepted', auto_accepted = true
-      WHERE status = 'pending' AND respond_by <= @now::timestamptz
-        AND coalesce(travel_level, 'inside') IN ('inside', 'near')
-      RETURNING id, master_id, respond_by
-    ), journal AS (
-      INSERT INTO booking_events (booking_id, kind, actor, at)
-      SELECT id, 'auto_accepted', 'system', respond_by FROM late
-    ), rating AS (
-      INSERT INTO rating_events (master_id, booking_id, kind, at)
-      SELECT master_id, id, 'no_answer', respond_by FROM late
-      ON CONFLICT (booking_id, kind) DO NOTHING
-    )
-    SELECT id FROM late
-    ''',
-    {'now': now},
-  );
+///
+/// Записи везде блокируем по возрастанию id, как и [lockMaster].
+Future<int> closeOverdue(Pool<void> db, DateTime now) async {
+  final answered = await acceptSilent(db, now);
+  final moves = await closeMoves(db, now);
   // Пока идёт списание, срок ответа ни при чём: согласились вовремя.
   // Но после начала окна заявка закрывается в любом случае, а деньги,
   // если их всё-таки спишут, вернёт `Payments`.
   final silent = await db.rows(
     '''
-    WITH late AS (
-      UPDATE bookings b SET status = 'expired'
+    WITH due AS MATERIALIZED (
+      SELECT id FROM bookings b
       WHERE status = 'pending' AND travel_level IN ('outside', 'unknown')
         AND (starts_at <= @now::timestamptz
           OR respond_by <= @now::timestamptz AND NOT EXISTS (
             SELECT 1 FROM payments
             WHERE booking_id = b.id AND kind = 'travel'
               AND status = 'charging'))
-      RETURNING id, respond_by
+      ORDER BY id FOR UPDATE
+    ), late AS (
+      UPDATE bookings b SET status = 'expired'
+      FROM due WHERE b.id = due.id
+      RETURNING b.id, b.respond_by
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
       SELECT id, 'expired', 'system', respond_by FROM late
@@ -167,12 +177,16 @@ Future<int> closeOverdue(Session db, DateTime now) async {
   );
   final forgotten = await db.rows(
     '''
-    WITH old AS (
-      UPDATE bookings SET status = 'closed'
+    WITH due AS MATERIALIZED (
+      SELECT id FROM bookings
       WHERE status = 'accepted' AND ends_at + make_interval(hours =>
         (SELECT value FROM settings WHERE key = 'auto_close_hours'))
         <= @now::timestamptz
-      RETURNING id, ends_at + make_interval(hours =>
+      ORDER BY id FOR UPDATE
+    ), old AS (
+      UPDATE bookings b SET status = 'closed'
+      FROM due WHERE b.id = due.id
+      RETURNING b.id, b.ends_at + make_interval(hours =>
         (SELECT value FROM settings WHERE key = 'auto_close_hours')) AS at
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
@@ -192,14 +206,18 @@ Future<int> closeOverdue(Session db, DateTime now) async {
   );
   final finished = await db.rows(
     '''
-    WITH old AS (
-      UPDATE bookings SET status = 'done', finished_at = arrived_at
-        + make_interval(days =>
-          (SELECT value FROM settings WHERE key = 'auto_done_days'))
+    WITH due AS MATERIALIZED (
+      SELECT id FROM bookings
       WHERE status = 'working' AND arrived_at + make_interval(days =>
         (SELECT value FROM settings WHERE key = 'auto_done_days'))
         <= @now::timestamptz
-      RETURNING id, finished_at
+      ORDER BY id FOR UPDATE
+    ), old AS (
+      UPDATE bookings b SET status = 'done', finished_at = arrived_at
+        + make_interval(days =>
+          (SELECT value FROM settings WHERE key = 'auto_done_days'))
+      FROM due WHERE b.id = due.id
+      RETURNING b.id, b.finished_at
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
       SELECT id, 'auto_done', 'system', finished_at FROM old
@@ -221,14 +239,19 @@ Future<int> closeOverdue(Session db, DateTime now) async {
   // либо возврат, даже если случились одновременно.
   final missed = await db.rows(
     '''
-    WITH refund AS (
-      UPDATE payments p SET status = 'refunding', tried_at = NULL
-      FROM bookings b
-      WHERE b.id = p.booking_id AND p.kind = 'travel' AND p.status = 'paid'
-        AND b.status = 'no_show'
+    WITH due AS MATERIALIZED (
+      SELECT b.id, b.no_show_at FROM bookings b
+      WHERE b.status = 'no_show'
         AND b.no_show_at + make_interval(hours =>
           (SELECT value FROM settings WHERE key = 'dispute_hours'))
           < @now::timestamptz
+        AND EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id
+          AND p.kind = 'travel' AND p.status = 'paid')
+      ORDER BY b.id FOR UPDATE
+    ), refund AS (
+      UPDATE payments p SET status = 'refunding', tried_at = NULL
+      FROM due b
+      WHERE b.id = p.booking_id AND p.kind = 'travel' AND p.status = 'paid'
       RETURNING b.id, b.no_show_at + make_interval(hours =>
         (SELECT value FROM settings WHERE key = 'dispute_hours')) AS at
     ), journal AS (
@@ -239,7 +262,8 @@ Future<int> closeOverdue(Session db, DateTime now) async {
     ''',
     {'now': now},
   );
-  return answered.length +
+  return answered +
+      moves +
       silent.length +
       forgotten.length +
       finished.length +
@@ -322,11 +346,7 @@ Future<int> _create(
         {'id': user},
       );
       // И все заявки к мастеру тоже: пока он меняет расписание, ждём.
-      final found = await tx.row(
-        'SELECT 1 AS yes FROM masters WHERE id = @id FOR NO KEY UPDATE',
-        {'id': master},
-      );
-      if (found == null) throw ApiError.notFound;
+      if (!await lockMaster(tx, master)) throw ApiError.notFound;
       // Отказ мастера берёт ту же строку: либо пауза уже видна, либо эта
       // заявка успела раньше неё.
       final paused = await pausedUntil(tx, master, now);
@@ -355,33 +375,29 @@ Future<int> _create(
       final far = zoneRefusal(travel, onlyZone: onlyZone);
       if (far != null) throw far;
 
-      final start = timeAt(day, hour);
-      final end = start.add(windowLength);
-      final taken = await tx.row(
-        'SELECT client_id FROM bookings WHERE master_id = @master '
+      final window = windowAt(day, hour);
+      final own = await tx.row(
+        'SELECT 1 AS yes FROM bookings WHERE client_id = @user '
+        'AND master_id = @master '
         "AND status IN ('pending', 'accepted', 'working') "
         'AND starts_at < @end::timestamptz AND ends_at > @start::timestamptz',
-        {'master': master, 'start': start, 'end': end},
+        {
+          'user': user,
+          'master': master,
+          'start': window.start,
+          'end': window.end,
+        },
       );
-      if (taken != null) {
-        throw ApiError(
-          409,
-          taken['client_id'] == user ? 'alreadyBooked' : 'slotTaken',
-        );
-      }
-      final free = await freeWindows(
-        tx,
-        [master],
-        settings: settings,
-        now: now,
-        lastDay: settings.lastDay(now),
-      );
-      if (!(free[master]![day]?.contains(hour) ?? false)) {
+      if (own != null) throw const ApiError(409, 'alreadyBooked');
+      // Заявки других клиентов на это же время не мешают.
+      final time = await MasterTime.load(tx, master, now);
+      if (time.isBusy(window)) throw const ApiError(409, 'slotTaken');
+      if (!_isOpen(time, window, settings, now)) {
         throw const ApiError(409, 'slotClosed');
       }
       final waiting = await tx.row(
         'SELECT count(*)::int AS count FROM bookings '
-        "WHERE client_id = @id AND status = 'pending'",
+        "WHERE client_id = @id AND status IN ('pending', 'moving')",
         {'id': user},
       );
       if (waiting!['count'] as int >= settings['max_waiting']) {
@@ -392,11 +408,11 @@ Future<int> _create(
         '''
         INSERT INTO bookings (client_id, master_id, work_id, task, photos,
           address, lat, lng, starts_at, ends_at, respond_by, arrival_code,
-          travel_level, travel_km, travel_beyond_km, created_at)
+          travel_level, travel_km, travel_beyond_km, created_at, requested_at)
         VALUES (@client, @master, @work, @task, @photos, @address,
           @lat::float8, @lng::float8,
           @start::timestamptz, @end::timestamptz, @answer::timestamptz, @code,
-          @level, @km, @beyondKm, @now::timestamptz)
+          @level, @km, @beyondKm, @now::timestamptz, @now::timestamptz)
         RETURNING id
         ''',
         {
@@ -408,9 +424,9 @@ Future<int> _create(
           'address': address,
           'lat': point?.lat,
           'lng': point?.lng,
-          'start': start,
-          'end': end,
-          'answer': settings.answerBefore(start, now),
+          'start': window.start,
+          'end': window.end,
+          'answer': settings.answerBefore(window.start, now),
           'level': travel?.level.name,
           'km': travel?.km,
           'beyondKm': travel?.beyondKm,
@@ -423,11 +439,29 @@ Future<int> _create(
       return id;
     });
   } on ServerException catch (error) {
-    // Последнее слово за ограничением базы `bookings_no_overlap`.
-    if (error.code == '23P01') throw const ApiError(409, 'slotTaken');
-    rethrow;
+    throw _timeError(error) ?? error;
   }
 }
+
+/// Последнее слово о времени всегда за базой: `busy_times_no_overlap`
+/// и `bookings_one_request`. null, если ошибка о другом.
+ApiError? _timeError(ServerException error) => switch (error) {
+  ServerException(code: '23P01') => const ApiError(409, 'slotTaken'),
+  ServerException(code: '23505', constraintName: 'bookings_one_request') =>
+    const ApiError(409, 'alreadyBooked'),
+  _ => null,
+};
+
+/// Можно ли на это время записаться: рабочее, свободное, не слишком скоро
+/// и не слишком далеко.
+bool _isOpen(
+  MasterTime time,
+  TimeRange range,
+  Settings settings,
+  DateTime now,
+) =>
+    time.isFree(range, from: now.add(settings.lead)) &&
+    !dayOf(range.start).isAfter(settings.lastDay(now));
 
 Future<void> _change(
   Pool<void> db,
@@ -440,261 +474,510 @@ Future<void> _change(
 ) async {
   // Срок вышел секунду назад, а таймер ещё не сработал.
   await closeOverdue(db, now);
-  // Отказ, который всё равно надо сохранить: неверный код считаем.
-  final refused = await db.runTx<ApiError?>((tx) async {
-    // Сначала замок, потом чтение отдельным запросом: иначе цена и платёж,
-    // которые успели появиться, пока ждали, остались бы не видны.
-    await tx.rows('SELECT 1 AS yes FROM bookings WHERE id = @id FOR UPDATE', {
-      'id': id,
-    });
-    final row = await tx.row(
-      '''
-      SELECT $visitColumns, b.master_id, b.arrival_code, b.code_attempts,
+  final ApiError? refused;
+  try {
+    refused = await db.runTx(
+      (tx) => _changeIn(tx, payments, user, id, action, body, now),
+    );
+  } on ServerException catch (error) {
+    throw _timeError(error) ?? error;
+  }
+  if (refused != null) throw refused;
+}
+
+/// Возвращает отказ, который всё равно надо сохранить: неверный код считаем.
+Future<ApiError?> _changeIn(
+  TxSession tx,
+  Payments payments,
+  int user,
+  int id,
+  BookingAction action,
+  Map<String, dynamic> body,
+  DateTime now,
+) async {
+  final found = await tx.row(
+    'SELECT master_id FROM bookings WHERE id = @id '
+    'AND (client_id = @user OR master_id = @user)',
+    {'id': id, 'user': user},
+  );
+  if (found == null) throw ApiError.notFound;
+  final master = found['master_id'] as int;
+  // Сначала замки, потом чтение отдельным запросом: иначе цена и платёж,
+  // которые успели появиться, пока ждали, остались бы не видны.
+  await lockMaster(tx, master, booking: id);
+  final row = await tx.row(
+    '''
+      SELECT $visitColumns, b.arrival_code, b.code_attempts,
         CASE WHEN b.client_id = @user THEN 'client' ELSE 'master' END AS side
       FROM bookings b
       WHERE b.id = @id AND (b.client_id = @user OR b.master_id = @user)
       ''',
-      {'id': id, 'user': user},
-    );
-    if (row == null) throw ApiError.notFound;
-    final settings = await Settings.load(tx);
-    final visit = Visit(row, settings, canPay: payments.isOn);
-    final deal = visit.deal;
-    final bill = visit.bill;
-    if (!visit.isMine(action)) throw ApiError.notFound;
-    if (action == BookingAction.workOffer &&
-        !bill.isTaken &&
-        bill.offeredBy == visit.side &&
-        bill.price == body['price']) {
-      return null;
+    {'id': id, 'user': user},
+  );
+  if (row == null) throw ApiError.notFound;
+  final settings = await Settings.load(tx);
+  // Читаем под замком: пока мы здесь, время мастера не изменится.
+  final time = await MasterTime.load(tx, master, now);
+  _markOptions(row, time, settings, now);
+  final visit = Visit(row, settings, canPay: payments.isOn);
+  final deal = visit.deal;
+  final bill = visit.bill;
+  if (!visit.isMine(action)) throw ApiError.notFound;
+  if (action == BookingAction.workOffer &&
+      !bill.isTaken &&
+      bill.offeredBy == visit.side &&
+      bill.price == body['price']) {
+    return null;
+  }
+  if (_isMoveRepeat(visit, action, body)) return null;
+  if (visit.isRepeat(action)) {
+    // Повтор того же отзыва не ошибка, а изменить его уже нельзя.
+    if (action == BookingAction.review && !await isSameReview(tx, id, body)) {
+      throw const ApiError(409, 'reviewExists');
     }
-    if (visit.isRepeat(action)) {
-      // Повтор того же отзыва не ошибка, а изменить его уже нельзя.
-      if (action == BookingAction.review && !await isSameReview(tx, id, body)) {
-        throw const ApiError(409, 'reviewExists');
-      }
-      if (action == BookingAction.offer && body['price'] != deal.offered) {
-        throw const ApiError(409, 'notYourTurn');
-      }
-      return null;
+    if (action == BookingAction.offer && body['price'] != deal.offered) {
+      throw const ApiError(409, 'notYourTurn');
     }
-    final refusal = visit.refusal(action, now);
-    if (refusal != null) throw refusal;
+    return null;
+  }
+  final refusal = visit.refusal(action, now);
+  if (refusal != null) throw refusal;
 
-    final master = row['master_id'] as int;
-    Future<void> update(String set, [Map<String, Object?> values = const {}]) =>
-        tx.rows('UPDATE bookings SET $set WHERE id = @id', {
-          'id': id,
-          ...values,
+  Future<void> update(String set, [Map<String, Object?> values = const {}]) =>
+      tx.rows('UPDATE bookings SET $set WHERE id = @id', {'id': id, ...values});
+  Future<void> log(String kind) => logBooking(tx, id, kind, visit.side, now);
+  Future<void> rate(String kind) => tx.rows(
+    'INSERT INTO rating_events (master_id, booking_id, kind, at) '
+    'VALUES (@master, @id, @kind, @now::timestamptz) '
+    'ON CONFLICT (booking_id, kind) DO NOTHING',
+    {'master': master, 'id': id, 'kind': kind, 'now': now},
+  );
+
+  /// Сумма за работу: человек видел именно её и согласен на списание.
+  int workPrice() {
+    final price = body.integer('price');
+    final min = settings['work_price_min'];
+    final max = settings['work_price_max'];
+    if (price < min || price > max) {
+      throw ApiError(409, 'workPrice', {'min': min, 'max': max});
+    }
+    if (visit.side == 'client' && body['agreeToPay'] != true) {
+      throw const ApiError(409, 'agreeToPayWork');
+    }
+    return price;
+  }
+
+  Future<void> nameWorkPrice(int price, {bool accepted = false}) => tx.rows(
+    'INSERT INTO work_offers (booking_id, side, price, accepted, at) '
+    'VALUES (@id, @side, @price, @accepted, @now::timestamptz)',
+    {
+      'id': id,
+      'side': visit.side,
+      'price': price,
+      'accepted': accepted,
+      'now': now,
+    },
+  );
+
+  /// Время, которое сейчас станет занятым, ещё свободно.
+  void checkTime(TimeRange range) {
+    if (time.isHeld(range)) throw const ApiError(409, 'slotHeld');
+    if (time.isTaken(range)) throw const ApiError(409, 'slotTaken');
+  }
+
+  /// Мастер подтверждает день и часы: своё окно или несколько подряд, если
+  /// работа долгая. Ничего не прислал: остаётся как было.
+  Future<TimeRange> agreeTime() async {
+    if (visit.side != 'master' || body['hours'] == null) {
+      return (start: visit.starts, end: visit.ends);
+    }
+    final chosen = readVisitTime(body, dayOf(visit.starts));
+    if (!chosen.start.isAtSameMomentAs(visit.starts)) {
+      throw ApiError.badRequest;
+    }
+    final more = (start: visit.windowEnds, end: chosen.end);
+    if (!time.worksAt(more)) throw const ApiError(409, 'slotClosed');
+    await update(
+      'ends_at = @end::timestamptz, arrive_at = @arrive::timestamptz',
+      {'end': chosen.end, 'arrive': chosen.arriveAt},
+    );
+    return (start: chosen.start, end: chosen.end);
+  }
+
+  /// Время теперь точно за этой записью: остальным подбираем другое.
+  Future<void> refresh() => refreshRequests(tx, master, settings, now);
+
+  /// Держим время и начинаем списание одним шагом: за занятое не спишем.
+  Future<void> charge(int price) async {
+    await update('holds = true');
+    await payments.begin(tx, id, price, now);
+  }
+
+  /// Клиент видел [price] и согласен, что за новое время её спишут.
+  void checkPrice(int price) {
+    if (!payments.isOn) throw const ApiError(503, 'paymentUnavailable');
+    if (body['price'] != price) {
+      throw ApiError(409, 'priceChanged', {'price': price});
+    }
+    if (body['agreeToPay'] != true) throw const ApiError(409, 'agreeToPay');
+  }
+
+  switch (action) {
+    case BookingAction.accept:
+      final range = await agreeTime();
+      checkTime(range);
+      final price = deal.offered;
+      if (price == null) {
+        await update("status = 'accepted', travel_price = @price", {
+          'price': deal.isNegotiable ? 0 : null,
         });
-    Future<void> log(String kind) => logBooking(tx, id, kind, visit.side, now);
-    Future<void> rate(String kind) => tx.rows(
-      'INSERT INTO rating_events (master_id, booking_id, kind, at) '
-      'VALUES (@master, @id, @kind, @now::timestamptz) '
-      'ON CONFLICT (booking_id, kind) DO NOTHING',
-      {'master': master, 'id': id, 'kind': kind, 'now': now},
-    );
-
-    /// Сумма за работу: человек видел именно её и согласен на списание.
-    int workPrice() {
+        await log('accepted');
+        await refresh();
+        break;
+      }
+      // Спишем ровно то, что человек видел на экране.
+      if (body['price'] != price) {
+        throw ApiError(409, 'priceChanged', {'price': price});
+      }
+      // Подтвердит запись только успешное списание: `Payments.settle`.
+      // Не пройдёт: у клиента есть время попробовать ещё раз.
+      await update(
+        "travel_price = @price, turn = 'client', "
+        'respond_by = @answer::timestamptz',
+        {'price': price, 'answer': settings.answerBefore(visit.starts, now)},
+      );
+      await log('travel_agreed');
+      await charge(price);
+    case BookingAction.offer:
       final price = body.integer('price');
-      final min = settings['work_price_min'];
-      final max = settings['work_price_max'];
+      final (min, max) = (settings['travel_min'], settings['travel_max']);
       if (price < min || price > max) {
-        throw ApiError(409, 'workPrice', {'min': min, 'max': max});
+        throw ApiError(409, 'travelPrice', {'min': min, 'max': max});
       }
+      // Мастер примет, и деньги спишутся сразу: клиент должен это знать.
       if (visit.side == 'client' && body['agreeToPay'] != true) {
-        throw const ApiError(409, 'agreeToPayWork');
+        throw const ApiError(409, 'agreeToPay');
       }
-      return price;
-    }
-
-    Future<void> nameWorkPrice(int price, {bool accepted = false}) => tx.rows(
-      'INSERT INTO work_offers (booking_id, side, price, accepted, at) '
-      'VALUES (@id, @side, @price, @accepted, @now::timestamptz)',
-      {
-        'id': id,
-        'side': visit.side,
-        'price': price,
-        'accepted': accepted,
-        'now': now,
-      },
-    );
-
-    /// Строка мастера, как у новой заявки к нему: они идут по очереди.
-    Future<void> lockMaster() => tx.rows(
-      'SELECT 1 AS yes FROM masters WHERE id = @id FOR NO KEY UPDATE',
-      {'id': master},
-    );
-
-    switch (action) {
-      case BookingAction.accept:
-        final price = deal.offered;
-        if (price == null) {
-          await update("status = 'accepted', travel_price = @price", {
-            'price': deal.isNegotiable ? 0 : null,
-          });
-          await log('accepted');
-          break;
+      checkTime(await agreeTime());
+      await tx.rows(
+        'INSERT INTO travel_offers (booking_id, side, price, at) '
+        'VALUES (@id, @side, @price, @now::timestamptz)',
+        {'id': id, 'side': visit.side, 'price': price, 'now': now},
+      );
+      await update('turn = @turn, respond_by = @answer::timestamptz', {
+        'turn': visit.side == 'client' ? 'master' : 'client',
+        'answer': settings.answerBefore(visit.starts, now),
+      });
+      await log('travel_offer');
+    case BookingAction.pay:
+      checkTime((start: visit.starts, end: visit.ends));
+      await log('travel_retry');
+      await charge(deal.agreed!);
+    case BookingAction.propose:
+      final list = body['options'];
+      final max = settings['move_options_max'];
+      if (list is! List || list.isEmpty || list.length > max) {
+        throw ApiError.badRequest;
+      }
+      final times = [
+        for (final item in list)
+          if (item is Map<String, dynamic>)
+            readVisitTime(item, parseDay(item['day']))
+          else
+            throw ApiError.badRequest,
+      ];
+      if ({for (final option in times) option.start}.length < times.length) {
+        throw ApiError.badRequest;
+      }
+      for (final (:start, :end, arriveAt: _) in times) {
+        final range = (start: start, end: end);
+        checkTime(range);
+        if (!_isOpen(time, range, settings, now)) {
+          throw const ApiError(409, 'slotClosed');
         }
-        // Спишем ровно то, что человек видел на экране.
-        if (body['price'] != price) {
-          throw ApiError(409, 'priceChanged', {'price': price});
-        }
-        // Подтвердит запись только успешное списание: `Payments.settle`.
-        // Не пройдёт: у клиента есть время попробовать ещё раз.
-        await update(
-          "travel_price = @price, turn = 'client', "
-          'respond_by = @answer::timestamptz',
-          {'price': price, 'answer': settings.answerBefore(visit.starts, now)},
-        );
-        await log('travel_agreed');
-        await payments.begin(tx, id, price, now);
-      case BookingAction.offer:
-        final price = body.integer('price');
-        final (min, max) = (settings['travel_min'], settings['travel_max']);
-        if (price < min || price > max) {
-          throw ApiError(409, 'travelPrice', {'min': min, 'max': max});
-        }
-        // Мастер примет, и деньги спишутся сразу: клиент должен это знать.
-        if (visit.side == 'client' && body['agreeToPay'] != true) {
-          throw const ApiError(409, 'agreeToPay');
-        }
+      }
+      await update(
+        "turn = 'client', move_round = move_round + 1, "
+        'respond_by = @answer::timestamptz',
+        {'answer': chooseBy(settings, now)},
+      );
+      for (final option in times) {
         await tx.rows(
-          'INSERT INTO travel_offers (booking_id, side, price, at) '
-          'VALUES (@id, @side, @price, @now::timestamptz)',
-          {'id': id, 'side': visit.side, 'price': price, 'now': now},
+          'INSERT INTO move_options '
+          '(booking_id, round, starts_at, ends_at, arrive_at) VALUES (@id, '
+          '@round, @start::timestamptz, @end::timestamptz, '
+          '@arrive::timestamptz)',
+          {
+            'id': id,
+            'round': visit.moveRound + 1,
+            'start': option.start,
+            'end': option.end,
+            'arrive': option.arriveAt,
+          },
         );
-        await update('turn = @turn, respond_by = @answer::timestamptz', {
-          'turn': visit.side == 'client' ? 'master' : 'client',
-          'answer': settings.answerBefore(visit.starts, now),
+      }
+      await log('move_offer');
+    case BookingAction.take:
+      final option = visit.options.firstWhere(
+        (option) => option['id'] == body['optionId'],
+        orElse: () => throw const ApiError(409, 'bookingChanged'),
+      );
+      if (!(option['free'] as bool)) {
+        throw ApiError(409, 'optionTaken', {
+          'left': visit.options
+              .where((option) => option['free'] as bool)
+              .length,
         });
-        await log('travel_offer');
-      case BookingAction.pay:
-        await log('travel_retry');
-        await payments.begin(tx, id, deal.agreed!, now);
-      case BookingAction.decline:
-        // Отказ может закончиться паузой, и следующая заявка должна её увидеть.
-        await lockMaster();
-        await update("status = 'declined'");
-        await log('declined');
-        await startPauses(tx, now, master: master);
-      case BookingAction.cancel:
-        await update("status = 'cancelled'");
-        await log('cancelled');
-        await movePayment(
-          tx,
-          id,
-          visit.isLateCancel(now) ? 'released' : 'refunding',
-          now,
-        );
-        if (visit.isLateCancel(now)) {
+      }
+      final price = deal.agreed ?? 0;
+      if (price > 0) checkPrice(price);
+      final start = option['startsAt'] as DateTime;
+      // Мастер это время уже подтвердил. Не сошлись в цене проезда:
+      // договариваются дальше, с той же очереди.
+      final isAgreed = !deal.isNegotiable || deal.agreed != null;
+      await update(
+        'status = @status, starts_at = @start::timestamptz, '
+        'ends_at = @end::timestamptz, arrive_at = @arrive::timestamptz, '
+        'turn = @turn, respond_by = @answer::timestamptz, '
+        'requested_at = @now::timestamptz, move_reason = NULL',
+        {
+          'status': isAgreed && price == 0 ? 'accepted' : 'pending',
+          'start': start,
+          'end': option['endsAt'],
+          'arrive': option['arriveAt'],
+          'turn': price > 0 ? 'client' : deal.turnByOffers,
+          'answer': settings.answerBefore(start, now),
+          'now': now,
+        },
+      );
+      await log('move_taken');
+      if (price > 0) {
+        await charge(price);
+      } else if (isAgreed) {
+        await log('accepted');
+        await refresh();
+      }
+    case BookingAction.choose:
+      final day = parseDay(body['day']);
+      final hour = body.integer('hour');
+      if (!windowHours.contains(hour)) throw ApiError.badRequest;
+      final window = windowAt(day, hour);
+      checkTime(window);
+      if (!_isOpen(time, window, settings, now)) {
+        throw const ApiError(409, 'slotClosed');
+      }
+      final price = deal.agreed ?? 0;
+      if (price > 0) {
+        checkPrice(price);
+        // О времени мастер ещё не знает, поэтому договор снова открыт:
+        // клиент предлагает ту же цену, мастер её принимает.
+        if (deal.offeredBy != 'client' || deal.offered != price) {
           await tx.rows(
-            'INSERT INTO client_events (client_id, booking_id, kind, at) '
-            "VALUES (@user, @id, 'late_cancel', @now::timestamptz)",
-            {'user': user, 'id': id, 'now': now},
+            'INSERT INTO travel_offers (booking_id, side, price, at) '
+            "VALUES (@id, 'client', @price, @now::timestamptz)",
+            {'id': id, 'price': price, 'now': now},
           );
         }
-      case BookingAction.arrive:
-        final code = body.text('code', max: 4);
-        if (!RegExp(r'^\d{4}$').hasMatch(code)) throw ApiError.badRequest;
-        if (code != row['arrival_code']) {
-          await log('wrong_code');
-          return _wrongCode(
-            settings,
-            attempts: row['code_attempts'] as int,
-            save: (attempts, lockedUntil) => update(
-              'code_attempts = @attempts, '
-              'code_locked_until = @locked::timestamptz',
-              {'attempts': attempts, 'locked': lockedUntil},
-            ),
-            now: now,
-          );
-        }
-        await update("status = 'working', arrived_at = @now::timestamptz", {
+      }
+      await update(
+        "status = 'pending', starts_at = @start::timestamptz, "
+        'ends_at = @end::timestamptz, arrive_at = NULL, turn = @turn, '
+        'respond_by = @answer::timestamptz, requested_at = @now::timestamptz, '
+        'move_reason = NULL, travel_price = NULL',
+        {
+          'start': window.start,
+          'end': window.end,
+          'turn': price > 0 ? 'master' : deal.turnByOffers,
+          'answer': settings.answerBefore(window.start, now),
           'now': now,
-        });
-        await log('arrived');
-        await movePayment(tx, id, 'released', now);
-        await rate(now.isAfter(visit.onTimeUntil) ? 'late' : 'on_time');
-      case BookingAction.finish:
-        await update("status = 'done', finished_at = @now::timestamptz", {
-          'now': now,
-        });
-        await log('done');
-        // Клиент закрыл работу без кода: значит, мастер приезжал.
-        for (final kind in PaymentKind.values) {
-          await movePayment(tx, id, 'released', now, kind: kind);
-        }
-      case BookingAction.noShow:
-        await update("status = 'no_show', no_show_at = @now::timestamptz", {
-          'now': now,
-        });
-        await log('no_show');
-        await rate('no_show');
-      case BookingAction.dispute:
-        final reason = body.text('reason', max: 1000);
-        // Споры одного мастера идут по очереди, иначе предел не удержать.
-        await lockMaster();
-        final used = await tx.row(
-          '''
+        },
+      );
+      await log('move_chosen');
+    case BookingAction.decline:
+      // Отказ может закончиться паузой. Строка мастера у нас, поэтому
+      // следующая заявка её увидит.
+      await update("status = 'declined'");
+      await log('declined');
+      await startPauses(tx, now, master: master);
+    case BookingAction.cancel:
+      await update("status = 'cancelled'");
+      await log('cancelled');
+      await movePayment(
+        tx,
+        id,
+        visit.isLateCancel(now) ? 'released' : 'refunding',
+        now,
+      );
+      if (visit.isLateCancel(now)) {
+        await tx.rows(
+          'INSERT INTO client_events (client_id, booking_id, kind, at) '
+          "VALUES (@user, @id, 'late_cancel', @now::timestamptz)",
+          {'user': user, 'id': id, 'now': now},
+        );
+      }
+    case BookingAction.arrive:
+      final code = body.text('code', max: 4);
+      if (!RegExp(r'^\d{4}$').hasMatch(code)) throw ApiError.badRequest;
+      if (code != row['arrival_code']) {
+        await log('wrong_code');
+        return _wrongCode(
+          settings,
+          attempts: row['code_attempts'] as int,
+          save: (attempts, lockedUntil) => update(
+            'code_attempts = @attempts, '
+            'code_locked_until = @locked::timestamptz',
+            {'attempts': attempts, 'locked': lockedUntil},
+          ),
+          now: now,
+        );
+      }
+      await update("status = 'working', arrived_at = @now::timestamptz", {
+        'now': now,
+      });
+      await log('arrived');
+      await movePayment(tx, id, 'released', now);
+      await rate(now.isAfter(visit.onTimeUntil) ? 'late' : 'on_time');
+    case BookingAction.finish:
+      await update("status = 'done', finished_at = @now::timestamptz", {
+        'now': now,
+      });
+      await log('done');
+      // Клиент закрыл работу без кода: значит, мастер приезжал.
+      for (final kind in PaymentKind.values) {
+        await movePayment(tx, id, 'released', now, kind: kind);
+      }
+    case BookingAction.noShow:
+      await update("status = 'no_show', no_show_at = @now::timestamptz", {
+        'now': now,
+      });
+      await log('no_show');
+      await rate('no_show');
+    case BookingAction.dispute:
+      final reason = body.text('reason', max: 1000);
+      // Споры одного мастера идут по очереди: его строка у нас.
+      final used = await tx.row(
+        '''
           SELECT count(*)::int AS count FROM disputes d
           JOIN bookings b ON b.id = d.booking_id
           WHERE b.master_id = @id AND d.winner IS DISTINCT FROM 'master'
             AND d.created_at > @since::timestamptz
           ''',
-          {
-            'id': master,
-            'since': now.subtract(Duration(days: settings['disputes_days'])),
-          },
-        );
-        if (used!['count'] as int >= settings['disputes_max']) {
-          throw const ApiError(409, 'tooManyDisputes');
-        }
-        await tx.rows(
-          'INSERT INTO disputes (booking_id, reason, created_at) '
-          'VALUES (@id, @reason, @now::timestamptz)',
-          {'id': id, 'reason': reason, 'now': now},
-        );
-        await log('disputed');
-        // Срок вышел секунду назад, и деньги уже возвращаются.
-        if (!await movePayment(tx, id, 'disputed', now) && deal.isPaid) {
-          throw const ApiError(409, 'disputeClosed');
-        }
-      case BookingAction.workOffer:
-        await nameWorkPrice(workPrice());
-        await log('work_offer');
-      case BookingAction.workAccept:
-        final price = bill.price!;
-        if (body['price'] != price) {
-          throw ApiError(409, 'priceChanged', {'price': price});
-        }
-        // Клиент согласился на списание, когда называл эту сумму.
-        await nameWorkPrice(price, accepted: true);
-        await log('work_agreed');
-        await payments.begin(tx, id, price, now, kind: PaymentKind.work);
-      case BookingAction.workPay:
-        final price = workPrice();
-        if (bill.price case final named? when named != price) {
-          throw ApiError(409, 'priceChanged', {'price': named});
-        }
-        await log('work_pay');
-        await payments.begin(tx, id, price, now, kind: PaymentKind.work);
-      case BookingAction.workProblem:
-        await tx.rows(
-          'INSERT INTO work_problems (booking_id, reason, created_at) '
-          'VALUES (@id, @reason, @now::timestamptz)',
-          {'id': id, 'reason': body.text('reason', max: 1000), 'now': now},
-        );
-        await log('work_problem');
-        await movePayment(tx, id, 'disputed', now, kind: PaymentKind.work);
-      case BookingAction.review:
-        await saveReview(tx, id, body, now);
-        await log('reviewed');
-    }
-    return null;
-  });
-  if (refused != null) throw refused;
+        {
+          'id': master,
+          'since': now.subtract(Duration(days: settings['disputes_days'])),
+        },
+      );
+      if (used!['count'] as int >= settings['disputes_max']) {
+        throw const ApiError(409, 'tooManyDisputes');
+      }
+      await tx.rows(
+        'INSERT INTO disputes (booking_id, reason, created_at) '
+        'VALUES (@id, @reason, @now::timestamptz)',
+        {'id': id, 'reason': reason, 'now': now},
+      );
+      await log('disputed');
+      // Срок вышел секунду назад, и деньги уже возвращаются.
+      if (!await movePayment(tx, id, 'disputed', now) && deal.isPaid) {
+        throw const ApiError(409, 'disputeClosed');
+      }
+    case BookingAction.workOffer:
+      await nameWorkPrice(workPrice());
+      await log('work_offer');
+    case BookingAction.workAccept:
+      final price = bill.price!;
+      if (body['price'] != price) {
+        throw ApiError(409, 'priceChanged', {'price': price});
+      }
+      // Клиент согласился на списание, когда называл эту сумму.
+      await nameWorkPrice(price, accepted: true);
+      await log('work_agreed');
+      await payments.begin(tx, id, price, now, kind: PaymentKind.work);
+    case BookingAction.workPay:
+      final price = workPrice();
+      if (bill.price case final named? when named != price) {
+        throw ApiError(409, 'priceChanged', {'price': named});
+      }
+      await log('work_pay');
+      await payments.begin(tx, id, price, now, kind: PaymentKind.work);
+    case BookingAction.workProblem:
+      await tx.rows(
+        'INSERT INTO work_problems (booking_id, reason, created_at) '
+        'VALUES (@id, @reason, @now::timestamptz)',
+        {'id': id, 'reason': body.text('reason', max: 1000), 'now': now},
+      );
+      await log('work_problem');
+      await movePayment(tx, id, 'disputed', now, kind: PaymentKind.work);
+    case BookingAction.review:
+      await saveReview(tx, id, body, now);
+      await log('reviewed');
+  }
+  return null;
+}
+
+/// Отмечает, какие варианты мастера ещё свободны, и читает их время.
+void _markOptions(Row row, MasterTime time, Settings settings, DateTime now) {
+  row['move_options'] = [
+    for (final option in (row['move_options'] as List? ?? const []).cast<Row>())
+      {
+        'id': option['id'],
+        for (final key in ['startsAt', 'endsAt', 'arriveAt'])
+          key: option[key] == null
+              ? null
+              : DateTime.parse(option[key] as String),
+        'free': _isOpen(
+          time,
+          (
+            start: DateTime.parse(option['startsAt'] as String),
+            end: DateTime.parse(option['endsAt'] as String),
+          ),
+          settings,
+          now,
+        ),
+      },
+  ];
+}
+
+/// Повторили после обрыва связи: прошлый раз уже сохранён.
+bool _isMoveRepeat(
+  Visit visit,
+  BookingAction action,
+  Map<String, dynamic> body,
+) {
+  bool sameWindow(Object? day, Object? hour, DateTime start) =>
+      day == dayText(dayOf(start)) && hour == hourOf(start);
+  switch (action) {
+    case BookingAction.propose:
+      final list = body['options'];
+      return visit.isMoving &&
+          visit.moveTurn == 'client' &&
+          visit.options.isNotEmpty &&
+          list is List &&
+          list.length == visit.options.length &&
+          list.every(
+            (item) =>
+                item is Map &&
+                item['hours'] is List &&
+                visit.options.any(
+                  (option) => sameWindow(
+                    item['day'],
+                    (item['hours'] as List).firstOrNull,
+                    option['startsAt'] as DateTime,
+                  ),
+                ),
+          );
+    case BookingAction.take:
+      return (visit.status == 'accepted' || visit.status == 'pending') &&
+          visit.options.any(
+            (option) =>
+                option['id'] == body['optionId'] &&
+                (option['startsAt'] as DateTime).isAtSameMomentAs(visit.starts),
+          );
+    case BookingAction.choose:
+      return visit.status == 'pending' &&
+          sameWindow(body['day'], body['hour'], visit.starts);
+    default:
+      return false;
+  }
 }
 
 /// Считает неверный код. После каждых `code_attempts` подряд пауза, и каждая
@@ -728,13 +1011,20 @@ final _select =
     '''
   SELECT b.id, s.side, b.auto_accepted AS "autoAccepted",
     b.starts_at AS "startsAt", b.ends_at AS "endsAt",
+    b.starts_at + interval '3 hours' AS "windowEndsAt",
+    b.arrive_at AS "arriveAt",
     b.respond_by AS "respondBy", b.created_at AS "createdAt",
     b.arrived_at AS "arrivedAt", b.finished_at AS "finishedAt",
     b.task, b.photos,
     CASE WHEN s.side = 'client' OR s.is_mine THEN b.address ELSE '' END AS address,
     CASE WHEN (s.side = 'client' OR s.is_mine) AND b.lat IS NOT NULL
       THEN jsonb_build_object('lat', b.lat, 'lng', b.lng) END AS point,
-    CASE WHEN s.side = 'master' AND b.status = 'pending'
+    -- Сколько ещё клиентов просят то же время.
+    CASE WHEN s.side = 'master' AND b.status = 'pending' THEN (
+      SELECT count(*)::int FROM bookings o WHERE o.master_id = b.master_id
+        AND o.status = 'pending' AND NOT o.holds AND o.id <> b.id
+        AND o.starts_at = b.starts_at) ELSE 0 END AS rivals,
+    CASE WHEN s.side = 'master' AND b.status IN ('pending', 'moving')
       THEN rough_point(b.lat, b.lng) END AS area,
     CASE WHEN s.side = 'client' AND b.status = 'accepted'
       THEN b.arrival_code END AS "arrivalCode",
@@ -757,7 +1047,7 @@ final _select =
   JOIN users c ON c.id = b.client_id
   CROSS JOIN LATERAL (SELECT CASE WHEN b.client_id = @user::bigint
     THEN 'client' ELSE 'master' END AS side,
-    b.status NOT IN ('pending', 'declined', 'cancelled', 'expired')
+    b.status NOT IN ('pending', 'moving', 'declined', 'cancelled', 'expired')
       AS is_mine) s
   WHERE (b.client_id = @user::bigint OR b.master_id = @user::bigint)
 ''';
@@ -770,6 +1060,7 @@ Row _json(
   DateTime now, {
   required bool canPay,
   Answers? answers,
+  List<TimeRange>? suggested,
 }) {
   final visit = Visit(row, settings, canPay: canPay);
   final isAccepted = visit.status == 'accepted';
@@ -781,7 +1072,10 @@ Row _json(
       if (key == 'status' || !key.contains('_')) key: value,
     'actions': actions,
     // Чей ответ ждём до `respondBy`.
-    'turn': visit.status == 'pending' ? visit.deal.turn : null,
+    'turn': visit.status == 'pending' || visit.isMoving
+        ? visit.deal.turn
+        : null,
+    'move': visit.moveJson(suggested),
     'travel': visit.travel,
     'bill': visit.bill.toJson(visit.side, now),
     // Сколько баллов прибавит отказ, какой станет уровень и сколько дней
@@ -793,7 +1087,7 @@ Row _json(
     'silence': answers == null || visit.deal.turn != 'master'
         ? null
         : {
-            'result': answers.silenceAccepts ? 'accepted' : 'expired',
+            'result': answers.silenceResult,
             'cost': answers.silence.cost,
             'level': answers.silence.level,
             'pauseDays': answers.silence.pauseDays,
@@ -818,8 +1112,22 @@ Future<List<Row>> _query(
   final settings = await Settings.load(db);
   final rows = await db.rows('$_select $tail', {'user': user, ...values});
   final isAsked = rows.any(
-    (row) => row['side'] == 'master' && row['status'] == 'pending',
+    (row) =>
+        row['side'] == 'master' &&
+        const {'pending', 'moving'}.contains(row['status']),
   );
+  final times = await MasterTime.loadAll(db, {
+    for (final row in rows)
+      if (row['status'] == 'moving') row['masterId'] as int,
+  }, now);
+  for (final row in rows) {
+    final time = times[row['masterId']];
+    if (time != null) _markOptions(row, time, settings, now);
+  }
+  // Мастер здесь всегда вошедший: чужие варианты не нужны.
+  final suggested = times.containsKey(user)
+      ? await suggestTimes(db, user, times[user]!, settings, now)
+      : const <int, List<TimeRange>>{};
   final answers = isAsked
       ? await answerResults(db, user, now)
       : const <int, Answers>{};
@@ -831,6 +1139,7 @@ Future<List<Row>> _query(
         now,
         canPay: payments.isOn,
         answers: answers[row['id']],
+        suggested: suggested[row['id']],
       ),
   ];
 }
@@ -847,7 +1156,7 @@ Future<Row> _loadBooking(
     })).firstOrNull ??
     (throw ApiError.notFound);
 
-const _open = "('pending', 'accepted', 'working')";
+const _open = "('pending', 'moving', 'accepted', 'working')";
 
 /// Все действующие записи и последние закрытые за месяц, по 20 с каждой
 /// стороны: иначе заявки к мастеру вытеснили бы его собственные.

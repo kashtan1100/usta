@@ -32,9 +32,26 @@ void main() {
   );
 
   test('одно время занимает только один клиент', () async {
-    final first = await addBooking(db, client: client, master: master);
+    final first = await addBooking(
+      db,
+      client: client,
+      master: master,
+      status: 'accepted',
+    );
+    await expectLater(
+      addBooking(db, client: other, master: master, status: 'accepted'),
+      throwsA(isA<ServerException>()),
+    );
+    // Заявка без ответа время не занимает, но вторая такая же не нужна.
+    final waiting = await addBooking(db, client: other, master: master);
     await expectLater(
       addBooking(db, client: other, master: master),
+      throwsA(isA<ServerException>()),
+    );
+    await expectLater(
+      db.rows("UPDATE bookings SET holds = true WHERE id = @id", {
+        'id': waiting,
+      }),
       throwsA(isA<ServerException>()),
     );
     // Соседнее окно и другой день свободны.
@@ -44,7 +61,45 @@ void main() {
     await db.rows("UPDATE bookings SET status = 'cancelled' WHERE id = @id", {
       'id': first,
     });
-    await addBooking(db, client: other, master: master);
+    await db.rows("UPDATE bookings SET status = 'accepted' WHERE id = @id", {
+      'id': waiting,
+    });
+  });
+
+  test('добавочное время записи занимает мастера так же', () async {
+    final first = await addBooking(
+      db,
+      client: client,
+      master: master,
+      status: 'working',
+    );
+    Future<void> more(int day) => db.rows(
+      '''
+      INSERT INTO busy_times (booking_id, master_id, kind, starts_at, ends_at)
+      SELECT @id, @master, 'work', t, t + interval '90 minutes'
+      FROM (SELECT timestamptz '2030-01-01 09:00+05'
+        + make_interval(days => @day) AS t) x
+      ''',
+      {'id': first, 'master': master, 'day': day},
+    );
+    await more(1);
+    await more(3);
+    await expectLater(more(0), throwsA(isA<ServerException>()));
+    await expectLater(
+      addBooking(db, client: other, master: master, day: 3, status: 'accepted'),
+      throwsA(isA<ServerException>()),
+    );
+    // Закончил раньше: всё его время снова свободно.
+    await db.rows("UPDATE bookings SET status = 'done' WHERE id = @id", {
+      'id': first,
+    });
+    await addBooking(
+      db,
+      client: other,
+      master: master,
+      day: 3,
+      status: 'accepted',
+    );
   });
 
   test('сразу двое на одно время: проходит один', () async {
@@ -54,6 +109,7 @@ void main() {
           db,
           client: id,
           master: master,
+          status: 'accepted',
         ).then((_) => true, onError: (_) => false),
     ]);
     expect(results.where((ok) => ok), hasLength(1));

@@ -22,6 +22,9 @@ class Deal {
 
   late final offers = (row['travel_offers'] as List? ?? const []).cast<Row>();
 
+  /// Чья очередь по самим ценам: время могли перенести посередине.
+  String get turnByOffers => offeredBy == 'master' ? 'client' : 'master';
+
   /// Цена, о которой сейчас речь, и кто её назвал.
   int? get offered => offers.lastOrNull?['price'] as int?;
   String? get offeredBy => offers.lastOrNull?['side'] as String?;
@@ -66,10 +69,13 @@ class Deal {
       'maxPrice': isOpen ? _settings['travel_max'] : null,
       // Клиент назвал цену сам и этим уже согласился на списание.
       'chargeOnAccept': isOpen && offeredBy == 'client',
-      'payment': paymentJson(_payment, side, {
-        'refundUntil': refundUntil,
-        'refundAt': refundAt,
-      }),
+      // Не прошло за прежнее время, а о новом ещё не сошлись: уже не важно.
+      'payment': agreed == null && payment == 'failed'
+          ? null
+          : paymentJson(_payment, side, {
+              'refundUntil': refundUntil,
+              'refundAt': refundAt,
+            }),
     };
   }
 }

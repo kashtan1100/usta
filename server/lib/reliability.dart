@@ -44,11 +44,12 @@ Future<DateTime?> pausedUntil(Session db, int master, DateTime now) async {
 typedef AnswerCost = ({double cost, String level, int? pauseDays});
 
 /// Чем для мастера кончится отказ от заявки и чем молчание до конца срока.
-/// [silenceAccepts]: заявка закрепится за ним сама, иначе закроется.
+/// [silenceResult]: что станет с заявкой, `accepted`, `expired`, `moving`
+/// (время достанется тому, кто попросил раньше) или `clientChooses`.
 typedef Answers = ({
   AnswerCost decline,
   AnswerCost silence,
-  bool silenceAccepts,
+  String silenceResult,
 });
 
 /// Все заявки мастера без ответа. Считает теми же правилами, что и сами
@@ -63,15 +64,25 @@ Future<Map<int, Answers>> answerResults(
     '''
     WITH waiting AS (
       SELECT id, client_id,
-        coalesce(travel_level IN ('outside', 'unknown'), false) AS is_far
-      FROM bookings WHERE master_id = @master AND status = 'pending'
+        coalesce(travel_level IN ('outside', 'unknown'), false) AS is_far,
+        status = 'moving' AS is_moving,
+        -- Отдал это время другому: отказать ничего не стоит.
+        status = 'moving' AND move_reason = 'taken' AS is_free,
+        -- Кто просил то же время раньше. За пределами зоны заявка
+        -- сама не закрепляется, такие не в счёт.
+        status = 'pending' AND EXISTS (SELECT 1 FROM bookings o
+          WHERE o.master_id = b.master_id AND o.status = 'pending'
+            AND NOT o.holds AND o.starts_at = b.starts_at
+            AND coalesce(o.travel_level, 'inside') IN ('inside', 'near')
+            AND (o.requested_at, o.id) < (b.requested_at, b.id)) AS is_second
+      FROM bookings b WHERE master_id = @master AND status IN ('pending', 'moving')
     ), before AS (
       SELECT client_id, max(points) AS points
       FROM reliability_answers(@now::timestamptz, @master)
       WHERE counted AND kind IN ('declined', 'declined_far', 'silent')
       GROUP BY client_id
     )
-    SELECT w.id, a.answer, w.is_far, x.cost, CASE WHEN r.paused_until IS NULL
+    SELECT w.id, a.answer, w.is_far, w.is_moving, w.is_second, x.cost, CASE WHEN r.paused_until IS NULL
         THEN reliability_level(r.points + x.cost, r.total + x.added)
         ELSE 'paused' END AS level,
       r.paused_until IS NULL AS counts,
@@ -79,16 +90,19 @@ Future<Map<int, Answers>> answerResults(
     FROM waiting w
     -- Молчание у своей зоны это согласие, оно ничего не стоит.
     CROSS JOIN LATERAL (VALUES
-      ('decline', setting(CASE WHEN w.is_far THEN 'decline_far_points'
-        ELSE 'decline_points' END)),
-      ('silence', CASE WHEN w.is_far THEN setting('silent_points') ELSE 0 END)
+      ('decline', CASE WHEN w.is_free THEN 0
+        ELSE setting(CASE WHEN w.is_far THEN 'decline_far_points'
+          ELSE 'decline_points' END) END),
+      ('silence', CASE WHEN w.is_far OR w.is_moving THEN setting('silent_points') ELSE 0 END)
     ) a (answer, cost)
     CROSS JOIN master_reliability(@now::timestamptz, @master) r
     LEFT JOIN before b ON b.client_id = w.client_id
     CROSS JOIN LATERAL (SELECT
       CASE WHEN r.paused_until IS NULL
         THEN greatest(a.cost - coalesce(b.points, 0), 0) ELSE 0 END AS cost,
-      CASE WHEN b.client_id IS NULL OR a.cost = 0 THEN 1 ELSE 0 END AS added) x
+      -- Отказ, который не считается, не попадает и в число заявок.
+      CASE WHEN a.answer = 'decline' AND w.is_free THEN 0
+        WHEN b.client_id IS NULL OR a.cost = 0 THEN 1 ELSE 0 END AS added) x
     ''',
     {'master': master, 'now': now},
   );
@@ -107,7 +121,12 @@ Future<Map<int, Answers>> answerResults(
       row['id'] as int: (
         decline: costs[(row['id'], 'decline')]!,
         silence: costs[(row['id'], 'silence')]!,
-        silenceAccepts: !(row['is_far'] as bool),
+        silenceResult: switch (row) {
+          {'is_moving': true} => 'clientChooses',
+          {'is_far': true} => 'expired',
+          {'is_second': true} => 'moving',
+          _ => 'accepted',
+        },
       ),
   };
 }

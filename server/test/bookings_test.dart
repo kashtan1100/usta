@@ -78,6 +78,12 @@ void main() {
           ))['id']
           as int;
 
+  Future<int> accepted({String day = '2027-01-05', int hour = 9}) async {
+    final id = await book(day: day, hour: hour);
+    await master.ok('POST', '/bookings/$id/accept');
+    return id;
+  }
+
   Future<List<dynamic>> list(TestClient app) async {
     final response = await app.handler(
       Request(
@@ -152,7 +158,7 @@ void main() {
     expect(days.keys.last, '2027-03-05');
     expect(days, hasLength(61));
 
-    await book(hour: 12);
+    await accepted(hour: 12);
     await schedule(
       hours: [
         for (var day = 1; day <= 7; day++) day == 7 ? <int>[] : [9, 12],
@@ -207,25 +213,25 @@ void main() {
     expect(await client.fail('POST', '/bookings', order()), 'unauthorized');
   });
 
-  test('двое на одно время сразу: второму понятный отказ', () async {
+  test('двое на одно время сразу: проходят оба, повтор нет', () async {
     final results = await Future.wait([
       for (final app in [client, other, client, other])
         app.send('POST', '/bookings', order()),
     ]);
-    expect(results.where((result) => result.$1 == 200), hasLength(1));
+    expect(results.where((result) => result.$1 == 200), hasLength(2));
     final errors = {
       for (final (status, json) in results)
         if (status != 200) json['error'],
     };
-    expect(errors, {'slotTaken', 'alreadyBooked'});
+    expect(errors, {'alreadyBooked'});
+    expect((await free())['2027-01-05'], contains(9));
   });
 
-  test('ограничение базы тоже даёт «время заняли»', () async {
-    final id = await book();
+  test('принятая запись время занимает, отменённая нет', () async {
+    final id = await accepted();
     expect(await other.fail('POST', '/bookings', order()), 'slotTaken');
     expect(await client.fail('POST', '/bookings', order()), 'alreadyBooked');
-    // Отказали: время снова свободно.
-    await master.ok('POST', '/bookings/$id/decline');
+    await client.ok('POST', '/bookings/$id/cancel');
     await book(by: other);
   });
 
@@ -428,13 +434,11 @@ void main() {
     });
 
     test('день с записью выходным не сделать', () async {
-      final id = await book();
+      final id = await accepted();
       Future<String> off() => master.fail('PUT', '/me/schedule', {
         'hours': List.filled(7, [9, 12, 15, 18]),
         'daysOff': ['2027-01-05'],
       });
-      expect(await off(), 'dayWaiting');
-      await master.ok('POST', '/bookings/$id/accept');
       expect(await off(), 'dayBooked');
       final mine = await master.ok('GET', '/me/schedule');
       expect(mine['bookedDays'], ['2027-01-05']);
@@ -445,7 +449,7 @@ void main() {
       expect(await client.fail('POST', '/bookings', order()), 'slotClosed');
     });
 
-    test('выходной и заявка сразу: проходит что-то одно', () async {
+    test('выходной и заявка сразу: на закрытое время не записан', () async {
       final results = await Future.wait([
         client.send('POST', '/bookings', order()),
         master.send('PUT', '/me/schedule', {
@@ -453,7 +457,15 @@ void main() {
           'daysOff': ['2027-01-05'],
         }),
       ]);
-      expect(results.where((result) => result.$1 == 200), hasLength(1));
+      expect(results.last.$1, 200);
+      // Заявка успела раньше: ей уже подбирают другое время.
+      if (results.first.$1 == 200) {
+        final id = results.first.$2['id'];
+        final booking = await client.ok('GET', '/bookings/$id');
+        expect(booking['status'], 'moving');
+      } else {
+        expect(results.first.$2['error'], 'slotClosed');
+      }
     });
 
     test('свободен на этой неделе', () async {
@@ -469,6 +481,9 @@ void main() {
       );
       expect(await isFree(), isTrue);
       await book();
+      expect(await isFree(), isTrue, reason: 'заявка время не занимает');
+      final first = (await list(master)).first['id'];
+      await master.ok('POST', '/bookings/$first/accept');
       expect(await isFree(), isFalse);
       now = at(11, 10);
       expect(await isFree(), isTrue, reason: 'новая неделя');

@@ -4,6 +4,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'db.dart';
 import 'http.dart';
+import 'moves.dart';
 import 'reliability.dart';
 
 /// Когда мастер свободен и до какого времени он должен ответить.
@@ -89,80 +90,182 @@ class Settings {
   }
 }
 
-/// Свободные окна мастеров [ids]: мастер, день, часы начала.
-/// Дней без свободных окон в ответе нет.
-Future<Map<int, Map<DateTime, List<int>>>> freeWindows(
-  Session db,
-  List<int> ids, {
-  required Settings settings,
-  required DateTime now,
-  required DateTime lastDay,
-}) async {
-  final today = dayOf(now);
-  final values = {
-    'ids': TypedValue(Type.bigIntegerArray, ids),
-    'from': dayText(today),
-  };
-  final hours = <int, Set<(int, int)>>{};
-  for (final row in await db.rows(
-    'SELECT master_id, weekday, hour FROM master_hours '
-    'WHERE master_id = ANY(@ids)',
-    {'ids': values['ids']},
-  )) {
-    (hours[row['master_id'] as int] ??= {}).add((
-      row['weekday'] as int,
-      row['hour'] as int,
-    ));
-  }
-  final off = {
+/// Отрезок времени: [end] уже не входит.
+typedef TimeRange = ({DateTime start, DateTime end});
+
+/// Окно целиком.
+TimeRange windowAt(DateTime day, int hour) {
+  final start = timeAt(day, hour);
+  return (start: start, end: start.add(windowLength));
+}
+
+/// Окна по дням. Дней без окон здесь нет.
+typedef Windows = Map<DateTime, List<int>>;
+
+/// Время одного мастера: когда он работает и что уже занято. Заявки без
+/// ответа время не занимают. Решать по этому можно только под замком мастера
+/// (`lockMaster`), иначе всё успеет измениться.
+class MasterTime {
+  MasterTime._(this._hours, this._off, this._busy);
+
+  /// null: работает всегда.
+  final Set<(int, int)>? _hours;
+  final Set<String> _off;
+  final List<({DateTime start, DateTime end, bool held})> _busy;
+
+  static Future<Map<int, MasterTime>> loadAll(
+    Session db,
+    Iterable<int> masters,
+    DateTime now,
+  ) async {
+    final ids = TypedValue(Type.bigIntegerArray, masters.toList());
+    final hours = <int, Set<(int, int)>>{};
+    for (final row in await db.rows(
+      'SELECT master_id, weekday, hour FROM master_hours '
+      'WHERE master_id = ANY(@ids)',
+      {'ids': ids},
+    )) {
+      (hours[row['master_id'] as int] ??= {}).add((
+        row['weekday'] as int,
+        row['hour'] as int,
+      ));
+    }
+    final off = <int, Set<String>>{};
     for (final row in await db.rows(
       'SELECT master_id, day::text AS day FROM days_off '
       'WHERE master_id = ANY(@ids) AND day >= @from::date',
-      values,
-    ))
-      (row['master_id'] as int, row['day'] as String),
-  };
-  final busy = <int, List<(DateTime, DateTime)>>{};
-  for (final row in await db.rows(
-    'SELECT master_id, starts_at, ends_at FROM bookings '
-    'WHERE master_id = ANY(@ids) AND ends_at > @now::timestamptz '
-    "AND status IN ('pending', 'accepted', 'working')",
-    {'ids': values['ids'], 'now': now},
-  )) {
-    (busy[row['master_id'] as int] ??= []).add((
-      row['starts_at'] as DateTime,
-      row['ends_at'] as DateTime,
-    ));
+      {'ids': ids, 'from': dayText(dayOf(now))},
+    )) {
+      (off[row['master_id'] as int] ??= {}).add(row['day'] as String);
+    }
+    final busy = <int, List<({DateTime start, DateTime end, bool held})>>{};
+    for (final row in await db.rows(
+      'SELECT master_id, starts_at, ends_at, held FROM busy_times '
+      'WHERE master_id = ANY(@ids) AND ends_at > @now::timestamptz',
+      {'ids': ids, 'now': now},
+    )) {
+      (busy[row['master_id'] as int] ??= []).add((
+        start: row['starts_at'] as DateTime,
+        end: row['ends_at'] as DateTime,
+        held: row['held'] as bool,
+      ));
+    }
+    return {
+      for (final id in masters)
+        id: MasterTime._(hours[id], off[id] ?? const {}, busy[id] ?? const []),
+    };
   }
 
-  final opensFrom = now.add(settings.lead);
-  bool isFree(int id, DateTime day, int hour) {
-    final own = hours[id];
-    if (own != null && !own.contains((day.weekday, hour))) return false;
-    final start = timeAt(day, hour);
-    if (start.isBefore(opensFrom)) return false;
-    final end = start.add(windowLength);
-    return !(busy[id] ?? const []).any(
-      (taken) => taken.$1.isBefore(end) && taken.$2.isAfter(start),
-    );
+  static Future<MasterTime> load(Session db, int master, DateTime now) async =>
+      (await loadAll(db, [master], now))[master]!;
+
+  bool works(DateTime day, int hour) =>
+      (_hours?.contains((day.weekday, hour)) ?? true) &&
+      !_off.contains(dayText(day));
+
+  /// Все окна отрезка рабочие.
+  bool worksAt(TimeRange time) {
+    for (
+      var start = time.start;
+      start.isBefore(time.end);
+      start = start.add(windowLength)
+    ) {
+      if (!works(dayOf(start), hourOf(start))) return false;
+    }
+    return true;
   }
 
+  /// Занято принятой записью.
+  bool isTaken(TimeRange time) =>
+      _busy.any((busy) => !busy.held && _overlap(busy.start, busy.end, time));
+
+  /// За это время сейчас платят.
+  bool isHeld(TimeRange time) =>
+      _busy.any((busy) => busy.held && _overlap(busy.start, busy.end, time));
+
+  bool isBusy(TimeRange time) => isTaken(time) || isHeld(time);
+
+  static bool _overlap(DateTime start, DateTime end, TimeRange time) =>
+      start.isBefore(time.end) && end.isAfter(time.start);
+
+  /// Можно ли записаться: рабочее, не занято и не раньше [from].
+  bool isFree(TimeRange time, {required DateTime from}) =>
+      !time.start.isBefore(from) && worksAt(time) && !isBusy(time);
+
+  /// Рабочие окна, на которые ещё не поздно записаться: свободные и занятые.
+  /// Выходных и прошедших здесь нет.
+  ({Windows free, Windows busy}) windows(
+    DateTime now,
+    Settings settings, {
+    DateTime? lastDay,
+  }) {
+    final from = now.add(settings.lead);
+    final last = lastDay ?? settings.lastDay(now);
+    final Windows free = {};
+    final Windows busy = {};
+    for (
+      var day = dayOf(now);
+      !day.isAfter(last);
+      day = day.add(const Duration(days: 1))
+    ) {
+      for (final hour in windowHours) {
+        final time = windowAt(day, hour);
+        if (!works(day, hour) || time.start.isBefore(from)) continue;
+        ((isBusy(time) ? busy : free)[day] ??= []).add(hour);
+      }
+    }
+    return (free: free, busy: busy);
+  }
+}
+
+/// Час в Ташкенте.
+int hourOf(DateTime time) => time.toUtc().add(_tashkent).hour;
+
+/// Окна мастера для тех, кто выбирает время: форма заявки и перенос.
+///
+/// - `days`: свободные. `busy`: занятые, без подробностей.
+/// - `wanted`: сколько клиентов уже просят свободное окно и ждут ответа.
+///
+/// С [paused] нет ни тех, ни других: заявок мастер сейчас не берёт.
+Future<Row> slotsJson(
+  Session db,
+  int master,
+  DateTime now, {
+  DateTime? paused,
+}) async {
+  final settings = await Settings.load(db);
+  final time = await MasterTime.load(db, master, now);
+  final (:free, :busy) = time.windows(now, settings);
+  final wanted = await db.rows(
+    'SELECT starts_at, count(DISTINCT client_id)::int AS count FROM bookings '
+    "WHERE master_id = @id AND status = 'pending' AND NOT holds "
+    'AND starts_at > @now::timestamptz GROUP BY starts_at ORDER BY starts_at',
+    {'id': master, 'now': now},
+  );
+  List<Row> list(Windows windows) => [
+    if (paused == null)
+      for (final MapEntry(key: day, value: hours) in windows.entries)
+        {'day': dayText(day), 'hours': hours},
+  ];
   return {
-    for (final id in ids)
-      id: {
-        for (
-          var day = today;
-          !day.isAfter(lastDay);
-          day = day.add(const Duration(days: 1))
-        )
-          if (!off.contains((id, dayText(day))))
-            if ([
-                  for (final hour in windowHours)
-                    if (isFree(id, day, hour)) hour,
-                ]
-                case final free when free.isNotEmpty)
-              day: free,
-      },
+    'pausedUntil': paused,
+    'from': dayText(dayOf(now)),
+    'to': dayText(settings.lastDay(now)),
+    // Если окно начнётся раньше, ответ будет до его начала.
+    'answerBy': settings.answerBy(now),
+    'days': list(free),
+    'busy': list(busy),
+    'wanted': [
+      if (paused == null)
+        for (final row in wanted)
+          if (row['starts_at'] case final DateTime start
+              when free[dayOf(start)]?.contains(hourOf(start)) ?? false)
+            {
+              'day': dayText(dayOf(start)),
+              'hour': hourOf(start),
+              'count': row['count'],
+            },
+    ],
   };
 }
 
@@ -173,16 +276,11 @@ Future<Set<int>> freeThisWeek(Session db, List<int> ids, DateTime now) async {
   final today = dayOf(now);
   final sunday = today.add(Duration(days: DateTime.sunday - today.weekday));
   final last = settings.lastDay(now);
-  final free = await freeWindows(
-    db,
-    ids,
-    settings: settings,
-    now: now,
-    lastDay: sunday.isBefore(last) ? sunday : last,
-  );
+  final lastDay = sunday.isBefore(last) ? sunday : last;
+  final times = await MasterTime.loadAll(db, ids, now);
   return {
-    for (final MapEntry(key: id, value: days) in free.entries)
-      if (days.isNotEmpty) id,
+    for (final MapEntry(key: id, value: time) in times.entries)
+      if (time.windows(now, settings, lastDay: lastDay).free.isNotEmpty) id,
   };
 }
 
@@ -195,29 +293,9 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
         : await db.row('SELECT id FROM masters WHERE id = @id', {'id': master});
     if (master == null || found == null) throw ApiError.notFound;
     final now = clock();
-    final settings = await Settings.load(db);
-    final lastDay = settings.lastDay(now);
+    // На паузе заявок нет ни на какой день, поэтому и окон тоже.
     final paused = await pausedUntil(db, master, now);
-    final free = await freeWindows(
-      db,
-      [master],
-      settings: settings,
-      now: now,
-      lastDay: lastDay,
-    );
-    return json({
-      // На паузе заявок нет ни на какой день, поэтому и окон тоже.
-      'pausedUntil': paused,
-      'from': dayText(dayOf(now)),
-      'to': dayText(lastDay),
-      // Если окно начнётся раньше, ответ будет до его начала.
-      'answerBy': settings.answerBy(now),
-      'days': [
-        if (paused == null)
-          for (final MapEntry(key: day, value: hours) in free[master]!.entries)
-            {'day': dayText(day), 'hours': hours},
-      ],
-    });
+    return json(await slotsJson(db, master, now, paused: paused));
   });
 
   router.get('/me/schedule', (Request request) async {
@@ -234,13 +312,10 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
     final daysOff = {for (final day in list) parseDay(day)};
 
     final now = clock();
-    await db.runTx((tx) async {
+    final moved = await db.runTx((tx) async {
       // Запись к этому мастеру берёт ту же строку: пока меняем дни,
       // новая заявка на них не появится.
-      await tx.rows(
-        'SELECT 1 AS yes FROM masters WHERE id = @id FOR NO KEY UPDATE',
-        {'id': user},
-      );
+      await lockMaster(tx, user);
       final before = await _loadSchedule(tx, user, now);
       final known = {...before['daysOff'] as List<String>};
       final from = before['from'] as String;
@@ -256,10 +331,6 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
       if ((before['bookedDays'] as List).any(added.contains)) {
         throw const ApiError(409, 'dayBooked');
       }
-      if ((before['waitingDays'] as List).any(added.contains)) {
-        throw const ApiError(409, 'dayWaiting');
-      }
-
       await tx.rows('DELETE FROM master_hours WHERE master_id = @id', {
         'id': user,
       });
@@ -283,8 +354,10 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
         'FROM unnest(@days) AS day ON CONFLICT DO NOTHING',
         {'id': user, 'days': textArray(added)},
       );
+      // Заявки без ответа на закрытое время: подбираем им другое.
+      return refreshRequests(tx, user, await Settings.load(tx), now);
     });
-    return json(await _loadSchedule(db, user, now));
+    return json({...await _loadSchedule(db, user, now), 'moved': moved});
   });
 }
 
@@ -327,18 +400,24 @@ Future<Row> _loadSchedule(Session db, int master, DateTime now) async {
     'WHERE master_id = @id AND day >= @from::date ORDER BY day',
     values,
   );
-  final taken = await db.rows('''
-    SELECT DISTINCT (starts_at AT TIME ZONE 'Asia/Tashkent')::date::text AS day,
-      status = 'pending' AS waiting
-    FROM bookings
-    WHERE master_id = @id AND status IN ('pending', 'accepted', 'working')
-      AND (starts_at AT TIME ZONE 'Asia/Tashkent')::date >= @from::date
+  final booked = await db.rows('''
+    SELECT DISTINCT day::date::text AS day FROM busy_times
+    -- Отрезок может идти через несколько дней.
+    CROSS JOIN LATERAL generate_series(
+      (starts_at AT TIME ZONE 'Asia/Tashkent')::date,
+      ((ends_at - interval '1 second') AT TIME ZONE 'Asia/Tashkent')::date,
+      interval '1 day') AS day
+    WHERE master_id = @id AND day::date >= @from::date
     ORDER BY day
     ''', values);
-  List<String> days(bool waiting) => [
-    for (final row in taken)
-      if (row['waiting'] == waiting) row['day'] as String,
-  ];
+  final waiting = await db.rows(
+    'SELECT starts_at, count(*)::int AS count FROM bookings '
+    "WHERE master_id = @id AND status = 'pending' AND NOT holds "
+    'GROUP BY starts_at ORDER BY starts_at',
+    {'id': master},
+  );
+  final time = await MasterTime.load(db, master, now);
+  final (:free, :busy) = time.windows(now, settings);
   return {
     'from': from,
     'to': dayText(settings.lastDay(now)),
@@ -352,8 +431,22 @@ Future<Row> _loadSchedule(Session db, int master, DateTime now) async {
               ],
     ],
     'daysOff': [for (final row in off) row['day'] as String],
-    // Эти дни выходными не сделать: там уже есть записи и заявки.
-    'bookedDays': days(false),
-    'waitingDays': days(true),
+    // Эти дни выходными не сделать: там уже есть принятые записи.
+    'bookedDays': [for (final row in booked) row['day'] as String],
+    // Заявки без ответа. Закрыть это время можно, им подберут другое.
+    'waiting': [
+      for (final row in waiting)
+        if (row['starts_at'] case final DateTime start)
+          {
+            'day': dayText(dayOf(start)),
+            'hour': hourOf(start),
+            'count': row['count'],
+          },
+    ],
+    // Дни, где заняты все окна, на которые ещё можно было записаться.
+    'fullDays': [
+      for (final day in busy.keys)
+        if (!free.containsKey(day)) dayText(day),
+    ],
   };
 }
