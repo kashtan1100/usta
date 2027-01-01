@@ -626,22 +626,26 @@ Future<Row> _loadQueue(Session db, Staff staff, _List list, int? before) async {
       'before': ?before,
     },
   );
-  final counts = await db.row(
-    'SELECT count(*) FILTER (WHERE a.id IS NULL)::int AS "new", '
-    'count(*) FILTER (WHERE a.id = @staff)::int AS mine, '
-    'coalesce(sum((SELECT count(*) FROM support_messages m '
-    'WHERE m.ticket_id = t.id AND m.id > t.staff_read '
-    "AND m.sender = 'user')) FILTER (WHERE a.id = @staff), 0)::int "
-    'AS "mineUnread" '
-    "$_staffFrom WHERE t.state <> 'closed' AND $_notOwn",
-    {'staff': staff.id},
-  );
+  final counts = await supportCounts(db, staff);
   final result = page(rows, (last) => last['cursor'] as int);
   for (final item in result['items'] as List<Row>) {
     item.remove('cursor');
   }
   return {...result, 'counts': counts};
 }
+
+/// Сколько обращений ждёт: ничьих, взятых этим сотрудником, и сколько
+/// сообщений в его обращениях он ещё не читал.
+Future<Row> supportCounts(Session db, Staff staff) async => (await db.row(
+  'SELECT count(*) FILTER (WHERE a.id IS NULL)::int AS "new", '
+  'count(*) FILTER (WHERE a.id = @staff)::int AS mine, '
+  'coalesce(sum((SELECT count(*) FROM support_messages m '
+  'WHERE m.ticket_id = t.id AND m.id > t.staff_read '
+  "AND m.sender = 'user')) FILTER (WHERE a.id = @staff), 0)::int "
+  'AS "mineUnread" '
+  "$_staffFrom WHERE t.state <> 'closed' AND $_notOwn",
+  {'staff': staff.id},
+))!;
 
 Future<Row> _staffTicketOf(Session db, int id) async =>
     await db.row('$_staffTicket WHERE t.id = @id', {'id': id}) ??

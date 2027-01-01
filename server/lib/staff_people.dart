@@ -8,6 +8,7 @@ import 'masters.dart';
 import 'schedule.dart';
 import 'staff.dart';
 import 'staff_bookings.dart';
+import 'support.dart';
 
 /// Люди глазами сотрудника: поиск, карточка, имя, аватар, заметки и сводка.
 ///
@@ -25,11 +26,13 @@ void addStaffPeopleRoutes(Router router, Pool<void> db, Clock clock) {
     });
   });
 
-  /// Сколько чего ждёт сотрудника.
+  /// Сколько чего ждёт сотрудника. `newTickets`: обращения без ответственного,
+  /// `myUnread`: непрочитанное в тех, что он взял.
   router.get('/staff/summary', (Request request) async {
-    await requireStaff(request, db);
-    return json(
-      await db.row(
+    final staff = await requireStaff(request, db);
+    final tickets = await supportCounts(db, staff);
+    return json({
+      ...?await db.row(
         '''
         SELECT
           (SELECT count(*)::int FROM disputes WHERE winner IS NULL)
@@ -45,7 +48,9 @@ void addStaffPeopleRoutes(Router router, Pool<void> db, Clock clock) {
         ''',
         {'now': clock()},
       ),
-    );
+      'newTickets': tickets['new'],
+      'myUnread': tickets['mineUnread'],
+    });
   });
 
   router.get('/staff/users', (Request request) async {

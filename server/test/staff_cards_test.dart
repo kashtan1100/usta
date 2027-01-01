@@ -133,6 +133,7 @@ void main() {
         expect(card['estimates'], hasLength(1));
         expect(card['review']['hidden'], false);
         expect(card['events'], isNotEmpty);
+        expect(card['payments'].single['feeBps'], isA<int>());
         expect(card['payments'].single['canRefund'], {
           'labor': 800000,
           'materials': 150000,
@@ -169,8 +170,15 @@ void main() {
       Future<Row> summary() => w.moderator.ok('GET', '/staff/summary');
       expect(await summary(), {
         'noShows': 0, 'workProblems': 0, 'needHands': 0, //
-        'stuckPayments': 0, 'blocked': 0,
+        'stuckPayments': 0, 'blocked': 0, 'newTickets': 0, 'myUnread': 0,
       });
+      await w.other.ok('POST', '/support/tickets', {
+        'key': 'summary',
+        'side': 'client',
+        'topic': 'app',
+        'text': 'Не открывается',
+      });
+      expect((await summary())['newTickets'], 1);
       final started = await w.accepted();
       final paid = await w.paidWork(day: 6);
       await w.act(w.client, paid, 'work-problem', {'reason': 'Течёт'});

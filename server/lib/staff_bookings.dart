@@ -399,7 +399,8 @@ List<String> _actions(Row row, List<Row> money) {
 ///
 /// `returned…`: сколько вернули или возвращают клиенту. `canRefund`: сколько
 /// ещё можно вернуть вручную, null: сейчас нельзя. `refunds`: возвраты частей
-/// и ушли ли они уже.
+/// и ушли ли они уже. `feeBps`: ставка комиссии этого платежа, по ней
+/// приложение заранее показывает, сколько останется мастеру.
 Future<List<Row>> _payments(Session db, Payments payments, int booking) async {
   final rows = await db.rows(
     '''
@@ -410,7 +411,7 @@ Future<List<Row>> _payments(Session db, Payments payments, int booking) async {
       CASE WHEN p.status IN ('refunding', 'refunded')
         THEN p.materials ELSE p.back_materials END AS "returnedMaterials",
       CASE WHEN p.status IN ('failed', 'refunding', 'refunded') THEN 0
-        ELSE p.kept_fee END AS fee,
+        ELSE p.kept_fee END AS fee, p.fee_bps AS "feeBps",
       p.provider, p.created_at AS "createdAt", p.paid_at AS "paidAt",
       p.settled_at AS "settledAt",
       p.provider = '${TestPayments.testName}' AS "isTest",
