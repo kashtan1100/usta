@@ -19,7 +19,10 @@ double? masterDistance(Master master, LatLng? from) {
 /// верим меньше. Кто не отметил себя на карте, считается не близким
 /// и не далёким.
 ///
-/// Без [from] порядок остаётся как у сервера: по рейтингу.
+/// Кто часто отказывает или на паузе, тот ниже всех остальных
+/// ([Master.listGroup]), как бы близко ни был.
+///
+/// Без [from] порядок остаётся как у сервера: по группам и по рейтингу.
 List<Master> sortNearby(List<Master> masters, LatLng? from) {
   if (from == null) return masters;
   final scores = {
@@ -31,6 +34,8 @@ List<Master> sortNearby(List<Master> masters, LatLng? from) {
       ),
   };
   return [...masters]..sort((a, b) {
+    final group = a.listGroup - b.listGroup;
+    if (group != 0) return group;
     final (first, firstIndex) = scores[a]!;
     final (second, secondIndex) = scores[b]!;
     final order = first.compareTo(second);

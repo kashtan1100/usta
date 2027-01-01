@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import 'bill.dart';
+import 'reliability.dart';
 import 'review.dart';
 import 'schedule.dart';
 import 'travel.dart';
@@ -45,14 +47,30 @@ enum BookingAction {
 
   /// Работа закончена.
   finish,
-  noShow,
+  noShow('no-show'),
 
   /// Мастер не согласен с неявкой.
   dispute,
+
+  /// Назвать цену работы. Клиент так возражает на цену мастера.
+  workOffer('work-offer'),
+
+  /// Мастер согласен на сумму клиента, и она сразу спишется.
+  workAccept('work-accept'),
+
+  /// Заплатить за работу: названную цену или, если её нет, свою сумму.
+  workPay('work-pay'),
+
+  /// Клиент заплатил заранее, а с работой что-то не так.
+  workProblem('work-problem'),
   review;
 
+  const BookingAction([this._path]);
+
+  final String? _path;
+
   /// Имя на сервере и конец адреса.
-  String get path => this == noShow ? 'no-show' : name;
+  String get path => _path ?? name;
 }
 
 /// Спор о неявке. [masterWon] null, пока не решён.
@@ -96,6 +114,8 @@ class Booking {
     this.dispute,
     this.review,
     this.travel,
+    this.bill,
+    this.decline,
   });
 
   final int id;
@@ -154,6 +174,8 @@ class Booking {
   final DateTime? onTimeUntil;
   final DateTime? noShowFrom;
   final DateTime? disputeBy;
+
+  /// null и у законченной работы, пока за неё не заплатили.
   final DateTime? reviewBy;
 
   final Dispute? dispute;
@@ -161,6 +183,12 @@ class Booking {
 
   /// Договор о проезде. null, если зоны у мастера не было.
   final Travel? travel;
+
+  /// Счёт за работу. null, пока мастер не пришёл.
+  final Bill? bill;
+
+  /// Чем для мастера кончится отказ. null, если отказать нельзя.
+  final DeclineResult? decline;
 
   DateTime get day => dayOf(starts);
   String get window => windowLabel(toTashkent(starts).hour);

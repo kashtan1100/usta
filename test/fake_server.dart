@@ -88,6 +88,42 @@ class FakeServer {
   /// Списание за проезд не проходит.
   bool failPayment = false;
 
+  /// Надёжность вошедшего мастера, как в ответе `/me/reliability`.
+  Map<String, dynamic> reliability = {
+    'level': 'ok',
+    'points': 0,
+    'total': 6,
+    'percent': 0,
+    'days': 30,
+    'pausedUntil': null,
+    'nextPauseDays': 3,
+    'next': {'level': 'warning', 'declines': 3},
+    'levels': [
+      {'level': 'warning', 'points': 2, 'percent': 30},
+      {'level': 'lowered', 'points': 3, 'percent': 40},
+      {'level': 'paused', 'points': 5, 'percent': 60},
+    ],
+    'acceptsOf10': 10,
+    'items': <Object>[],
+  };
+
+  /// Заработок вошедшего мастера, как в ответе `/me/earnings`.
+  Map<String, dynamic> earnings = {
+    'earned': {'amount': 0, 'fee': 0, 'payout': 0},
+    'waiting': {'amount': 0, 'fee': 0, 'payout': 0},
+    'feeBps': 100,
+    'canWithdraw': false,
+    'items': <Object>[],
+    'next': null,
+  };
+
+  /// Мастер на паузе: свободных окон нет до этого времени.
+  DateTime? pausedUntil;
+
+  /// Почему новую заявку не принять: `masterPaused` или `unpaidWork`
+  /// и что к этому добавить.
+  ({String error, Map<String, Object> details})? blockBooking;
+
   /// Дорогу до мастера сейчас не узнать.
   bool failTravel = false;
 
@@ -184,6 +220,10 @@ class FakeServer {
       'review': null,
       'turn': status == 'pending' ? 'master' : null,
       'travel': null,
+      'bill': const {'working', 'done'}.contains(status) ? billJson() : null,
+      'declineCost': toMe && status == 'pending' ? 1 : null,
+      'declineLevel': toMe && status == 'pending' ? 'ok' : null,
+      'declinePauseDays': null,
       ...body,
     };
     bookings.add(booking);
@@ -235,6 +275,119 @@ class FakeServer {
               'refundAt': refundAt?.toUtc().toIso8601String(),
             },
     };
+  }
+
+  /// `bill` записи. [offers]: кто и сколько назвал по порядку,
+  /// [payment]: состояние оплаты последней суммы или [amount].
+  static Map<String, dynamic> billJson({
+    List<(String side, int price)> offers = const [],
+    bool accepted = false,
+    String? payment,
+    int? amount,
+    bool toMe = false,
+    bool overdue = false,
+    String? problem,
+  }) {
+    final isOpen = payment == null || payment == 'failed';
+    final last = offers.lastOrNull;
+    final now = DateTime.now().toUtc();
+    String after(int days) => now.add(Duration(days: days)).toIso8601String();
+    final paid = amount ?? last?.$2 ?? 0;
+    final isBack = payment == 'refunding' || payment == 'refunded';
+    final fee = isBack ? 0 : (paid / 100).round();
+    return {
+      'price': last?.$2,
+      'accepted': accepted,
+      'turn': !isOpen || last == null
+          ? null
+          : (last.$1 == 'client' ? 'master' : 'client'),
+      'offers': [
+        for (final (index, (side, price)) in offers.indexed)
+          {
+            'side': side,
+            'price': price,
+            'accepted': accepted && index == offers.length - 1,
+            'at': now.toIso8601String(),
+          },
+      ],
+      'offersLeft': isOpen
+          ? 3 - offers.where((offer) => offer.$1 == 'master').length
+          : 0,
+      'minPrice': isOpen ? 10000 : null,
+      'maxPrice': isOpen ? 100000000 : null,
+      'openUntil': isOpen && last == null ? after(14) : null,
+      'payFrom': isOpen && last?.$1 == 'client' ? after(3) : null,
+      'payBy': isOpen && last?.$1 == 'master' ? after(overdue ? -1 : 3) : null,
+      'overdue': overdue,
+      'payment': payment == null
+          ? null
+          : {
+              'status': payment,
+              'amount': paid,
+              'paidAt': isOpen ? null : now.toIso8601String(),
+              'settledAt': null,
+              'isTest': true,
+              if (toMe) ...{'fee': fee, 'payout': isBack ? 0 : paid - fee},
+            },
+      'problem': problem == null ? null : {'reason': problem, 'winner': null},
+    };
+  }
+
+  /// Оплата работы: цена, согласие, списание и проблема. Возвращает код отказа.
+  String? _work(
+    Map<String, dynamic> booking,
+    String action,
+    Map<String, dynamic> body,
+  ) {
+    final side = booking['side'] as String;
+    final toMe = side == 'master';
+    final old = booking['bill'] as Map<String, dynamic>?;
+    if (old == null) return 'bookingChanged';
+    final offers = [
+      for (final offer in old['offers'] as List)
+        (offer['side'] as String, offer['price'] as int),
+    ];
+    final isDone = booking['status'] == 'done';
+    if (action == 'work-problem') {
+      booking['bill'] = billJson(
+        offers: offers,
+        payment: 'disputed',
+        amount: old['payment']['amount'] as int,
+        problem: body['reason'] as String,
+      );
+      booking['actions'] = [if (!isDone) 'finish'];
+      return null;
+    }
+    final price = body['price'] as int;
+    if (price < 10000 || price > 100000000) return 'workPrice';
+    if (!toMe && body['agreeToPay'] != true) return 'agreeToPayWork';
+    if (action == 'work-offer') {
+      booking['bill'] = billJson(offers: [...offers, (side, price)]);
+      booking['actions'] = [if (!isDone) 'finish', if (toMe) 'work-offer'];
+      return null;
+    }
+    if (offers.isNotEmpty && price != offers.last.$2) return 'priceChanged';
+    final status = failPayment ? 'failed' : (isDone ? 'released' : 'paid');
+    booking['bill'] = billJson(
+      offers: [...offers, if (action == 'work-accept') ('master', price)],
+      accepted: action == 'work-accept',
+      payment: status,
+      amount: price,
+      toMe: toMe,
+    );
+    booking['actions'] = [
+      if (!isDone) 'finish',
+      if (!toMe) ...[
+        if (failPayment) 'work-pay' else isDone ? 'review' : 'work-problem',
+      ],
+    ];
+    if (isDone && !failPayment) {
+      booking['reviewBy'] = DateTime.now()
+          .toUtc()
+          .add(const Duration(days: 14))
+          .toIso8601String();
+    }
+    return null;
   }
 
   /// Ответ в договоре о проезде: цена, согласие или повтор оплаты.
@@ -463,12 +616,13 @@ class FakeServer {
         result = {
           'from': dayText(day(0)),
           'to': dayText(day(60)),
+          'pausedUntil': pausedUntil?.toUtc().toIso8601String(),
           'answerBy': DateTime.now()
               .toUtc()
               .add(const Duration(hours: 1))
               .toIso8601String(),
           'days': [
-            for (var i = 1; i <= 60; i++)
+            for (var i = 1; i <= (pausedUntil == null ? 60 : 0); i++)
               {
                 'day': dayText(day(i)),
                 'hours': [
@@ -630,8 +784,15 @@ class FakeServer {
         }
       case 'GET /me/rating':
         result = {'items': ratingEvents, 'next': null};
+      case 'GET /me/reliability':
+        result = reliability;
+      case 'GET /me/earnings':
+        result = earnings;
       case final path when RegExp(r'^GET /bookings/\d+$').hasMatch(path):
         result = bookings[int.parse(path.split('/').last) - 1];
+      case 'POST /bookings' when blockBooking != null:
+        error = blockBooking!.error;
+        details = blockBooking!.details;
       case 'POST /bookings':
         final start = '${body['day']} ${body['hour']}';
         if (taken.contains(start)) {
@@ -726,6 +887,14 @@ class FakeServer {
           result = booking;
           break;
         }
+        if (action.startsWith('work-')) {
+          error = _work(booking, action, body);
+          if (error == 'workPrice') {
+            details = {'min': 10000, 'max': 100000000};
+          }
+          result = booking;
+          break;
+        }
         if (action == 'arrive' && body['code'] != arrivalCode) {
           error = 'wrongArrivalCode';
           details = {'left': 4};
@@ -764,15 +933,35 @@ class FakeServer {
             'area': null,
           });
         }
+        // Отзыв сервер разрешает только после оплаты работы.
+        final bill = booking['bill'] as Map<String, dynamic>?;
+        final isPaid = bill?['payment']?['status'] == 'paid';
+        if (action == 'finish' && isPaid) {
+          (bill!['payment'] as Map)['status'] = 'released';
+        }
         booking['actions'] = [
-          if (action == 'arrive') 'finish',
-          if (action == 'finish' && !toMe) 'review',
+          if (action == 'arrive') ...['finish', 'work-offer'],
+          if (action == 'finish' && !isPaid) toMe ? 'work-offer' : 'work-pay',
+          if (action == 'finish' && isPaid && !toMe) 'review',
         ];
+        booking.addAll({
+          'declineCost': null,
+          'declineLevel': null,
+          'declinePauseDays': null,
+        });
         switch (action) {
           case 'arrive':
-            booking.addAll({'arrival': 'on_time', 'arrivedAt': now});
+            booking.addAll({
+              'arrival': 'on_time',
+              'arrivedAt': now,
+              'bill': billJson(),
+            });
           case 'finish':
-            booking.addAll({'finishedAt': now, 'reviewBy': now});
+            booking.addAll({
+              'finishedAt': now,
+              'reviewBy': isPaid ? now : null,
+              'bill': bill ?? billJson(),
+            });
           case 'dispute':
             booking['dispute'] = {'reason': body['reason'], 'winner': null};
           case 'review':
@@ -883,6 +1072,9 @@ class FakeServer {
     'noShow': 1,
     'noAnswer': 1,
     'openDisputes': 0,
+    'acceptsOf10': 9,
+    'paused': false,
+    'listGroup': 0,
     'works': [
       for (final (index, work) in master.works.indexed)
         {

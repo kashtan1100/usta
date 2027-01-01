@@ -50,7 +50,7 @@ extension TravelLabels on Translations {
   );
 
   /// Что сейчас с деньгами: заголовок и пояснения.
-  (String, List<String>) paymentText(Booking booking, TravelPayment payment) {
+  (String, List<String>) paymentText(Booking booking, Payment payment) {
     final toMe = booking.toMe;
     final now = DateTime.now();
     final refundUntil = payment.refundUntil;

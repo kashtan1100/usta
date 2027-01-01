@@ -116,7 +116,7 @@ class BookingTravel extends StatelessWidget {
     ];
   }
 
-  Widget _payment(BuildContext context, TravelPayment payment) {
+  Widget _payment(BuildContext context, Payment payment) {
     final t = context.t;
     final (title, hints) = t.paymentText(booking, payment);
     return Column(

@@ -29,7 +29,11 @@ class FreeSlots {
     required this.to,
     required this.days,
     required this._answerBy,
+    this.pausedUntil,
   });
+
+  /// Мастер не берёт новые заявки до этого времени, свободных окон нет.
+  final DateTime? pausedUntil;
 
   /// Первый и последний день, на которые открыта запись.
   final DateTime from;

@@ -38,6 +38,7 @@ class RatingEvent {
     this.disputed = false,
     this.masterWon,
     this.delta,
+    this.multiplier,
   });
 
   final int bookingId;
@@ -63,4 +64,8 @@ class RatingEvent {
 
   /// На сколько рейтинг из-за этого выше или ниже.
   final double? delta;
+
+  /// Во сколько раз отзыв весит больше или меньше обычного: зависит от суммы
+  /// заказа. null у остальных событий.
+  final double? multiplier;
 }

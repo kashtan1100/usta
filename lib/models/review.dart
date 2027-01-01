@@ -17,6 +17,8 @@ class Review {
     this.tags = const [],
     this.photos = const [],
     this.at,
+    this.isPaid = false,
+    this.isLarge = false,
   });
 
   /// null: отзыв самого пользователя, подпись «Вы».
@@ -33,4 +35,10 @@ class Review {
 
   /// Когда оставили. null у отзыва, который ещё не отправили.
   final DateTime? at;
+
+  /// Работу оплатили через Usta. У старых отзывов false.
+  final bool isPaid;
+
+  /// Крупный заказ. Точную сумму сервер не отдаёт.
+  final bool isLarge;
 }

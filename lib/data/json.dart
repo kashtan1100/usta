@@ -1,12 +1,15 @@
 import 'package:latlong2/latlong.dart';
 
 import '../models/account.dart';
+import '../models/bill.dart';
 import '../models/booking.dart';
 import '../models/chat.dart';
+import '../models/earnings.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/place.dart';
 import '../models/rating.dart';
+import '../models/reliability.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
 import '../models/trade.dart';
@@ -17,7 +20,8 @@ import '../models/work.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
 /// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
-/// `places.dart`, `schedule.dart`, `zones.dart`, `travel.dart` и `chats.dart`.
+/// `places.dart`, `schedule.dart`, `zones.dart`, `travel.dart`, `chats.dart`,
+/// `work_pay.dart`, `payments.dart`, `reliability.dart` и `earnings.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -58,6 +62,9 @@ Master masterFromJson(Json json) {
     freeThisWeek: json['freeThisWeek'] as bool,
     point: _point(json['point']),
     zone: zoneFromJson(json),
+    isPaused: json['paused'] as bool? ?? false,
+    acceptsOf10: json['acceptsOf10'] as int?,
+    listGroup: json['listGroup'] as int? ?? 0,
   );
 }
 
@@ -168,22 +175,28 @@ Json workToJson(Work work) => {
   'done': work.done,
 };
 
+/// Запись с незнакомым статусом (сервер новее приложения) пропускаем,
+/// остальные показываем.
 List<Booking> bookingsFromJson(dynamic json) => [
-  for (final item in json as List) bookingFromJson(item as Json),
+  for (final item in json as List)
+    if (_status(item) != null) bookingFromJson(item as Json),
 ];
+
+BookingStatus? _status(dynamic json) => json['status'] == 'no_show'
+    ? BookingStatus.noShow
+    : BookingStatus.values.asNameMap()[json['status']];
 
 Booking bookingFromJson(Json json) {
   final work = json['work'] as Json?;
   final dispute = json['dispute'] as Json?;
   final review = json['review'] as Json?;
   final travel = json['travel'] as Json?;
+  final bill = json['bill'] as Json?;
   final toMe = json['side'] == 'master';
   return Booking(
     id: json['id'] as int,
     toMe: toMe,
-    status: json['status'] == 'no_show'
-        ? BookingStatus.noShow
-        : BookingStatus.values.byName(json['status'] as String),
+    status: _status(json)!,
     autoAccepted: json['autoAccepted'] as bool,
     starts: DateTime.parse(json['startsAt'] as String),
     ends: DateTime.parse(json['endsAt'] as String),
@@ -223,6 +236,14 @@ Booking bookingFromJson(Json json) {
           ),
     review: review == null ? null : reviewFromJson(review, isMine: !toMe),
     travel: travel == null ? null : _travel(travel),
+    bill: bill == null ? null : _bill(bill),
+    decline: json['declineCost'] == null
+        ? null
+        : DeclineResult(
+            cost: (json['declineCost'] as num).toDouble(),
+            level: _level(json['declineLevel']),
+            pauseDays: json['declinePauseDays'] as int?,
+          ),
   );
 }
 
@@ -257,18 +278,136 @@ Travel _travel(Json json) => Travel(
 );
 
 /// Незнакомое состояние (сервер новее приложения) не показываем.
-TravelPayment? _payment(Json? json) {
+Payment? _payment(Json? json) {
   final status = PaymentStatus.values.asNameMap()[json?['status']];
   return json == null || status == null
       ? null
-      : TravelPayment(
+      : Payment(
           status: status,
           amount: json['amount'] as int,
           isTest: json['isTest'] as bool,
+          fee: json['fee'] as int?,
+          payout: json['payout'] as int?,
+          paidAt: _time(json['paidAt']),
           refundUntil: _time(json['refundUntil']),
           refundAt: _time(json['refundAt']),
         );
 }
+
+Bill _bill(Json json) {
+  final problem = json['problem'] as Json?;
+  final offers = [
+    for (final offer in json['offers'] as List)
+      BillOffer(
+        byMaster: offer['side'] == 'master',
+        price: offer['price'] as int,
+        accepted: offer['accepted'] as bool,
+        at: _time(offer['at'])!,
+      ),
+  ];
+  return Bill(
+    price: json['price'] as int?,
+    accepted: json['accepted'] as bool,
+    byMaster: offers.lastOrNull?.byMaster,
+    masterTurn: switch (json['turn']) {
+      'master' => true,
+      'client' => false,
+      _ => null,
+    },
+    offers: offers,
+    offersLeft: json['offersLeft'] as int,
+    minPrice: json['minPrice'] as int?,
+    maxPrice: json['maxPrice'] as int?,
+    openUntil: _time(json['openUntil']),
+    payFrom: _time(json['payFrom']),
+    payBy: _time(json['payBy']),
+    isOverdue: json['overdue'] as bool,
+    payment: _payment(json['payment'] as Json?),
+    problem: problem == null
+        ? null
+        : WorkProblem(
+            reason: problem['reason'] as String,
+            masterWon: _masterWon(problem['winner']),
+          ),
+  );
+}
+
+/// Незнакомый уровень (сервер новее приложения) ничего не меняет.
+ReliabilityLevel _level(dynamic name) =>
+    ReliabilityLevel.values.asNameMap()[name] ?? ReliabilityLevel.ok;
+
+Reliability reliabilityFromJson(Json json) {
+  final next = json['next'] as Json?;
+  const kinds = {
+    'declined': ReliabilityKind.declined,
+    'declined_far': ReliabilityKind.declinedFar,
+    'silent': ReliabilityKind.silent,
+    'no_show': ReliabilityKind.noShow,
+  };
+  return Reliability(
+    level: _level(json['level']),
+    points: (json['points'] as num).toDouble(),
+    total: json['total'] as int,
+    percent: json['percent'] as int,
+    days: json['days'] as int,
+    nextPauseDays: json['nextPauseDays'] as int,
+    pausedUntil: _time(json['pausedUntil']),
+    nextLevel: next == null ? null : _level(next['level']),
+    declinesLeft: next?['declines'] as int?,
+    levels: [
+      for (final limit in json['levels'] as List)
+        LevelLimit(
+          level: _level(limit['level']),
+          points: (limit['points'] as num).toDouble(),
+          percent: limit['percent'] as int,
+        ),
+    ],
+    acceptsOf10: json['acceptsOf10'] as int?,
+    events: [
+      for (final item in json['items'] as List)
+        // Незнакомое событие показать нечем.
+        if (kinds[item['kind']] case final kind?)
+          ReliabilityEvent(
+            bookingId: item['bookingId'] as int,
+            kind: kind,
+            points: (item['points'] as num).toDouble(),
+            counted: item['counted'] as bool,
+            sameClient: item['reason'] == 'sameClient',
+            at: _time(item['at'])!,
+            starts: _time(item['startsAt'])!,
+            clientName: item['clientName'] as String,
+            task: item['task'] as String,
+          ),
+    ],
+  );
+}
+
+Earnings earningsFromJson(Json json) {
+  MoneySum sum(String key) {
+    final sum = json[key] as Json;
+    return MoneySum(
+      amount: sum['amount'] as int,
+      fee: sum['fee'] as int,
+      payout: sum['payout'] as int,
+    );
+  }
+
+  return Earnings(
+    earned: sum('earned'),
+    waiting: sum('waiting'),
+    feeBps: json['feeBps'] as int,
+    canWithdraw: json['canWithdraw'] as bool,
+  );
+}
+
+EarningItem earningItemFromJson(Json json) => EarningItem(
+  bookingId: json['bookingId'] as int,
+  starts: _time(json['startsAt'])!,
+  clientName: json['clientName'] as String,
+  task: json['task'] as String,
+  travel: _payment(json['travel'] as Json?),
+  work: _payment(json['work'] as Json?),
+);
 
 BookingMonth bookingMonthFromJson(Json json) => BookingMonth(
   items: bookingsFromJson(json['items']),
@@ -287,6 +426,7 @@ RatingEvent ratingEventFromJson(Json json) => RatingEvent(
   disputed: json['disputed'] as bool,
   masterWon: _masterWon(json['winner']),
   delta: (json['delta'] as num?)?.toDouble(),
+  multiplier: (json['multiplier'] as num?)?.toDouble(),
 );
 
 bool? _masterWon(dynamic winner) => winner == null ? null : winner == 'master';
@@ -298,6 +438,7 @@ FreeSlots freeSlotsFromJson(Json json) => FreeSlots(
   from: _day(json['from']),
   to: _day(json['to']),
   answerBy: DateTime.parse(json['answerBy'] as String),
+  pausedUntil: _time(json['pausedUntil']),
   days: {
     for (final day in json['days'] as List)
       _day(day['day']): (day['hours'] as List).cast<int>(),
@@ -343,6 +484,8 @@ Review reviewFromJson(Json json, {bool isMine = false}) {
     tags: [for (final tag in _strings(json['tags'])) ?tags[tag]],
     photos: _strings(json['photos']),
     at: _time(json['at']),
+    isPaid: json['paid'] as bool? ?? false,
+    isLarge: json['large'] as bool? ?? false,
   );
 }
 

@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import 'booking_labels.dart';
 import 'formats.dart';
 import 'translations.dart';
 
@@ -12,8 +13,11 @@ extension ErrorLabels on Translations {
     }
     final left = error.left;
     if (left != null) return this('error.${error.code}', {'count': left});
+    if (error case ApiException(code: 'masterPaused', :final until?)) {
+      return this('error.masterPausedUntil', {'time': deadline(until)});
+    }
     if (error case ApiException(
-      code: 'travelPrice',
+      code: 'travelPrice' || 'workPrice',
       :final min?,
       :final max?,
     )) {

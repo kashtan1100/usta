@@ -387,7 +387,12 @@ class _OrderScreenState extends State<OrderScreen> {
               ? AppEmpty(
                   icon: AppIcons.calendar,
                   title: t('order.noSlots'),
-                  hint: t('order.noSlotsHint'),
+                  hint: switch (slots.pausedUntil) {
+                    null => t('order.noSlotsHint'),
+                    final until => t('error.masterPausedUntil', {
+                      'time': t.deadline(until),
+                    }),
+                  },
                 )
               : error == null
               ? AppLoading(label: t('common.loading'))

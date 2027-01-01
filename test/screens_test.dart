@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
+import 'package:usta/data/bookings.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
+import 'package:usta/models/booking.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/models/trade.dart';
@@ -546,6 +550,13 @@ void main() {
           BookingScreen,
         );
         await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        // Экрана оплаты работы ещё нет, а отзыв открывает только она.
+        expect(find.text('Оставить отзыв'), findsNothing);
+        final done = bookings.list!.firstWhere(
+          (booking) => booking.can(BookingAction.workPay),
+        );
+        unawaited(bookings.workPay(done, 200000));
         await tester.pumpAndSettle();
         await open(find.text('Оставить отзыв'), ReviewScreen);
         await open(find.text('Отправить отзыв'), ReviewScreen);

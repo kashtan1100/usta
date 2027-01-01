@@ -169,6 +169,30 @@ class Bookings extends ChangeNotifier {
   Future<Booking> dispute(Booking booking, String reason) =>
       _act(booking, BookingAction.dispute, {'reason': reason});
 
+  /// Называет цену работы. Клиент так возражает на цену мастера и этим же
+  /// соглашается на списание, если мастер её примет: экран обязан это сказать.
+  Future<Booking> workOffer(Booking booking, int price) => _act(
+    booking,
+    BookingAction.workOffer,
+    {'price': price, if (!booking.toMe) 'agreeToPay': true},
+  );
+
+  /// Мастер согласен на сумму клиента, и она сразу спишется.
+  Future<Booking> workAccept(Booking booking) =>
+      _act(booking, BookingAction.workAccept, {'price': booking.bill?.price});
+
+  /// Платит за работу ровно [price]: человек видел эту сумму и согласился.
+  /// Не прошло: ответ обычный, а `bill.payment` в состоянии failed.
+  Future<Booking> workPay(Booking booking, int price) => _act(
+    booking,
+    BookingAction.workPay,
+    {'price': price, 'agreeToPay': true},
+  );
+
+  /// Деньги ещё ждут, а с работой что-то не так.
+  Future<Booking> workProblem(Booking booking, String reason) =>
+      _act(booking, BookingAction.workProblem, {'reason': reason});
+
   Future<Booking> review(Booking booking, Review review) =>
       _act(booking, BookingAction.review, reviewToJson(review));
 
@@ -178,8 +202,10 @@ class Bookings extends ChangeNotifier {
     Map<String, Object?>? body,
   ]) async {
     final changed = await _send('/bookings/${booking.id}/${action.path}', body);
-    // От этого меняется рейтинг: в каталоге, на странице и в кабинете.
+    // От этого меняется рейтинг или место в каталоге, на странице
+    // и в кабинете.
     if (const {
+      BookingAction.decline,
       BookingAction.arrive,
       BookingAction.finish,
       BookingAction.noShow,

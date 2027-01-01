@@ -63,6 +63,17 @@ void main() {
   /// Календарь открывается на месяце с первым свободным днём.
   Future<void> pickDay(WidgetTester tester, int days) => tap(tester, day(days));
 
+  testWidgets('заявка: мастер на паузе', (tester) async {
+    server.pausedUntil = DateTime.now().add(const Duration(days: 3));
+    await start(tester);
+    await tap(tester, find.text('Жасур'));
+    await tap(tester, find.text('Позвать мастера'));
+    expect(
+      find.textContaining('Мастер сейчас не берёт новые заявки'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('заявка: проверка полей', (tester) async {
     await start(tester);
     await tap(tester, find.text('Жасур'));

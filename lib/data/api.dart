@@ -9,7 +9,15 @@ Api api = Api();
 
 /// Отказ сервера или обрыв связи. Текст: `t.error(...)`.
 class ApiException implements Exception {
-  const ApiException(this.code, {this.wait, this.left, this.min, this.max});
+  const ApiException(
+    this.code, {
+    this.wait,
+    this.left,
+    this.min,
+    this.max,
+    this.until,
+    this.bookingId,
+  });
 
   /// До сервера не достучались.
   static const offline = 'offline';
@@ -28,6 +36,12 @@ class ApiException implements Exception {
   /// Пределы, если число не подошло.
   final int? min;
   final int? max;
+
+  /// До какого времени нельзя: `masterPaused`.
+  final DateTime? until;
+
+  /// Какая запись мешает: `unpaidWork`.
+  final int? bookingId;
 
   @override
   String toString() => 'ApiException($code)';
@@ -94,6 +108,8 @@ class Api {
         left: _int(json['left']),
         min: _int(json['min']),
         max: _int(json['max']),
+        until: DateTime.tryParse('${json['until']}'),
+        bookingId: _int(json['bookingId']),
       );
     }
     throw const ApiException(ApiException.server);

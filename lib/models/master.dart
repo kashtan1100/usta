@@ -30,6 +30,9 @@ class Master {
     this.experience,
     this.point,
     this.zone = const TravelZone(),
+    this.isPaused = false,
+    this.acceptsOf10,
+    this.listGroup = 0,
   });
 
   final int id;
@@ -75,6 +78,16 @@ class Master {
 
   /// Куда ездит. Пустая: куда угодно.
   final TravelZone zone;
+
+  /// Новых заявок сейчас не берёт: записаться нельзя.
+  final bool isPaused;
+
+  /// Сколько из 10 заявок принимает. null, пока заявок мало.
+  final int? acceptsOf10;
+
+  /// Место в списках: сначала вся группа 0, потом 1 и 2. Решает сервер,
+  /// внутри группы можно сортировать как угодно.
+  final int listGroup;
 
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);

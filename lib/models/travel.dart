@@ -1,4 +1,7 @@
+import 'payment.dart';
 import 'travel_zone.dart';
+
+export 'payment.dart';
 
 /// Дорога до адреса ещё до заявки: `GET /masters/<id>/travel`.
 class TravelQuote {
@@ -68,7 +71,7 @@ class Travel {
   final bool chargeOnAccept;
 
   /// Последняя попытка оплаты.
-  final TravelPayment? payment;
+  final Payment? payment;
 
   /// Цена, на которую можно согласиться. null: её ещё не назвали.
   int? get openPrice => agreed ? null : price;
@@ -84,44 +87,4 @@ class TravelOffer {
   final bool byMaster;
   final int price;
   final DateTime at;
-}
-
-enum PaymentStatus {
-  /// Списываем, ответа ещё нет.
-  charging,
-  failed,
-  paid,
-
-  /// Судьбу денег решит спор о неявке.
-  disputed,
-
-  /// Плата мастера.
-  released,
-  refunding,
-  refunded,
-}
-
-class TravelPayment {
-  const TravelPayment({
-    required this.status,
-    required this.amount,
-    required this.isTest,
-    this.refundUntil,
-    this.refundAt,
-  });
-
-  final PaymentStatus status;
-  final int amount;
-
-  /// Денег на самом деле не списали.
-  final bool isTest;
-
-  /// До этого времени отмена вернёт деньги.
-  final DateTime? refundUntil;
-
-  /// Неявку отметили: тогда вернём сами, если мастер не откроет спор.
-  final DateTime? refundAt;
-
-  /// Вернёт ли деньги отмена прямо сейчас.
-  bool isRefundable(DateTime now) => refundUntil?.isAfter(now) ?? false;
 }
