@@ -8,6 +8,7 @@ import '../models/estimate.dart';
 import '../models/nearby.dart';
 import '../models/master.dart';
 import '../models/review.dart';
+import '../models/schedule.dart';
 import '../models/work.dart';
 import 'api.dart';
 import 'catalog.dart';
@@ -118,6 +119,9 @@ class Bookings extends ChangeNotifier {
     LatLng? point,
     List<String> photos = const [],
     Work? work,
+
+    /// Когда ещё удобно, кроме главного времени.
+    Iterable<(DateTime, int)> spares = const [],
   }) => _send('/bookings', {
     'masterId': master.id,
     'workId': work?.id,
@@ -127,6 +131,7 @@ class Bookings extends ChangeNotifier {
     'address': address,
     ...pointToJson(point),
     'photos': photos,
+    if (spares.isNotEmpty) 'spare': _windowsJson(spares),
   });
 
   /// Соглашается на то, что в [booking] видел человек. Если цену за это время
@@ -137,7 +142,7 @@ class Bookings extends ChangeNotifier {
     final price = booking.travel?.openPrice;
     return _act(booking, BookingAction.accept, {
       'price': ?price,
-      ...?_visitJson(visit),
+      ...?_visitJson(booking, visit),
     });
   }
 
@@ -149,7 +154,7 @@ class Bookings extends ChangeNotifier {
       _act(booking, BookingAction.offer, {
         'price': price,
         if (!booking.toMe) 'agreeToPay': true,
-        ...?_visitJson(visit),
+        ...?_visitJson(booking, visit),
       });
 
   /// Мастер предлагает другое время, на выбор.
@@ -177,8 +182,34 @@ class Bookings extends ChangeNotifier {
     {'day': dayText(day), 'hour': hour, ..._agreedPrice(booking)},
   );
 
-  static Json? _visitJson(VisitTime? visit) =>
-      visit == null ? null : visitTimeToJson(visit);
+  /// Клиент меняет запасные времена: [times] заменяют весь список.
+  Future<Booking> setSpares(Booking booking, Iterable<(DateTime, int)> times) =>
+      _act(booking, BookingAction.spare, {'times': _windowsJson(times)});
+
+  /// Мастер ставит запись на запасное время клиента. Если цену за проезд
+  /// клиент назвал сам, мастер этим же с ней соглашается, и она спишется.
+  Future<Booking> shift(Booking booking, VisitTime visit) =>
+      _act(booking, BookingAction.shift, {
+        'day': dayText(visit.day),
+        ...visitTimeToJson(visit),
+        'price': ?booking.clientPrice,
+      });
+
+  static List<Json> _windowsJson(Iterable<(DateTime, int)> windows) => [
+    for (final (day, hour) in windows) {'day': dayText(day), 'hour': hour},
+  ];
+
+  /// День нужен, только если мастер берёт запасное время клиента.
+  static Json? _visitJson(Booking booking, VisitTime? visit) => visit == null
+      ? null
+      : {
+          if (!windowStart(
+            visit.day,
+            visit.hours.first,
+          ).isAtSameMomentAs(booking.starts))
+            'day': dayText(visit.day),
+          ...visitTimeToJson(visit),
+        };
 
   static Map<String, Object> _agreedPrice(Booking booking) =>
       switch (booking.agreedPrice) {

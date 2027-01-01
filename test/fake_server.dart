@@ -101,6 +101,9 @@ class FakeServer {
   /// Сколько заявок уйдёт в перенос, когда сохранят расписание.
   int moved = 0;
 
+  /// Сколько запасных времён можно отметить.
+  int spareMax = 10;
+
   /// Зона вошедшего мастера.
   Map<String, dynamic> zones = {
     'zones': <Object>[],
@@ -260,6 +263,7 @@ class FakeServer {
           actions ??
           [
             if (!toMe && (isAccepted || status == 'pending')) 'cancel',
+            if (!toMe && status == 'pending') 'spare',
             if (!toMe && status == 'done') 'review',
             if (toMe && status == 'pending') ...['accept', 'decline'],
           ],
@@ -289,11 +293,85 @@ class FakeServer {
       'arriveAt': null,
       'rivals': 0,
       'move': null,
+      'spares': <Object>[],
+      'wantedAt': null,
+      'movedFrom': null,
+      'shiftUntil': null,
       'phone': isAccepted || status == 'working' ? '901112233' : null,
       ...body,
     };
     bookings.add(booking);
     return booking;
+  }
+
+  /// Запасные времена клиента: день от сегодня и час. Занятые в [taken]
+  /// видны занятыми, первое свободное ближайшее.
+  List<Map<String, dynamic>> sparesJson(List<(int, int)> times) =>
+      _spares([for (final (days, hour) in times) windowStart(day(days), hour)]);
+
+  List<Map<String, dynamic>> _spares(List<DateTime> times) {
+    bool isFree(DateTime time) =>
+        !taken.contains('${dayText(dayOf(time))} ${toTashkent(time).hour}');
+    final best = times.where(isFree).firstOrNull;
+    return [
+      for (final time in times)
+        {
+          'startsAt': time.toIso8601String(),
+          'endsAt': time.add(const Duration(hours: 3)).toIso8601String(),
+          'free': isFree(time),
+          'best': time == best,
+        },
+    ];
+  }
+
+  static List<DateTime> _spareTimes(Map<String, dynamic> booking) => [
+    for (final spare in booking['spares'] as List)
+      DateTime.parse(spare['startsAt'] as String),
+  ];
+
+  static DateTime _windowOf(dynamic json) => windowStart(
+    DateTime.parse('${json['day']}T00:00:00Z'),
+    (json['hour'] ?? json['hours'][0]) as int,
+  );
+
+  /// Мастер ставит запись на запасное время. Возвращает код отказа.
+  String? _takeSpare(Map<String, dynamic> booking, Map<String, dynamic> body) {
+    final start = _windowOf(body);
+    final others = _spareTimes(booking);
+    if (!others.remove(start)) return 'spareGone';
+    if (taken.contains('${body['day']} ${body['hours'][0]}')) {
+      booking['spares'] = _spares([...others, start]);
+      return 'slotTaken';
+    }
+    final old = DateTime.parse('${booking['startsAt']}');
+    booking.addAll({
+      ..._visitJson(body),
+      'windowEndsAt': start.add(const Duration(hours: 3)).toIso8601String(),
+      'wantedAt': booking['wantedAt'] ?? old.toIso8601String(),
+      'spares': _spares([old, ...others]),
+    });
+    return null;
+  }
+
+  /// Мастер переносит на запасное время: из переноса или принятую.
+  String? _shift(Map<String, dynamic> booking, Map<String, dynamic> body) {
+    final old = booking['startsAt'];
+    final wasAccepted = booking['status'] == 'accepted';
+    final error = _takeSpare(booking, body);
+    if (error != null) return error;
+    booking.addAll({
+      'status': 'accepted',
+      'turn': null,
+      'move': null,
+      'spares': <Object>[],
+      if (wasAccepted) 'movedFrom': old,
+      'shiftUntil': null,
+      'actions': <String>[],
+      'address': 'Чиланзар, дом 12',
+      'point': exactPoint,
+      'area': null,
+    });
+    return null;
   }
 
   /// Заявка, которой подбирают другое время: её окно отдали другому.
@@ -333,6 +411,7 @@ class FakeServer {
                 'cancel',
                 if (options.any((option) => option.$3)) 'take',
                 'choose',
+                'spare',
               ],
         'move': {
           'reason': reason,
@@ -1135,6 +1214,7 @@ class FakeServer {
               .toIso8601String(),
           'days': _windows(taken: false),
           'busy': _windows(taken: true),
+          'spareMax': spareMax,
           'wanted': [
             for (final MapEntry(key: window, value: count) in wanted.entries)
               {
@@ -1346,6 +1426,10 @@ class FakeServer {
             'address': body['address'],
             'point': _point(body),
             'photos': body['photos'],
+            'spares': _spares([
+              for (final time in body['spare'] as List? ?? const [])
+                _windowOf(time),
+            ]),
             'work': work,
             if (travel['negotiable'] == true)
               'travel': travelJson(level: travel['level'] as String),
@@ -1415,7 +1499,23 @@ class FakeServer {
         final booking = bookings[int.parse(id) - 1];
         bodies.add(body);
         final isDeal = booking['travel']?['negotiable'] == true;
-        if (action == 'accept' && body['hours'] != null) {
+        if (action == 'spare') {
+          final times = [
+            for (final time in body['times'] as List) _windowOf(time),
+          ];
+          booking['spares'] = _spares(times);
+          result = booking;
+          break;
+        }
+        if (action == 'shift') {
+          error = _shift(booking, body);
+          result = booking;
+          break;
+        }
+        if (body['hours'] != null && body['day'] != null) {
+          error = _takeSpare(booking, body);
+          if (error != null) break;
+        } else if (action == 'accept' && body['hours'] != null) {
           final visit = _visitJson({
             ...body,
             'day': dayText(dayOf(DateTime.parse('${booking['startsAt']}'))),

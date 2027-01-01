@@ -9,6 +9,7 @@ import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
 import 'booking_answer.dart';
 import 'master_avatar.dart';
+import 'spare_times.dart';
 
 /// Запись в списке. Если она ждёт моего ответа, сразу видны кнопки, у новой
 /// заявки мастера ещё сколько ехать, у законченной оценка.
@@ -67,7 +68,18 @@ class BookingCard extends StatelessWidget {
               t('move.rivals', {'count': booking.rivals}),
               style: context.text.captionStrong,
             ),
-          if (booking.isMoving && booking.needsAnswer)
+          if (booking.isWaiting &&
+              booking.toMe &&
+              booking.freeSpares.isNotEmpty)
+            Text(
+              t('spare.count', {'count': booking.freeSpares.length}),
+              style: context.text.caption,
+            ),
+          if (booking.isMoving &&
+              booking.can(BookingAction.shift) &&
+              !booking.isDeal)
+            SpareShift(booking, compact: true)
+          else if (booking.isMoving && booking.needsAnswer)
             // Вариантов может быть несколько: они на экране записи.
             AppButton(
               label: t(booking.toMe ? 'move.addTitle' : 'move.choose'),

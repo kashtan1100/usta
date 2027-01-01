@@ -228,7 +228,11 @@
     "slotHeld": "Hozir bu vaqt uçun boşqa mijoz tölayapti. Birozdan keyin urining yoki boşqasini tanlang",
     "optionTaken": "Bu vaqt hozirgina band qilindi. Yana {count, plural, other {# ta variant}} qoldi",
     "optionsTaken": "Bu vaqt hozirgina band qilindi, boşqa variant qolmadi. Özingiz vaqt tanlang",
-    "movesLimit": "Endi vaqt taklif qilib bölmaydi: mijoz özi tanlaydi"
+    "movesLimit": "Endi vaqt taklif qilib bölmaydi: mijoz özi tanlaydi",
+    "spareTaken": "Qulay vaqtlardan biri band bölib qoldi. Röyxatni tekşiring",
+    "spareGone": "Bu vaqt mijozga endi töğri kelmaydi yoki band bölgan. Boşqasini tanlang",
+    "shiftUsed": "Bu yozuvni köçirgansiz, ikkinçi marta mumkin emas",
+    "shiftLate": "Yozuvgaça oz vaqt qoldi, endi köçirib bölmaydi"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -864,6 +868,34 @@
     "noteOwn": "Bu vaqtda usta kela olmaydi. {time} gaça boşqasini tanlang",
     "expiredMine": "Boşqa vaqt öz vaqtida tanlanmadi va buyurtma yopildi",
     "expiredToMe": "Mijoz boşqa vaqtni öz vaqtida tanlamadi va buyurtma yopildi"
+  },
+  "spare": {
+    "can": "Boşqa vaqt ham bölaveradi",
+    "canHint": "Ixtiyoriy. Usta band bölsa, sizni darrov özingizga qulay boşqa vaqtga yozadi",
+    "hint": "Yana qaçon qulayligini belgilang. Usta qayta söramasdan şu vaqtlardan istalganini olişi mumkin. Buyurtmaga javob kelmaguniça röyxatni özgartirsa böladi",
+    "mine": "Sizga boşqa vaqt ham qulay",
+    "toMe": "Mijozga boşqa vaqt ham qulay",
+    "add": "Vaqtni belgilaş",
+    "edit": "Röyxatni özgartiriş",
+    "full": "{count} ta vaqt belgilandi, boşqa qöşib bölmaydi",
+    "saved": "Saqlandi. Usta yangi röyxatni köradi",
+    "count": "Mijozga yana {count} ta vaqt qulay",
+    "mayShift": "Usta yozuvni bir marta şu vaqtga köçirişi mumkin. Töğri kelmasa, oqibatsiz rad etasiz",
+    "pick": "Qaysi vaqtni olasiz",
+    "isMain": "Mijoz avval şu vaqtni tanlagan",
+    "shiftHint": "Buni özi belgilagan, qayta söraş şart emas",
+    "shiftTo": "Köçiriş: {time}",
+    "exact": "Soatlarni aniqlaş",
+    "shift": "Yozuvni köçiriş",
+    "shiftWarn": "Faqat bir marta köçiriş mumkin. Mijoz yangi vaqtni darrov köradi va rad etişi mumkin: bu sizning rad etişingiz hisoblanadi",
+    "shifted": "Tayyor, mijoz yangi vaqtga yozildi",
+    "acceptedMine": "Usta keladigan vaqt: {to}. Siz {from} sörab, bu vaqt ham qulayligini belgilagansiz",
+    "acceptedToMe": "Mijoz avval söragan vaqt: {from}",
+    "isMoved": "Yangi vaqt",
+    "movedMine": "Usta yozuvni köçirdi. Avval: {from}. Endi: {to}",
+    "movedToMe": "Siz yozuvni köçirdingiz. Avval: {from}",
+    "movedHint": "Töğri kelmaydimi? Yozuvni boşlanişidan oldin bekor qiling: bu sizga ta’sir qilmaydi",
+    "cancelledToMe": "Siz köçirganingizdan keyin mijoz yozuvni bekor qildi"
   },
   "visit": {
     "title": "Buyurtmani qabul qiliş",

@@ -15,6 +15,7 @@ import 'package:usta/l10n/booking_labels.dart';
 import 'package:usta/l10n/travel_labels.dart';
 import 'package:usta/l10n/formats.dart';
 import 'package:usta/l10n/translations.dart';
+import 'package:usta/models/booking.dart';
 import 'package:usta/models/chat.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/schedule.dart';
@@ -36,6 +37,7 @@ import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
 import 'package:usta/screens/move/moves_screen.dart';
 import 'package:usta/screens/move/pick_time_screen.dart';
+import 'package:usta/screens/move/spare_times_screen.dart';
 import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/place/place_screen.dart';
 import 'package:usta/screens/place/places_screen.dart';
@@ -402,6 +404,39 @@ void main() {
             'suggestedPrice': 500000,
             'canPay': true,
           };
+          // Запасные времена: что видят оба и во что они превращаются.
+          for (final toMe in [true, false]) {
+            final spares = {
+              'spares': server.sparesJson([(2, 9), (3, 15)]),
+            };
+            final old = FakeServer.day(1).toIso8601String();
+            server
+              ..addBooking(toMe: toMe, body: spares)
+              ..addMoving(
+                toMe: toMe,
+                turn: 'master',
+                body: {
+                  ...spares,
+                  if (toMe) 'actions': ['decline', 'propose', 'shift'],
+                },
+              )
+              ..addBooking(
+                toMe: toMe,
+                status: 'accepted',
+                actions: [toMe ? 'shift' : 'cancel'],
+                body: {...spares, 'wantedAt': old},
+              )
+              ..addBooking(
+                toMe: toMe,
+                status: 'accepted',
+                body: {'movedFrom': old},
+              )
+              ..addBooking(
+                toMe: toMe,
+                status: 'cancelled',
+                body: {'movedFrom': old},
+              );
+          }
           server
             ..addClientChats()
             // Кнопки и ползунки зоны, она же на странице мастера.
@@ -508,6 +543,9 @@ void main() {
             const MovesScreen(),
             for (final booking in items)
               if (booking.isMoving) PickTimeScreen(booking),
+            for (final booking in items)
+              if (booking.can(BookingAction.spare) && booking.spares.isNotEmpty)
+                SpareTimesScreen.booking(booking),
           ]) {
             navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
             await tester.pumpAndSettle();

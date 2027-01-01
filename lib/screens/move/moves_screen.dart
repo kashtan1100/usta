@@ -9,6 +9,7 @@ import '../../widgets/booking_answer.dart';
 import '../../widgets/booking_card.dart';
 import '../../widgets/live_bookings.dart';
 import '../../widgets/master_avatar.dart';
+import '../../widgets/spare_times.dart';
 import '../booking/booking_screen.dart';
 import 'move_offer.dart';
 
@@ -126,6 +127,7 @@ class _ClientCard extends StatelessWidget {
             ),
           ),
           if (note != null) Text(note, style: context.text.caption),
+          if (booking.can(BookingAction.shift)) SpareShift(booking),
           MoveOffer(booking),
           BookingAnswer(booking),
         ],

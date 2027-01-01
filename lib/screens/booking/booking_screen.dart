@@ -12,10 +12,12 @@ import '../../models/master.dart';
 import '../../models/schedule.dart';
 import '../../models/travel.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/accept_form.dart';
 import '../../widgets/booking_answer.dart';
 import '../../widgets/live_bookings.dart';
 import '../../widgets/master_avatar.dart';
 import '../../widgets/review_card.dart';
+import '../../widgets/spare_times.dart';
 import '../../widgets/work_row.dart';
 import '../call/call_screen.dart';
 import '../chat/chat_screen.dart';
@@ -24,6 +26,7 @@ import '../master/master_screen.dart';
 import '../move/move_choice.dart';
 import '../move/move_offer.dart';
 import '../move/pick_time_screen.dart';
+import '../move/spare_times_screen.dart';
 import '../order/order_screen.dart';
 import '../review/review_screen.dart';
 import '../search/search_screen.dart';
@@ -134,6 +137,24 @@ class _BookingPageState extends State<_BookingPage> {
     await _change(BookingAction.cancel, bookings.cancel, cancelledMessage);
   }
 
+  /// Переносит уже принятую запись: один раз, на время клиента.
+  Future<void> _shift() async {
+    final spare = _booking.bestSpare;
+    if (_sending != null || spare == null) return;
+    final (day, hour) = spare.window;
+    final visit = await showShiftForm(
+      context,
+      _booking,
+      VisitTime(day: day, hours: [hour]),
+    );
+    if (visit == null || !mounted) return;
+    await _change(
+      BookingAction.shift,
+      (booking) => bookings.shift(booking, visit),
+      shiftedMessage,
+    );
+  }
+
   Future<void> _dial(String phone) async {
     final text = context.t('call.noDialer');
     if (await openDialer(phone) || !mounted) return;
@@ -177,6 +198,11 @@ class _BookingPageState extends State<_BookingPage> {
       children: [
         _status(),
         ..._move(),
+        if (!SparesCard.isEmpty(_booking))
+          SparesCard(
+            _booking,
+            onEdit: () => _open(SpareTimesScreen.booking(_booking)),
+          ),
         if (_booking.isDeal) BookingTravel(_booking),
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
@@ -284,6 +310,8 @@ class _BookingPageState extends State<_BookingPage> {
           : BookingAnswer(_booking, canCancel: true);
     }
     final buttons = [
+      if (_booking.can(BookingAction.shift))
+        button(BookingAction.shift, 'spare.shift', _shift),
       if (_booking.can(BookingAction.cancel))
         button(BookingAction.cancel, 'booking.cancel', _cancel),
       if (_booking.can(BookingAction.dispute))
@@ -327,6 +355,8 @@ class _BookingPageState extends State<_BookingPage> {
     final move = _booking.move;
     if (move == null || !_booking.isMoving) return const [];
     return [
+      if (_booking.can(BookingAction.shift))
+        AppCard(child: SpareShift(_booking)),
       if (_booking.can(BookingAction.propose))
         AppCard(child: MoveOffer(_booking))
       else if (!move.masterTurn && move.options.isNotEmpty)

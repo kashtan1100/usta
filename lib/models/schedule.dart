@@ -26,6 +26,12 @@ DateTime dayOf(DateTime time) {
 DateTime windowStart(DateTime day, int hour) =>
     day.add(Duration(hours: hour)).subtract(_tashkent);
 
+/// Окна по порядку: день и час начала.
+List<(DateTime, int)> sortedWindows(Iterable<(DateTime, int)> windows) =>
+    windows.toList()..sort(
+      (a, b) => windowStart(a.$1, a.$2).compareTo(windowStart(b.$1, b.$2)),
+    );
+
 /// Свободное время мастера.
 class FreeSlots {
   const FreeSlots({
@@ -36,7 +42,11 @@ class FreeSlots {
     this.busy = const {},
     this.wanted = const {},
     this.pausedUntil,
+    this.spareMax = 0,
   });
+
+  /// Сколько запасных времён можно отметить. 0: сервер их ещё не знает.
+  final int spareMax;
 
   /// Мастер не берёт новые заявки до этого времени, свободных окон нет.
   final DateTime? pausedUntil;

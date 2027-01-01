@@ -271,6 +271,18 @@ Booking bookingFromJson(Json json) {
     windowEnds: _time(json['windowEndsAt']),
     arriveAt: _time(json['arriveAt']),
     rivals: json['rivals'] as int? ?? 0,
+    spares: [
+      for (final spare in json['spares'] as List? ?? const [])
+        SpareTime(
+          starts: DateTime.parse(spare['startsAt'] as String),
+          ends: DateTime.parse(spare['endsAt'] as String),
+          isFree: spare['free'] as bool,
+          isBest: spare['best'] as bool? ?? false,
+        ),
+    ],
+    wantedAt: _time(json['wantedAt']),
+    movedFrom: _time(json['movedFrom']),
+    shiftUntil: _time(json['shiftUntil']),
     move: json['move'] == null
         ? null
         : _move(json['move'] as Json, masterTurn: json['turn'] == 'master'),
@@ -629,6 +641,7 @@ FreeSlots freeSlotsFromJson(Json json) => FreeSlots(
   days: _windows(json['days']),
   busy: _windows(json['busy']),
   wanted: _counts(json['wanted']),
+  spareMax: json['spareMax'] as int? ?? 0,
 );
 
 /// Часы начала окон по дням.

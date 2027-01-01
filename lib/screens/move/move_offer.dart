@@ -11,6 +11,9 @@ import 'pick_time_screen.dart';
 
 /// Мастер предлагает клиенту другое время. Ближайшее свободное подставлено:
 /// чаще всего остаётся нажать «Предложить».
+///
+/// Клиент сам отметил, когда ещё может: предлагать уже не главное, сначала
+/// здесь одна кнопка.
 class MoveOffer extends StatefulWidget {
   const MoveOffer(this.booking, {super.key});
 
@@ -27,6 +30,7 @@ class _MoveOfferState extends State<MoveOffer> {
   /// Что поменял мастер. null: пока подсказка сервера, и она обновляется.
   List<VisitTime>? _edited;
   bool _sending = false;
+  bool _isOpen = false;
 
   List<VisitTime> get _options =>
       _edited ??
@@ -90,6 +94,13 @@ class _MoveOfferState extends State<MoveOffer> {
   Widget build(BuildContext context) {
     final t = context.t;
     final options = _options;
+    if (!_isOpen && widget.booking.can(BookingAction.shift)) {
+      return AppButton(
+        label: t('move.title'),
+        kind: AppButtonKind.secondary,
+        onPressed: () => setState(() => _isOpen = true),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,

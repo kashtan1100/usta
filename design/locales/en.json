@@ -228,7 +228,11 @@
     "slotHeld": "Another client is paying for this time right now. Wait a couple of minutes or choose another",
     "optionTaken": "This time has just been taken. {count, plural, one {# option is left} other {# options are left}}",
     "optionsTaken": "This time has just been taken and there are no other options. Choose your own time",
-    "movesLimit": "You can’t suggest more times: it’s the client’s choice now"
+    "movesLimit": "You can’t suggest more times: it’s the client’s choice now",
+    "spareTaken": "One of your other times has just been taken. Check the list",
+    "spareGone": "This time no longer suits the client or has been taken. Choose another",
+    "shiftUsed": "You have already moved this booking, it can be done only once",
+    "shiftLate": "It is too close to the booking to move it"
   },
   "newWork": {
     "title": "New project",
@@ -864,6 +868,34 @@
     "noteOwn": "The pro can’t make this time. Choose another by {time}",
     "expiredMine": "Another time wasn’t chosen in time, and the request closed",
     "expiredToMe": "The client didn’t choose another time in time, and the request closed"
+  },
+  "spare": {
+    "can": "Other times work too",
+    "canHint": "Optional. If the master is busy, they will book you for another time that suits you",
+    "hint": "Mark when else works for you. The master can take any of these times without asking again. You can change the list until they answer",
+    "mine": "Other times that suit you",
+    "toMe": "Other times that suit the client",
+    "add": "Mark times",
+    "edit": "Edit the list",
+    "full": "{count, plural, one {# time marked} other {# times marked}}, that is the limit",
+    "saved": "Saved. The master sees the new list",
+    "count": "{count, plural, one {# more time suits the client} other {# more times suit the client}}",
+    "mayShift": "The master can move the booking to one of these times once. If it does not suit you, cancel with no consequences",
+    "pick": "Which time do you take",
+    "isMain": "The client chose this time first",
+    "shiftHint": "They marked it themselves, no need to ask again",
+    "shiftTo": "Move to {time}",
+    "exact": "Set the hours",
+    "shift": "Move the booking",
+    "shiftWarn": "You can move it only once. The client will see the new time right away and may refuse: that counts as your refusal",
+    "shifted": "Done, the client is booked for the new time",
+    "acceptedMine": "The master will come {to}. You asked for {from} and marked this time as suitable too",
+    "acceptedToMe": "The client first asked for: {from}",
+    "isMoved": "New time",
+    "movedMine": "The master moved the booking. It was: {from}. Now: {to}",
+    "movedToMe": "You moved the booking. It was: {from}",
+    "movedHint": "Does not suit you? Cancel before it starts: it will not affect you",
+    "cancelledToMe": "The client cancelled after you moved the booking"
   },
   "visit": {
     "title": "Accept the request",

@@ -24,9 +24,11 @@ import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
 import '../../widgets/photo_tiles.dart';
 import '../../widgets/slots_view.dart';
+import '../../widgets/spare_times.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
 import '../login/phone_screen.dart';
+import '../move/spare_times_screen.dart';
 import '../place/place_screen.dart';
 import '../place/places_screen.dart';
 import '../search/search_screen.dart';
@@ -76,6 +78,9 @@ class _OrderScreenState extends State<OrderScreen> {
   List<String> _photos = const [];
   DateTime? _day;
   int? _pickedHour;
+
+  /// Что отметили запасным. Свободно ли ещё: [_spares].
+  List<(DateTime, int)> _pickedSpares = const [];
   bool _showErrors = false;
   bool _sending = false;
 
@@ -141,6 +146,28 @@ class _OrderScreenState extends State<OrderScreen> {
   /// Выбранное окно. null, если его успели занять.
   int? get _hour =>
       _slots?.isFree(_day, _pickedHour) ?? false ? _pickedHour : null;
+
+  /// Запасные времена: без занятых и без главного.
+  List<(DateTime, int)> get _spares => [
+    for (final window in _pickedSpares)
+      if (window != (_day, _hour) &&
+          (_slots?.isFree(window.$1, window.$2) ?? false))
+        window,
+  ];
+
+  Future<void> _pickSpares(DateTime day, int hour) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await Navigator.of(context).push(
+      MaterialPageRoute<List<(DateTime, int)>>(
+        builder: (_) => SpareTimesScreen(
+          load: () => loadFreeSlots(widget.master.id),
+          main: (day, hour),
+          initial: _spares,
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _pickedSpares = picked);
+  }
 
   // Ключи текстов ошибок, null если всё в порядке.
   String? get _taskError =>
@@ -226,6 +253,7 @@ class _OrderScreenState extends State<OrderScreen> {
         photos: _photos,
         day: day,
         hour: hour,
+        spares: _spares,
         address: address,
         point: point,
       );
@@ -473,6 +501,39 @@ class _OrderScreenState extends State<OrderScreen> {
           ],
         ),
       ),
+      if (day != null && hour != null && slots.spareMax > 0) _more(day, hour),
     ];
+  }
+
+  /// Запасные времена: по желанию, поэтому пока только одна кнопка.
+  Widget _more(DateTime day, int hour) {
+    final t = context.t;
+    final spares = _spares;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        if (spares.isNotEmpty)
+          AppField(
+            label: t('spare.mine'),
+            child: SpareList(
+              windows: spares,
+              onRemove: (window) => setState(
+                () => _pickedSpares = [
+                  for (final other in _pickedSpares)
+                    if (other != window) other,
+                ],
+              ),
+            ),
+          ),
+        AppButton(
+          label: t(spares.isEmpty ? 'spare.can' : 'spare.edit'),
+          icon: AppIcons.calendar,
+          kind: AppButtonKind.secondary,
+          onPressed: () => _pickSpares(day, hour),
+        ),
+        Text(t('spare.canHint'), style: context.text.caption),
+      ],
+    );
   }
 }

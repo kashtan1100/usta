@@ -23,9 +23,34 @@ extension BookingLabels on Translations {
       day.contains(RegExp(r'\d')) ? day : day.toLowerCase();
 
   /// «Завтра, 9–12»: время, которое предлагают.
-  String timeRange(DateTime starts, DateTime ends) =>
-      '${dayAhead(dayOf(starts), today: dayOf(DateTime.now()))}, '
-      '${rangeLabel(starts, ends)}';
+  /// С [inside] для середины фразы.
+  String timeRange(DateTime starts, DateTime ends, {bool inside = false}) {
+    final day = dayAhead(dayOf(starts), today: dayOf(DateTime.now()));
+    return '${inside ? _insideDay(day) : day}, ${rangeLabel(starts, ends)}';
+  }
+
+  /// Время до переноса: «завтра, 9–12». Сколько окон там было, не знаем.
+  String _oldTime(DateTime starts) =>
+      timeRange(starts, starts.add(const Duration(hours: 3)), inside: true);
+
+  /// Мастер перенёс запись или поставил на запасное время. Клиенту это
+  /// главное, что нужно знать.
+  String? _newTime(Booking booking) {
+    final to = bookingWhen(booking, inside: true);
+    if (booking.movedFrom case final from?) {
+      return this(booking.toMe ? 'spare.movedToMe' : 'spare.movedMine', {
+        'from': _oldTime(from),
+        'to': to,
+      });
+    }
+    if (booking.wantedAt case final wanted?) {
+      return this(booking.toMe ? 'spare.acceptedToMe' : 'spare.acceptedMine', {
+        'from': _oldTime(wanted),
+        'to': to,
+      });
+    }
+    return null;
+  }
 
   /// То же с часом приезда: «Завтра, 9–15, примерно в 10:30».
   String visitTime(VisitTime visit) => [
@@ -70,6 +95,9 @@ extension BookingLabels on Translations {
     },
     BookingStatus.moving when !booking.needsAnswer => 'booking.isWaiting',
     BookingStatus.moving => booking.toMe ? 'move.isToMe' : 'travel.isMyTurn',
+    BookingStatus.accepted
+        when !booking.toMe && booking.isJustMoved(DateTime.now()) =>
+      'spare.isMoved',
     BookingStatus.accepted => 'booking.isAccepted',
     BookingStatus.declined =>
       booking.toMe ? 'booking.declinedByMe' : 'booking.declinedByMaster',
@@ -130,6 +158,9 @@ extension BookingLabels on Translations {
           : this('booking.arriveNote', {'time': deadline(onTimeUntil)});
     }
     if (!booking.toMe && booking.isPast(now)) return this('booking.pastMine');
+    if (booking.status == BookingStatus.accepted && !booking.toMe) {
+      if (_newTime(booking) case final text?) return text;
+    }
     if (booking.toMe && booking.can(BookingAction.finish)) {
       return this('booking.finishNote');
     }
@@ -172,6 +203,8 @@ extension BookingLabels on Translations {
       ],
       BookingStatus.moving => _moveHints(booking),
       BookingStatus.accepted => [
+        ?_newTime(booking),
+        if (!toMe && booking.isJustMoved(now)) this('spare.movedHint'),
         if (booking.autoAccepted)
           this(toMe ? 'booking.autoToMe' : 'booking.autoMine'),
         if (booking.arriveAt case final arriveAt?)
@@ -200,7 +233,9 @@ extension BookingLabels on Translations {
         ],
       ],
       BookingStatus.declined => [if (!toMe) this('booking.declinedHint')],
-      BookingStatus.cancelled => const [],
+      BookingStatus.cancelled => [
+        if (toMe && booking.movedFrom != null) this('spare.cancelledToMe'),
+      ],
       BookingStatus.working => [
         this(toMe ? 'booking.workingToMe' : 'booking.workingMine'),
       ],
@@ -268,6 +303,8 @@ extension BookingLabels on Translations {
 extension BookingTone on Booking {
   AppStatusTone get tone => switch (status) {
     BookingStatus.pending || BookingStatus.moving => AppStatusTone.waiting,
+    BookingStatus.accepted when !toMe && isJustMoved(DateTime.now()) =>
+      AppStatusTone.waiting,
     BookingStatus.accepted ||
     BookingStatus.working ||
     BookingStatus.done => AppStatusTone.good,

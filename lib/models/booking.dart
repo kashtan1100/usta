@@ -62,6 +62,12 @@ enum BookingAction {
   /// Клиент сам выбирает другое время.
   choose,
 
+  /// Клиент меняет список запасных времён.
+  spare,
+
+  /// Мастер ставит запись на запасное время клиента.
+  shift,
+
   /// Мастер вводит код клиента.
   arrive,
 
@@ -127,6 +133,28 @@ class Dispute {
   final bool? masterWon;
 }
 
+/// Время, которое клиент отметил удобным, кроме главного. Ничего не занимает.
+class SpareTime {
+  const SpareTime({
+    required this.starts,
+    required this.ends,
+    required this.isFree,
+    this.isBest = false,
+  });
+
+  final DateTime starts;
+  final DateTime ends;
+
+  /// Можно ли поставить на него запись прямо сейчас.
+  final bool isFree;
+
+  /// Свободное и ближе остальных к нынешнему времени записи.
+  final bool isBest;
+
+  /// Окно в форме: день и час начала.
+  (DateTime, int) get window => (dayOf(starts), toTashkent(starts).hour);
+}
+
 /// Запись к мастеру, какой её видит вошедший человек.
 class Booking {
   const Booking({
@@ -171,7 +199,23 @@ class Booking {
     this.arriveAt,
     this.rivals = 0,
     this.move,
+    this.spares = const [],
+    this.wantedAt,
+    this.movedFrom,
+    this.shiftUntil,
   });
+
+  /// Когда ещё удобно клиенту. Пусто, когда это уже ничего не решает.
+  final List<SpareTime> spares;
+
+  /// Какое время клиент просил сначала. null, если на нём запись и стоит.
+  final DateTime? wantedAt;
+
+  /// Когда была запись до переноса. null, если мастер её не переносил.
+  final DateTime? movedFrom;
+
+  /// До какого времени мастер может перенести принятую запись.
+  final DateTime? shiftUntil;
 
   /// Конец первого окна, если работа занимает несколько: приехать мастер
   /// обещал в первое.
@@ -273,6 +317,26 @@ class Booking {
 
   /// Чем для мастера кончится молчание. null, если ждём не его.
   final Silence? silence;
+
+  List<SpareTime> get freeSpares => [
+    for (final spare in spares)
+      if (spare.isFree) spare,
+  ];
+
+  /// Ближайшее свободное из запасных.
+  SpareTime? get bestSpare =>
+      spares.where((spare) => spare.isBest).firstOrNull ??
+      freeSpares.firstOrNull;
+
+  /// Цена проезда, которую назвал клиент и которая ждёт мастера.
+  int? get clientPrice =>
+      (travel?.offers.lastOrNull?.byMaster ?? true) ? null : travel?.openPrice;
+
+  /// Мастер перенёс принятую запись, и клиент ещё может отказаться.
+  bool isJustMoved(DateTime now) =>
+      movedFrom != null &&
+      status == BookingStatus.accepted &&
+      now.isBefore(starts);
 
   DateTime get day => dayOf(starts);
   String get window => rangeLabel(starts, ends);

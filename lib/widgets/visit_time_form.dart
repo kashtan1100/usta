@@ -6,6 +6,7 @@ import '../models/booking.dart';
 import '../models/schedule.dart';
 import '../ui_kit/ui_kit.dart';
 import 'slots_view.dart';
+import 'time_option.dart';
 
 /// Мастер уточняет время: сколько окон подряд займёт работа и примерно
 /// во сколько он приедет. Приехать обещает в первое окно.
@@ -87,16 +88,21 @@ class VisitTimeForm extends StatelessWidget {
 }
 
 /// То же для заявки, на которую мастер отвечает: день и первое окно выбрал
-/// клиент. Сама узнаёт, сколько окон подряд свободно.
+/// клиент. Отметил несколько: мастер берёт любое. Сама узнаёт, сколько окон
+/// подряд свободно.
 class BookingTimeForm extends StatefulWidget {
   const BookingTimeForm({
     super.key,
     required this.booking,
     required this.value,
     required this.onChanged,
+    this.onlySpare = false,
   });
 
   final Booking booking;
+
+  /// Только запасные: главное время занято или его меняют.
+  final bool onlySpare;
   final VisitTime value;
   final ValueChanged<VisitTime> onChanged;
 
@@ -121,12 +127,48 @@ class _BookingTimeFormState extends State<BookingTimeForm> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _loader,
     builder: (_, _) {
-      final first = widget.value.hours.first;
-      return VisitTimeForm(
+      final (day, first) = (widget.value.day, widget.value.hours.first);
+      final form = VisitTimeForm(
         value: widget.value,
         // Не узнали, что дальше: остаётся окно, которое просил клиент.
-        free: [first, ...?_loader.slots?.freeFrom(widget.value.day, first + 3)],
+        free: [first, ...?_loader.slots?.freeFrom(day, first + 3)],
         onChanged: widget.onChanged,
+      );
+      final booking = widget.booking;
+      final spares = booking.freeSpares;
+      if (spares.isEmpty) return form;
+      Widget option(DateTime starts, DateTime ends, {String? note}) {
+        final window = (dayOf(starts), toTashkent(starts).hour);
+        return TimeOptionRow(
+          starts: starts,
+          ends: ends,
+          note: note,
+          inCard: false,
+          selected: window == (day, first),
+          onTap: () =>
+              widget.onChanged(VisitTime(day: window.$1, hours: [window.$2])),
+        );
+      }
+
+      final t = context.t;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.xl,
+        children: [
+          AppField(
+            label: t('spare.pick'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.sm,
+              children: [
+                if (!widget.onlySpare)
+                  option(booking.starts, booking.ends, note: t('spare.isMain')),
+                for (final spare in spares) option(spare.starts, spare.ends),
+              ],
+            ),
+          ),
+          form,
+        ],
       );
     },
   );
