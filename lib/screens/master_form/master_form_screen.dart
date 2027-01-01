@@ -127,6 +127,19 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
           value: _form.priceFrom,
           onChanged: (value) => _set(_form.copyWith(priceFrom: () => value)),
         ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            AppAmountField(
+              label: t('field.hourPrice'),
+              value: _form.hourPrice,
+              onChanged: (value) =>
+                  _set(_form.copyWith(hourPrice: () => value)),
+            ),
+            Text(t('masterForm.hourPriceHint'), style: context.text.caption),
+          ],
+        ),
       ],
     );
   }

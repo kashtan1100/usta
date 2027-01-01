@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,10 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
-import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
-import 'package:usta/models/booking.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/schedule.dart';
 import 'package:usta/data/schedule.dart';
@@ -53,6 +50,7 @@ import 'package:usta/ui_kit/ui_kit.dart';
 import 'package:usta/widgets/master_row.dart';
 
 import 'fake_server.dart';
+import 'money_states.dart';
 
 /// Открывает экраны на разных размерах, в светлой и тёмной теме. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
@@ -572,12 +570,26 @@ void main() {
         );
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
-        // Экрана оплаты работы ещё нет, а отзыв открывает только она.
+        // Отзыв открывает только оплата.
         expect(find.text('Оставить отзыв'), findsNothing);
-        final done = bookings.list!.firstWhere(
-          (booking) => booking.can(BookingAction.workPay),
+        await open(find.text('Оплатить работу'), BottomSheet);
+        await tester.enterText(find.byType(TextField).last, '200000');
+        await tester.pumpAndSettle();
+        final pay = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(AppButton),
         );
-        unawaited(bookings.workPay(done, 200000));
+        await open(pay, Dialog);
+        await open(
+          find
+              .descendant(
+                of: find.byType(Dialog),
+                matching: find.byType(AppButton),
+              )
+              .first,
+          BookingScreen,
+        );
+        await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await open(find.text('Оставить отзыв'), ReviewScreen);
         await open(find.text('Отправить отзыв'), ReviewScreen);
@@ -607,6 +619,24 @@ void main() {
         await open(find.text('Сохранить'), ScheduleScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('деньги: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+            hourPrice: 80000,
+          ),
+        );
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await checkMoneyScreens(tester, server);
       });
 
       testWidgets('другое время: $name, шрифт x$textScale', (tester) async {

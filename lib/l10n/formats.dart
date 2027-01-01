@@ -83,6 +83,18 @@ extension Formats on Translations {
       ? this('common.days', {'count': value.inDays})
       : this('common.hours', {'count': value.inHours});
 
+  /// Сколько займёт работа: 90 → «1 ч 30 мин», 30 → «30 мин».
+  String workMinutes(int minutes) => [
+    if (minutes >= 60)
+      this('common.hoursShort', {'count': number(minutes ~/ 60)}),
+    if (minutes % 60 > 0 || minutes == 0)
+      this('common.minutesShort', {'count': minutes % 60}),
+  ].join(' ');
+
+  /// Комиссия: 100 → «1», 150 → «1,5». Знак процента стоит в тексте.
+  String percent(int bps) =>
+      NumberFormat('0.##', formatLocale).format(bps / 100);
+
   /// «14:32»
   String time(DateTime value) => DateFormat.Hm(formatLocale).format(value);
 

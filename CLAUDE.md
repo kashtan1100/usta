@@ -123,7 +123,10 @@
 | Куда выезжаю | `zone/zone_screen.dart` |
 | Мой рейтинг | `rating/rating_screen.dart` |
 | Все отзывы | `reviews/reviews_screen.dart` |
-| Спор о неявке | `dispute/dispute_screen.dart` |
+| Спор о неявке, проблема с работой | `dispute/dispute_screen.dart` |
+| Смета и дополнение | `estimate/estimate_screen.dart` |
+| Время по смете | `estimate/estimate_times_screen.dart` |
+| Мой доход | `income/income_screen.dart` |
 | Избранное | `favorites/favorites_screen.dart` |
 | Мои места | `place/places_screen.dart` |
 | Место | `place/place_screen.dart` |

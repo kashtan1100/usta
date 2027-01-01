@@ -8,12 +8,18 @@ import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Мастер не согласен с неявкой и рассказывает, как было. Макета нет.
-/// Решение пока принимают вручную: `open_disputes` в базе.
+/// Мастер не согласен с неявкой и рассказывает, как было, или клиент
+/// ([DisputeScreen.work]), что не так с работой. Макета нет.
+/// Решение пока принимают вручную: `open_disputes` и
+/// `open_work_problems` в базе.
 class DisputeScreen extends StatefulWidget {
-  const DisputeScreen(this.booking, {super.key});
+  const DisputeScreen(this.booking, {super.key}) : isWork = false;
+
+  /// Клиент заплатил, а с работой проблема: деньги останавливаются.
+  const DisputeScreen.work(this.booking, {super.key}) : isWork = true;
 
   final Booking booking;
+  final bool isWork;
 
   @override
   State<DisputeScreen> createState() => _DisputeScreenState();
@@ -23,6 +29,8 @@ class _DisputeScreenState extends State<DisputeScreen> {
   final _reason = TextEditingController();
   bool _showError = false;
   bool _sending = false;
+
+  String get _texts => widget.isWork ? 'problem' : 'dispute';
 
   @override
   void dispose() {
@@ -39,7 +47,10 @@ class _DisputeScreenState extends State<DisputeScreen> {
     }
     setState(() => _sending = true);
     try {
-      await bookings.dispute(widget.booking, _reason.text.trim());
+      final reason = _reason.text.trim();
+      await (widget.isWork
+          ? bookings.workProblem(widget.booking, reason)
+          : bookings.dispute(widget.booking, reason));
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _sending = false);
@@ -47,7 +58,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
       return;
     }
     if (!mounted) return;
-    showAppMessage(context, context.t('dispute.sent'));
+    showAppMessage(context, context.t('$_texts.sent'));
     Navigator.of(context).pop();
   }
 
@@ -55,7 +66,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
   Widget build(BuildContext context) {
     final t = context.t;
     return AppPage(
-      title: t('dispute.title'),
+      title: t('$_texts.title'),
       gap: AppSpacing.xl,
       bottom: AppButton(
         label: t('dispute.submit'),
@@ -63,9 +74,9 @@ class _DisputeScreenState extends State<DisputeScreen> {
         onPressed: _send,
       ),
       children: [
-        Text(t('dispute.hint'), style: context.text.lead),
+        Text(t('$_texts.hint'), style: context.text.lead),
         AppTextField(
-          label: t('dispute.reason'),
+          label: t('$_texts.reason'),
           controller: _reason,
           errorText: _showError ? t('dispute.reasonError') : null,
           maxLines: 5,
@@ -74,7 +85,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
           inputFormatters: [LengthLimitingTextInputFormatter(1000)],
           onChanged: (_) => setState(() => _showError = false),
         ),
-        Text(t('dispute.warning'), style: context.text.caption),
+        Text(t('$_texts.warning'), style: context.text.caption),
       ],
     );
   }

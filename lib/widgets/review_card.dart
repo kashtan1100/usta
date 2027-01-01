@@ -44,6 +44,14 @@ class ReviewCard extends StatelessWidget {
               AppStars(review.stars),
             ],
           ),
+          if (review.isPaid)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppStatusLabel(
+                t(review.isLarge ? 'money.byUstaLarge' : 'money.byUsta'),
+                tone: AppStatusTone.good,
+              ),
+            ),
           if (review.tags.isNotEmpty)
             Text(
               review.tags.map((tag) => t(tag.labelKey)).join(', '),

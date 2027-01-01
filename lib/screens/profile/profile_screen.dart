@@ -16,6 +16,7 @@ import '../../widgets/language_chooser.dart';
 import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
+import '../income/income_screen.dart';
 import '../master/master_screen.dart';
 import '../new_work/new_work_screen.dart';
 import '../rating/rating_screen.dart';
@@ -165,6 +166,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     spacing: AppSpacing.md,
     children: [
       _link(
+        AppIcons.wallet,
+        'income.title',
+        context.t('income.hint'),
+        const IncomeScreen(),
+      ),
+      _link(
         AppIcons.star,
         'rating.mine',
         context.t('rating.mineHint'),
@@ -265,6 +272,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
+          AppAmountField(
+            label: t('field.hourPrice'),
+            value: _form.hourPrice,
+            onChanged: (value) => _set(_form.copyWith(hourPrice: () => value)),
+          ),
+          Text(t('masterForm.hourPriceHint'), style: context.text.caption),
           PointField(
             label: t('masterForm.point'),
             hint: t('masterForm.pointHint'),

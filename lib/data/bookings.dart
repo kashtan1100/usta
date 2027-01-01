@@ -45,8 +45,18 @@ class Bookings extends ChangeNotifier {
   int get newCount => countNew(toMe: true) + countNew(toMe: false);
 
   int countNew({required bool toMe}) => (list ?? const [])
-      .where((booking) => booking.toMe == toMe && booking.needsAnswer)
+      .where(
+        (booking) =>
+            booking.toMe == toMe &&
+            (booking.needsAnswer || booking.needsMoneyAnswer),
+      )
       .length;
+
+  final _sending = <int, BookingAction>{};
+
+  /// Какое действие сейчас отправляем. Помнит список, а не кнопка: её
+  /// могут нарисовать заново, пока ждём ответа, и нажать ещё раз.
+  BookingAction? sending(int id) => _sending[id];
 
   Booking? byId(int id) {
     for (final booking in list ?? const <Booking>[]) {
@@ -304,11 +314,14 @@ class Bookings extends ChangeNotifier {
 
   /// Называет цену работы. Клиент так возражает на цену мастера и этим же
   /// соглашается на списание, если мастер её примет: экран обязан это сказать.
-  Future<Booking> workOffer(Booking booking, int price) => _act(
-    booking,
-    BookingAction.workOffer,
-    {'price': price, if (!booking.toMe) 'agreeToPay': true},
-  );
+  ///
+  /// [materials]: сколько из [price] материалы, говорит только мастер.
+  Future<Booking> workOffer(Booking booking, int price, {int? materials}) =>
+      _act(booking, BookingAction.workOffer, {
+        'price': price,
+        'materials': ?materials,
+        if (!booking.toMe) 'agreeToPay': true,
+      });
 
   /// Мастер согласен на сумму клиента, и она сразу спишется.
   Future<Booking> workAccept(Booking booking) =>
@@ -334,7 +347,15 @@ class Bookings extends ChangeNotifier {
     BookingAction action, [
     Map<String, Object?>? body,
   ]) async {
-    final changed = await _send('/bookings/${booking.id}/${action.path}', body);
+    _sending[booking.id] = action;
+    notifyListeners();
+    final Booking changed;
+    try {
+      changed = await _send('/bookings/${booking.id}/${action.path}', body);
+    } finally {
+      _sending.remove(booking.id);
+      notifyListeners();
+    }
     // От этого меняется рейтинг или место в каталоге, на странице
     // и в кабинете.
     if (const {
@@ -343,6 +364,7 @@ class Bookings extends ChangeNotifier {
       BookingAction.finish,
       BookingAction.noShow,
       BookingAction.dispute,
+      BookingAction.acceptWork,
       BookingAction.review,
     }.contains(action)) {
       unawaited(catalog.load());
@@ -372,6 +394,7 @@ class Bookings extends ChangeNotifier {
   /// Для тестов.
   void reset() {
     _request++;
+    _sending.clear();
     _list = null;
     _error = null;
     _owner = null;

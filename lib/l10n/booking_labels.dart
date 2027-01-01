@@ -1,9 +1,11 @@
 import '../models/booking.dart';
+import '../models/estimate.dart';
 import '../models/reliability.dart';
 import '../models/schedule.dart';
 import '../models/travel.dart';
 import '../ui_kit/components/app_badges.dart';
 import 'formats.dart';
+import 'money_labels.dart';
 import 'translations.dart';
 
 extension BookingLabels on Translations {
@@ -151,6 +153,7 @@ extension BookingLabels on Translations {
         {'time': deadline(booking.respondBy)},
       );
     }
+    if (moneyNote(booking) case final money?) return money;
     final onTimeUntil = booking.onTimeUntil;
     if (booking.can(BookingAction.arrive) && onTimeUntil != null) {
       return now.isAfter(onTimeUntil)
@@ -237,7 +240,14 @@ extension BookingLabels on Translations {
         if (toMe && booking.movedFrom != null) this('spare.cancelledToMe'),
       ],
       BookingStatus.working => [
-        this(toMe ? 'booking.workingToMe' : 'booking.workingMine'),
+        // Смету объясняет её карточка, здесь только чья очередь.
+        moneyNote(booking) ??
+            this(toMe ? 'booking.workingToMe' : 'booking.workingMine'),
+        if (booking.estimates case Estimates(
+          isUnfinished: true,
+          :final stopsAt?,
+        ))
+          this('estimate.stopsAt', {'time': deadline(stopsAt)}),
       ],
       BookingStatus.done => [
         if (booking.can(BookingAction.review) && reviewBy != null)

@@ -426,7 +426,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget _calendar() {
     final first = DateTime.utc(2027, 1, 5);
     return AppSection(
-      title: 'AppCalendar, AppStatusLabel, AppRatingBars',
+      title:
+          'AppCalendar, AppStatusLabel, AppRatingBars, AppAmountRow, AppNotice',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.lg,
@@ -440,6 +441,29 @@ class _GalleryScreenState extends State<GalleryScreen> {
             isMarked: (day) => day.day == 14,
             isBusy: (day) => day.day % 9 == 0,
             onTap: (day) => setState(() => _date = day),
+          ),
+          const AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.md,
+              children: [
+                AppAmountRow(
+                  label: 'Работа',
+                  hint: '5 ч по 80 000 сум',
+                  value: '400 000 сум',
+                ),
+                AppAmountRow(label: 'Материалы', value: '150 000 сум'),
+                AppAmountRow(
+                  label: 'Итого',
+                  value: '550 000 сум',
+                  isTotal: true,
+                ),
+              ],
+            ),
+          ),
+          const AppNotice(
+            title: 'Не сообщайте код заранее',
+            text: 'Назовите его, когда мастер будет у вас',
           ),
           const Wrap(
             spacing: AppSpacing.sm,

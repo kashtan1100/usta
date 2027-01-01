@@ -8,6 +8,7 @@
 /// Посмотреть вживую: `flutter run -d chrome -t lib/gallery.dart`.
 library;
 
+export 'components/app_amount_row.dart';
 export 'components/app_avatar.dart';
 export 'components/app_badges.dart';
 export 'components/app_bottom_bar.dart';
@@ -29,6 +30,7 @@ export 'components/app_loading.dart';
 export 'components/app_map.dart';
 export 'components/app_map_zone.dart';
 export 'components/app_message.dart';
+export 'components/app_notice.dart';
 export 'components/app_option_card.dart';
 export 'components/app_page.dart';
 export 'components/app_photo_button.dart';

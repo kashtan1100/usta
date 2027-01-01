@@ -30,6 +30,7 @@ enum AppIcons {
   offline,
   calendar,
   calendarFilled,
+  wallet,
   // Связь
   phone,
   chat,

@@ -32,8 +32,11 @@ import '../review/review_screen.dart';
 import '../search/search_screen.dart';
 import '../work/work_screen.dart';
 import 'arrival_form.dart';
+import 'booking_money.dart';
 import 'booking_place.dart';
 import 'booking_travel.dart';
+import 'estimate_card.dart';
+import 'work_actions.dart';
 
 /// Одна запись: что с ней сейчас, кто, когда, где и что сделать. Макета нет.
 /// Обновляется сама, пока открыта. Какие кнопки показать, решает сервер:
@@ -73,8 +76,8 @@ class _BookingPage extends StatefulWidget {
 }
 
 class _BookingPageState extends State<_BookingPage> {
-  /// Что сейчас отправляем.
-  BookingAction? _sending;
+  /// Уже спрашиваем или отправляем: второе нажатие ничего не начнёт.
+  bool _isBusy = false;
 
   Booking get _booking => widget.booking;
 
@@ -89,8 +92,7 @@ class _BookingPageState extends State<_BookingPage> {
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
   /// Спрашивает, меняет запись и говорит, что получилось.
-  Future<void> _confirm(
-    BookingAction action, {
+  Future<void> _confirm({
     required String title,
     required String text,
     required String label,
@@ -100,7 +102,7 @@ class _BookingPageState extends State<_BookingPage> {
     /// Что станет с платой за проезд, если она списана.
     String? payment,
   }) async {
-    if (_sending != null) return;
+    if (_isBusy) return;
     final t = context.t;
     final isPaid = _booking.travel?.payment?.status == PaymentStatus.paid;
     final confirmed = await showAppConfirm(
@@ -109,38 +111,37 @@ class _BookingPageState extends State<_BookingPage> {
       text: [t(text), if (isPaid && payment != null) t(payment)].join('. '),
       confirmLabel: t(label),
       cancelLabel: t('common.back'),
-      isDanger: action != BookingAction.finish,
     );
     if (!confirmed || !mounted) return;
-    await _change(action, change, (_) => success);
+    await _change(change, (_) => success);
   }
 
   Future<void> _change(
-    BookingAction action,
     Future<Booking> Function(Booking booking) change,
     String Function(Booking changed) success,
   ) async {
-    setState(() => _sending = action);
+    if (_isBusy) return;
+    _isBusy = true;
     final message = await changeBooking(
       context.t,
       () => change(_booking),
       success: success,
     );
+    _isBusy = false;
     if (!mounted) return;
-    setState(() => _sending = null);
-    showAppMessage(context, message);
+    showAppMessage(context, message, buttonRows: _booking.bill == null ? 1 : 2);
   }
 
   Future<void> _cancel() async {
-    if (_sending != null) return;
+    if (_isBusy) return;
     if (!await confirmCancel(context, () => _booking) || !mounted) return;
-    await _change(BookingAction.cancel, bookings.cancel, cancelledMessage);
+    await _change(bookings.cancel, cancelledMessage);
   }
 
   /// Переносит уже принятую запись: один раз, на время клиента.
   Future<void> _shift() async {
     final spare = _booking.bestSpare;
-    if (_sending != null || spare == null) return;
+    if (_isBusy || spare == null) return;
     final (day, hour) = spare.window;
     final visit = await showShiftForm(
       context,
@@ -148,11 +149,7 @@ class _BookingPageState extends State<_BookingPage> {
       VisitTime(day: day, hours: [hour]),
     );
     if (visit == null || !mounted) return;
-    await _change(
-      BookingAction.shift,
-      (booking) => bookings.shift(booking, visit),
-      shiftedMessage,
-    );
+    await _change((booking) => bookings.shift(booking, visit), shiftedMessage);
   }
 
   Future<void> _dial(String phone) async {
@@ -161,18 +158,7 @@ class _BookingPageState extends State<_BookingPage> {
     showAppMessage(context, text);
   }
 
-  void _finish() => _confirm(
-    BookingAction.finish,
-    title: 'booking.finishTitle',
-    text: _booking.toMe ? 'booking.finishToMe' : 'booking.finishMine',
-    label: 'booking.finish',
-    success: 'booking.finished',
-    payment: _booking.toMe ? null : 'travel.finishKeep',
-    change: bookings.finish,
-  );
-
   void _noShow() => _confirm(
-    BookingAction.noShow,
     title: 'booking.noShowTitle',
     text: 'booking.noShowText',
     label: 'booking.noShow',
@@ -190,11 +176,16 @@ class _BookingPageState extends State<_BookingPage> {
     final code = _booking.arrivalCode;
     final review = _booking.review;
     final phone = _booking.phone;
+    final actions = workActions(
+      context,
+      _booking,
+      (_, change, success) => _change(change, success),
+    );
 
     return AppPage(
       title: t('booking.title'),
       gap: AppSpacing.lg,
-      bottom: _bottom(master),
+      bottom: _bottom(master, actions),
       children: [
         _status(),
         ..._move(),
@@ -203,7 +194,8 @@ class _BookingPageState extends State<_BookingPage> {
             _booking,
             onEdit: () => _open(SpareTimesScreen.booking(_booking)),
           ),
-        if (_booking.isDeal) BookingTravel(_booking),
+        ..._money(),
+        if (actions.length > _maxInBar) _more(actions.sublist(_maxInBar)),
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
         _person(master),
@@ -269,7 +261,7 @@ class _BookingPageState extends State<_BookingPage> {
   }
 
   /// Кнопки внизу: главная справа. Приход подтверждают в [ArrivalForm].
-  Widget? _bottom(Master? master) {
+  Widget? _bottom(Master? master, List<WorkAction> actions) {
     final t = context.t;
     AppButton button(
       BookingAction action,
@@ -277,9 +269,9 @@ class _BookingPageState extends State<_BookingPage> {
       VoidCallback onPressed, {
       bool main = false,
     }) => AppButton(
-      label: t(label),
+      label: label,
       kind: main ? AppButtonKind.primary : AppButtonKind.secondary,
-      loading: _sending == action,
+      loading: bookings.sending(_booking.id) == action,
       onPressed: onPressed,
     );
 
@@ -288,14 +280,16 @@ class _BookingPageState extends State<_BookingPage> {
         spacing: AppSpacing.md,
         children: [
           Expanded(
-            child: button(BookingAction.cancel, 'booking.cancel', _cancel),
+            child: button(BookingAction.cancel, t('booking.cancel'), _cancel),
           ),
           Expanded(
             child: button(
               BookingAction.choose,
-              _booking.can(BookingAction.take)
-                  ? 'move.chooseTitle'
-                  : 'move.choose',
+              t(
+                _booking.can(BookingAction.take)
+                    ? 'move.chooseTitle'
+                    : 'move.choose',
+              ),
               () => _open(PickTimeScreen(_booking)),
               // Есть варианты мастера: главное согласиться на один из них.
               main: !_booking.can(BookingAction.take),
@@ -311,19 +305,17 @@ class _BookingPageState extends State<_BookingPage> {
     }
     final buttons = [
       if (_booking.can(BookingAction.shift))
-        button(BookingAction.shift, 'spare.shift', _shift),
+        button(BookingAction.shift, t('spare.shift'), _shift),
       if (_booking.can(BookingAction.cancel))
-        button(BookingAction.cancel, 'booking.cancel', _cancel),
+        button(BookingAction.cancel, t('booking.cancel'), _cancel),
       if (_booking.can(BookingAction.dispute))
         button(
           BookingAction.dispute,
-          'dispute.open',
+          t('dispute.open'),
           () => _open(DisputeScreen(_booking)),
         ),
       if (_booking.can(BookingAction.noShow))
-        button(BookingAction.noShow, 'booking.noShow', _noShow),
-      if (_booking.can(BookingAction.finish))
-        button(BookingAction.finish, 'booking.finish', _finish, main: true),
+        button(BookingAction.noShow, t('booking.noShow'), _noShow),
       if (master != null && !_booking.status.isActive)
         AppButton(
           label: t('booking.again'),
@@ -335,19 +327,95 @@ class _BookingPageState extends State<_BookingPage> {
       if (master != null && _booking.can(BookingAction.review))
         button(
           BookingAction.review,
-          'review.leave',
+          t('review.leave'),
           () => _open(ReviewScreen(master: master, booking: _booking)),
           main: true,
         ),
     ];
-    return switch (buttons) {
-      [] => null,
-      [final only] => only,
-      _ => Row(
+    // Мастер ещё не пришёл: о деньгах за работу речи нет.
+    final isVisit = _booking.status == BookingStatus.accepted;
+    if (isVisit) {
+      buttons.addAll([
+        for (final item in actions)
+          button(item.action, item.label, item.onPressed, main: true),
+      ]);
+    }
+    final rows = [
+      if (!isVisit)
+        ?_row([
+          for (final (index, item) in actions.take(_maxInBar).indexed)
+            AppButton(
+              label: item.label,
+              kind: index == 0 && item.isMain
+                  ? AppButtonKind.primary
+                  : AppButtonKind.secondary,
+              loading: bookings.sending(_booking.id) == item.action,
+              onPressed: item.onPressed,
+            ),
+        ], isFirstWide: true),
+      // Пока за работу не рассчитались, звать мастера снова рано.
+      if (isVisit || actions.isEmpty || _booking.can(BookingAction.review))
+        ?_row(buttons),
+    ];
+    return rows.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.md,
+            children: rows,
+          );
+  }
+
+  /// Сколько кнопок о работе помещается внизу. Остальные в [_more].
+  static const _maxInBar = 3;
+
+  /// Кнопки в ряд. [isFirstWide]: первая на всю ширину, в ней сумма.
+  Widget? _row(List<Widget> buttons, {bool isFirstWide = false}) {
+    if (buttons.isEmpty) return null;
+    if (buttons.length == 1) return buttons.single;
+    if (isFirstWide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.md,
-        children: [for (final button in buttons) Expanded(child: button)],
-      ),
-    };
+        children: [buttons.first, ?_row(buttons.sublist(1))],
+      );
+    }
+    return Row(
+      spacing: AppSpacing.md,
+      children: [for (final button in buttons) Expanded(child: button)],
+    );
+  }
+
+  /// Остальное, что можно сделать с работой: нужно реже.
+  Widget _more(List<WorkAction> actions) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpacing.md,
+    children: [
+      for (final item in actions)
+        AppButton(
+          label: item.label,
+          kind: AppButtonKind.secondary,
+          loading: bookings.sending(_booking.id) == item.action,
+          onPressed: item.onPressed,
+        ),
+    ],
+  );
+
+  /// Смета, оплата и проезд. Проезд отдельно, только пока мастер не пришёл:
+  /// дальше он строка в общем счёте.
+  List<Widget> _money() {
+    final booking = _booking;
+    final estimates = booking.estimates;
+    return [
+      if (booking.isDeal && BookingMoney.isEmpty(booking))
+        BookingTravel(booking),
+      if (EstimateIntro.isNeeded(booking)) EstimateIntro(booking),
+      if (estimates?.open case final open?) EstimateCard(booking, open),
+      if (!BookingMoney.isEmpty(booking)) BookingMoney(booking),
+      for (final estimate in [?estimates?.main, ...?estimates?.extras])
+        if (estimate.id != estimates?.openId) EstimateCard(booking, estimate),
+    ];
   }
 
   /// Другое время: мастер предлагает, клиент выбирает.
@@ -395,8 +463,11 @@ class _BookingPageState extends State<_BookingPage> {
   }
 
   /// Код крупно: его читают вслух или показывают с телефона.
+  /// Под ним, чем рискует тот, кто скажет код заранее.
   Widget _code(String code) {
     final t = context.t;
+    final payment = _booking.travel?.payment;
+    final held = payment?.status == PaymentStatus.paid ? payment!.amount : null;
     return AppCard(
       selected: true,
       child: Column(
@@ -412,7 +483,14 @@ class _BookingPageState extends State<_BookingPage> {
           Text(
             t('booking.codeWhy'),
             textAlign: TextAlign.center,
-            style: context.text.caption,
+            style: context.text.body,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppNotice(
+            title: t('booking.codeWarn'),
+            text: held == null
+                ? t('booking.codeWarnFree')
+                : t('booking.codeWarnPaid', {'price': t.sum(held)}),
           ),
         ],
       ),

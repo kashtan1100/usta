@@ -62,7 +62,7 @@ void main() {
       find.descendant(of: find.byType(MasterCard), matching: find.text(text));
 
   Future<void> openProfile(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     rootBundle.clear();

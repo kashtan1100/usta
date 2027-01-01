@@ -55,6 +55,7 @@ import 'package:usta/ui_kit/ui_kit.dart';
 
 import '../tool/uz_cyrillic.dart';
 import 'fake_server.dart';
+import 'money_states.dart';
 
 const files = {
   AppLanguage.russian: 'ru',
@@ -263,6 +264,26 @@ void main() {
         (const Size(768, 1024), 1.0),
         (const Size(1280, 720), 1.0),
       ]) {
+        testWidgets('деньги: ${own.title}, ${size.width}', (tester) async {
+          phone(tester, size);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          final server = await FakeServer.install();
+          await server.signIn(
+            form: const MasterForm(
+              trades: {Trade.plumber},
+              experience: Experience.from1to3,
+              fullName: 'Абдурахмон Мирзаахмедов',
+              districts: 'Чиланзар',
+              priceFrom: 150000,
+              hourPrice: 80000,
+            ),
+          );
+          await language.choose(own);
+          await tester.pumpWidget(const UstaApp());
+          await tester.pumpAndSettle();
+          await checkMoneyScreens(tester, server);
+        });
+
         testWidgets('всё помещается: ${own.title}, ${size.width}', (
           tester,
         ) async {

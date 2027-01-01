@@ -81,7 +81,8 @@ extension TravelLabels on Translations {
                   : this('travel.refundOver$side'),
             if (refundAt != null)
               this('travel.refundAt$side', {'time': deadline(refundAt)}),
-            if (toMe && refundUntil != null) this('travel.paidToMe'),
+            if (refundUntil != null)
+              this(toMe ? 'travel.paidToMe' : 'travel.kept'),
           ],
           PaymentStatus.disputed => [this('travel.disputed$side')],
           PaymentStatus.released => [this('travel.released$side')],

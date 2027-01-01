@@ -260,6 +260,10 @@ class _OrderScreenState extends State<OrderScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _sending = false);
+      if (error.code == 'unpaidWork' && error.bookingId != null) {
+        await _payFirst(error.bookingId!);
+        return;
+      }
       showAppMessage(context, context.t.error(error));
       // Время могли занять: покажем, что осталось. Остальное не трогаем.
       unawaited(_loader.load());
@@ -274,6 +278,31 @@ class _OrderScreenState extends State<OrderScreen> {
         MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)),
       ),
     );
+  }
+
+  /// Прошлая работа не оплачена: сервер не примет заявку, пока с ней
+  /// не разобрались. Форма остаётся под записью, заполнять заново не нужно.
+  Future<void> _payFirst(int bookingId) async {
+    final t = context.t;
+    final agreed = await showAppConfirm(
+      context,
+      title: t('money.unpaidTitle'),
+      text: t('money.unpaidText'),
+      confirmLabel: t('money.unpaidOpen'),
+      cancelLabel: t('common.back'),
+      isDanger: false,
+    );
+    if (!agreed || !mounted) return;
+    try {
+      final booking = await bookings.find(bookingId);
+      if (!mounted) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+      if (mounted) unawaited(_loader.load());
+    } on ApiException catch (error) {
+      if (mounted) showAppMessage(context, t.error(error));
+    }
   }
 
   @override

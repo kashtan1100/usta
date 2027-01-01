@@ -37,8 +37,12 @@ class BookingAnswer extends StatefulWidget {
 }
 
 class _BookingAnswerState extends State<BookingAnswer> {
-  /// Ответ, который сейчас отправляем.
-  BookingAction? _sending;
+  /// Уже спрашиваем: второе нажатие не откроет второй вопрос.
+  bool _isAsking = false;
+
+  /// Экран с кнопками. Их самих могут нарисовать заново, пока открыт вопрос:
+  /// телефон повернули, окно растянули. Ответ при этом теряться не должен.
+  BuildContext get _screen => Navigator.of(context).context;
 
   /// Спрашивает [confirm], отправляет и говорит, что получилось.
   ///
@@ -50,19 +54,22 @@ class _BookingAnswerState extends State<BookingAnswer> {
     required Future<Booking> Function(Booking booking) change,
     required String Function(Booking changed) success,
   }) async {
-    if (_sending != null) return;
+    if (_isAsking || bookings.sending(widget.booking.id) != null) return;
     final t = context.t;
     final booking = widget.booking;
     // Кнопки исчезнут вместе с заявкой, а сообщение нужно и после.
-    final screen = Navigator.of(context).context;
-    if (confirm != null && !await confirm(booking) || !mounted) return;
-    setState(() => _sending = action);
+    final screen = _screen;
+    if (confirm != null) {
+      _isAsking = true;
+      final confirmed = await confirm(booking);
+      _isAsking = false;
+      if (!confirmed) return;
+    }
     final message = await changeBooking(
       t,
       () => change(booking),
       success: success,
     );
-    if (mounted) setState(() => _sending = null);
     if (screen.mounted) {
       showAppMessage(screen, message, buttonRows: booking.isDeal ? 2 : 1);
     }
@@ -74,7 +81,7 @@ class _BookingAnswerState extends State<BookingAnswer> {
     required String label,
     bool isDanger = false,
   }) => showAppConfirm(
-    context,
+    _screen,
     title: title,
     text: text,
     confirmLabel: label,
@@ -86,11 +93,12 @@ class _BookingAnswerState extends State<BookingAnswer> {
     final t = context.t;
     final price = widget.booking.travel?.openPrice;
     if (widget.booking.toMe) {
+      final screen = _screen;
       VisitTime? visit;
       _send(
         BookingAction.accept,
         confirm: (booking) async {
-          visit = await showAcceptForm(context, booking);
+          visit = await showAcceptForm(screen, booking);
           return visit != null;
         },
         change: (booking) => bookings.accept(booking, visit),
@@ -147,7 +155,7 @@ class _BookingAnswerState extends State<BookingAnswer> {
 
   void _cancel() => _send(
     BookingAction.cancel,
-    confirm: (booking) => confirmCancel(context, () => booking),
+    confirm: (booking) => confirmCancel(_screen, () => booking),
     change: bookings.cancel,
     success: cancelledMessage,
   );
@@ -169,7 +177,7 @@ class _BookingAnswerState extends State<BookingAnswer> {
         : AppButton(
             label: label,
             kind: main ? AppButtonKind.primary : AppButtonKind.secondary,
-            loading: _sending == action,
+            loading: bookings.sending(booking.id) == action,
             onPressed: onPressed,
           );
 

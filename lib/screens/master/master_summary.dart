@@ -69,6 +69,11 @@ class MasterSummary extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [for (final stat in stats) Expanded(child: stat)],
         ),
+        if (master.hourPrice case final price?)
+          Text(
+            t('master.hourPrice', {'price': t.sum(price)}),
+            style: context.text.label,
+          ),
         if (master.about.isNotEmpty)
           Text(master.about, style: context.text.body),
         Row(

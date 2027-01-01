@@ -377,14 +377,44 @@ class Booking {
   bool isPast(DateTime now) =>
       status == BookingStatus.accepted && !now.isBefore(windowEnds ?? ends);
 
-  /// Запись ждёт, что вошедший человек что-то отметит или, если он клиент,
-  /// ответит про проезд. Новые заявки мастера отдельно: [needsAnswer].
+  /// Мастер на месте, а сметы от него ещё не было и платить не за что.
+  bool get isBeforeEstimate =>
+      status == BookingStatus.working &&
+      estimates?.main == null &&
+      bill?.price == null &&
+      bill?.payment == null;
+
+  /// О деньгах за работу ждут меня: ответить на смету, принять работу,
+  /// заплатить или назвать цену. Своя сумма клиента не в счёт: цену должен
+  /// был назвать мастер.
+  bool get needsMoneyAnswer {
+    final isMasterTurn = estimates?.masterTurn;
+    return toMe
+        ? can(BookingAction.workAccept) ||
+              isDone && bill?.price == null && can(BookingAction.workOffer) ||
+              isMasterTurn == true ||
+              isBeforeEstimate && can(BookingAction.estimate)
+        : can(BookingAction.estimateAccept) && isMasterTurn == false ||
+              can(BookingAction.acceptWork) ||
+              can(BookingAction.workPay) && !can(BookingAction.workOwn) ||
+              (estimates?.isUnfinished ?? false) &&
+                  can(BookingAction.workProblem);
+  }
+
+  bool get isDone => status == BookingStatus.done;
+
+  /// Клиент думает над сметой: мастеру пока делать нечего.
+  bool get _isClientThinking => estimates?.masterTurn == false;
+
+  /// Запись ждёт, что вошедший человек что-то отметит, ответит на смету,
+  /// заплатит или, если он клиент, ответит про проезд. Новые заявки мастера отдельно: [needsAnswer].
   /// Отзыв не в счёт: он по желанию.
   bool needsMe(DateTime now) => toMe
       ? can(BookingAction.arrive) ||
-            can(BookingAction.finish) ||
-            can(BookingAction.dispute)
-      : isPast(now) || needsAnswer;
+            can(BookingAction.finish) && !_isClientThinking ||
+            can(BookingAction.dispute) ||
+            needsMoneyAnswer
+      : isPast(now) || needsAnswer || needsMoneyAnswer;
 
   /// Стоит ли отмечать её в календаре: отменённая никого не приведёт,
   /// а у той, что в переносе, нет времени.

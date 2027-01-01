@@ -279,7 +279,10 @@ class FakeServer {
       'review': null,
       'turn': status == 'pending' ? 'master' : null,
       'travel': null,
-      'estimate': null,
+      // Сметы ещё нет, но пределы для неё мастер уже знает.
+      'estimate': toMe && (actions?.contains('estimate') ?? false)
+          ? estimateJson(const [], toMe: true)
+          : null,
       'acceptance': null,
       'closedReason': null,
       'bill': const {'working', 'done'}.contains(status) ? billJson() : null,
@@ -1623,7 +1626,11 @@ class FakeServer {
         }
         booking['actions'] = [
           if (action == 'arrive') ...['finish', 'estimate'],
-          if (action == 'finish' && !isPaid) toMe ? 'work-offer' : 'work-pay',
+          if (action == 'finish' && !isPaid)
+            ...toMe
+                ? ['work-offer']
+                // Цены нет: клиент вводит свою сумму.
+                : ['work-pay', if (bill?['price'] == null) 'work-own'],
           if (action == 'finish' && isPaid && !toMe) 'review',
         ];
         booking.addAll({
@@ -1637,6 +1644,7 @@ class FakeServer {
             booking.addAll({
               'arrival': 'on_time',
               'arrivedAt': now,
+              'estimate': estimateJson(const [], toMe: true),
               'bill': billJson(),
             });
           case 'finish':
