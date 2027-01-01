@@ -11,6 +11,7 @@ class Work {
     required this.done,
     this.before,
     this.morePhotos = const [],
+    this.hidden = false,
   });
 
   /// Номер на сервере. null у новой работы, которую ещё не выложили.
@@ -34,6 +35,9 @@ class Work {
 
   /// Что сделано, по пунктам.
   final List<String> done;
+
+  /// Сервис скрыл её от клиентов. Видит это только сам мастер.
+  final bool hidden;
 }
 
 /// Коллекция работ. [images]: одна большая картинка и до двух маленьких.

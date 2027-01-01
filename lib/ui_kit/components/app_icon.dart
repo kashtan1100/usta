@@ -33,6 +33,7 @@ enum AppIcons {
   wallet,
   camera,
   picture,
+  warning,
   // Связь
   phone,
   chat,
@@ -50,6 +51,8 @@ enum AppIcons {
   homeOutline,
   profile,
   repair,
+  shield,
+  journal,
   // Профессии
   plumber,
   electrician,

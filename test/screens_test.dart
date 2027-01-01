@@ -50,6 +50,7 @@ import 'package:usta/widgets/master_row.dart';
 
 import 'fake_photos.dart';
 import 'fake_server.dart';
+import 'staff_states.dart';
 import 'support_states.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
@@ -790,6 +791,11 @@ void main() {
       testWidgets('поддержка: $name, шрифт x$textScale', (tester) async {
         setScreen(tester, screen, textScale);
         await checkSupportScreens(tester);
+      });
+
+      testWidgets('панель: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        await checkStaffScreens(tester);
       });
 
       testWidgets('фото: $name, шрифт x$textScale', (tester) async {

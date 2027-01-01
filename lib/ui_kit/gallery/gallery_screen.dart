@@ -654,6 +654,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
           hint: 'Ведёт на другой экран',
           onTap: () {},
         ),
+        AppLinkCard(
+          icon: AppIcons.warning,
+          title: 'Споры',
+          hint: 'С числом: столько там ждёт',
+          count: 3,
+          onTap: () {},
+        ),
         for (final time in const ['Завтра, 9–12', 'Завтра, 15–18'])
           AppOptionRow(
             title: time,

@@ -64,6 +64,7 @@ class WorkProblem {
     this.masterWon,
     this.isShared = false,
     this.byServer = false,
+    this.byStaff = false,
   });
 
   final String reason;
@@ -75,4 +76,7 @@ class WorkProblem {
   /// Клиент ничего не писал: мастер не закончил в срок, и деньги
   /// остановил сервер.
   final bool byServer;
+
+  /// Деньги остановил сотрудник сервиса, клиент не жаловался.
+  final bool byStaff;
 }

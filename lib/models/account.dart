@@ -2,6 +2,7 @@ import '../ui_kit/ui_kit.dart';
 import 'avatar.dart';
 import 'master.dart';
 import 'master_form.dart';
+import 'staff/staff_role.dart';
 import 'user_role.dart';
 
 /// Способы входа. Подпись в переводах: `account.<имя>`.
@@ -28,6 +29,7 @@ class Account {
     this.master,
     this.masterForm,
     this.block,
+    this.staff,
   });
 
   final int id;
@@ -50,6 +52,10 @@ class Account {
 
   /// Служба закрыла ему доступ. null, если всё хорошо.
   final AccountBlock? block;
+
+  /// Сотрудник сервиса: ему видна панель админа. Права всё равно проверяет
+  /// сервер. null у обычного человека.
+  final StaffRole? staff;
 }
 
 /// За что и до какого времени закрыт доступ. [until] null: бессрочно.

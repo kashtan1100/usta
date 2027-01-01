@@ -19,6 +19,19 @@ extension ErrorLabels on Translations {
     if (error.code == 'optionTaken' && (left ?? 0) == 0) {
       return this('error.optionsTaken');
     }
+    // В этих отказах суммы и сроки, а не «осталось N попыток».
+    final values = switch (error) {
+      ApiException(code: 'refundChanged', :final left?) => {'left': sum(left)},
+      ApiException(code: 'refundLimit', :final max?) => {'max': sum(max)},
+      ApiException(code: 'blockLimit', :final max?) => {'max': max},
+      ApiException(code: 'refundTooMuch', :final labor?, :final materials?) => {
+        'labor': sum(labor),
+        'materials': sum(materials),
+      },
+      ApiException(code: 'ticketTaken', :final name?) => {'name': name},
+      _ => null,
+    };
+    if (values != null) return this('error.${error.code}', values);
     if (left != null) return this('error.${error.code}', {'count': left});
     if (error case ApiException(code: 'masterPaused', :final until?)) {
       return this('error.masterPausedUntil', {'time': deadline(until)});

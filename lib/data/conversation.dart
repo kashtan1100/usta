@@ -49,6 +49,9 @@ class Conversation {
   /// сюда не считаем: чужое перед ним могло ещё не прийти.
   int _syncedTo = 0;
 
+  /// Последнее сообщение, которое человек точно видел на экране.
+  int get seen => _syncedTo;
+
   /// Сообщения уже загрузили хотя бы раз.
   bool get isLoaded => _loaded;
   bool _loaded = false;
@@ -126,6 +129,14 @@ abstract class Conversations<C extends Conversation> extends ChangeNotifier {
     if (message.photo == null) 'text': message.text,
     'photo': ?message.photo,
   };
+
+  /// Куда отправить: конец адреса после [Conversation.path].
+  @protected
+  String sendTo(C chat, Message message) => 'messages';
+
+  /// Разбирает одно сообщение из ответа.
+  @protected
+  Message readMessage(Json json) => messageFromJson(json);
 
   /// Сообщение дошло.
   @protected
@@ -291,7 +302,13 @@ abstract class Conversations<C extends Conversation> extends ChangeNotifier {
   /// Показывает сообщение сразу и отправляет его. [photo]: рисунок,
   /// [bytes]: настоящее фото, его ещё надо загрузить.
   @protected
-  void post(C chat, {String text = '', String? photo, Uint8List? bytes}) {
+  void post(
+    C chat, {
+    String text = '',
+    String? photo,
+    Uint8List? bytes,
+    bool isInternal = false,
+  }) {
     chat._outbox.add(
       Message(
         key: newKey(),
@@ -300,6 +317,7 @@ abstract class Conversations<C extends Conversation> extends ChangeNotifier {
         text: text,
         photo: photo,
         bytes: bytes,
+        isInternal: isInternal,
         state: MessageState.sending,
       ),
     );
@@ -331,12 +349,12 @@ abstract class Conversations<C extends Conversation> extends ChangeNotifier {
           if (owner != _owner) return;
           final json = await session.request(
             'POST',
-            '${chat.path}/messages',
+            '${chat.path}/${sendTo(chat, message)}',
             body,
           ) as Json;
           if (owner != _owner) return;
           onSent(chat, body);
-          _insert(chat, [messageFromJson(json['message'] as Json)]);
+          _insert(chat, [readMessage(json['message'] as Json)]);
           readInfo(chat, json[infoKey] as Json);
           _request++;
         } on ApiException catch (failure) {
@@ -363,8 +381,8 @@ abstract class Conversations<C extends Conversation> extends ChangeNotifier {
 
   // Общее
 
-  static List<Message> _messages(Json json) => [
-    for (final item in json['items'] as List) messageFromJson(item as Json),
+  List<Message> _messages(Json json) => [
+    for (final item in json['items'] as List) readMessage(item as Json),
   ];
 
   /// Новые с сервера по порядку, без пропусков.

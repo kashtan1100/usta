@@ -21,6 +21,7 @@ import 'package:usta/models/chat.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/schedule.dart';
 import 'package:usta/models/search.dart';
+import 'package:usta/models/staff/staff_role.dart';
 import 'package:usta/models/text_search.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/screens/account/account_screen.dart';
@@ -61,6 +62,7 @@ import 'fake_photos.dart';
 import 'fake_server.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
+import 'staff_states.dart';
 import 'support_states.dart';
 
 const files = {
@@ -325,6 +327,7 @@ void main() {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           final server = await FakeServer.install();
           await server.signIn(
+            staff: StaffRole.admin,
             form: const MasterForm(
               trades: {Trade.plumber},
               experience: Experience.from1to3,
@@ -596,6 +599,7 @@ void main() {
             ChatScreen(ChatPeer.master(master)),
             DisputeScreen(items[3]),
             ...await supportScreens(items.first),
+            ...await staffScreens(server),
             for (final booking in items) BookingScreen(booking),
             const MovesScreen(),
             for (final booking in items)

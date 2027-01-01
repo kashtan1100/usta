@@ -15,6 +15,7 @@ import '../models/rating.dart';
 import '../models/reliability.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
+import '../models/staff/staff_role.dart';
 import '../models/support.dart';
 import '../models/trade.dart';
 import '../models/travel.dart';
@@ -36,18 +37,20 @@ List<Master> mastersFromJson(dynamic json) => [
 ];
 
 Master masterFromJson(Json json) {
-  final works = [for (final work in json['works'] as List) _work(work as Json)];
+  final works = [
+    for (final work in json['works'] as List) workFromJson(work as Json),
+  ];
   final cover = json['cover'] as String;
   return Master(
     id: json['id'] as int,
     name: json['name'] as String,
     avatar: _avatar(json['avatar']),
-    trades: _trades(json),
+    trades: tradesFromJson(json),
     rating: (json['rating'] as num?)?.toDouble(),
     district: json['districts'] as String,
     priceFrom: json['priceFrom'] as int,
     hourPrice: json['hourPrice'] as int?,
-    experience: _experience(json),
+    experience: experienceFromJson(json),
     reviewsCount: json['reviewsCount'] as int,
     about: json['about'] as String,
     // Пока работ нет, страницу мастера не открыть, и обложка не видна.
@@ -127,9 +130,9 @@ Account accountFromJson(Json json) {
     masterForm: master == null
         ? null
         : MasterForm(
-            trades: _trades(master).toSet(),
+            trades: tradesFromJson(master).toSet(),
             otherTrade: master['otherTrade'] as bool,
-            experience: _experience(master),
+            experience: experienceFromJson(master),
             fullName: master['name'] as String,
             districts: master['districts'] as String,
             priceFrom: master['priceFrom'] as int,
@@ -143,6 +146,8 @@ Account accountFromJson(Json json) {
       ),
       _ => null,
     },
+    // Аккаунт, который запомнила прежняя версия приложения, этого не знает.
+    staff: StaffRole.values.asNameMap()[json['staff']],
   );
 }
 
@@ -201,11 +206,12 @@ Json workToJson(Work work) => {
 /// остальные показываем.
 List<Booking> bookingsFromJson(dynamic json) => [
   for (final item in json as List)
-    if (_status(item) != null) bookingFromJson(item as Json),
+    if (bookingStatusFromJson(item) != null) bookingFromJson(item as Json),
 ];
 
 /// null: состояние незнакомое, сервер новее приложения.
-BookingStatus? _status(dynamic json) => json['status'] == 'no_show'
+BookingStatus? bookingStatusFromJson(dynamic json) =>
+    json['status'] == 'no_show'
     ? BookingStatus.noShow
     : BookingStatus.values.asNameMap()[json['status']];
 
@@ -221,7 +227,7 @@ Booking bookingFromJson(Json json) {
   return Booking(
     id: json['id'] as int,
     toMe: toMe,
-    status: _status(json)!,
+    status: bookingStatusFromJson(json)!,
     autoAccepted: json['autoAccepted'] as bool,
     starts: DateTime.parse(json['startsAt'] as String),
     ends: DateTime.parse(json['endsAt'] as String),
@@ -238,7 +244,7 @@ Booking bookingFromJson(Json json) {
     clientName: json['clientName'] as String,
     clientAvatar: _avatar(json['clientAvatar']),
     arrivalCode: json['arrivalCode'] as String?,
-    work: work == null ? null : _work(work),
+    work: work == null ? null : workFromJson(work),
     actions: {
       for (final action in BookingAction.values)
         if ((json['actions'] as List).contains(action.path)) action,
@@ -268,7 +274,7 @@ Booking bookingFromJson(Json json) {
         ? null
         : AnswerCost(
             cost: (json['declineCost'] as num).toDouble(),
-            level: _level(json['declineLevel']),
+            level: levelFromJson(json['declineLevel']),
             pauseDays: json['declinePauseDays'] as int?,
           ),
     silence: silence == null
@@ -277,7 +283,7 @@ Booking bookingFromJson(Json json) {
             result: SilenceResult.values.asNameMap()[silence['result']],
             cost: AnswerCost(
               cost: (silence['cost'] as num).toDouble(),
-              level: _level(silence['level']),
+              level: levelFromJson(silence['level']),
               pauseDays: silence['pauseDays'] as int?,
             ),
           ),
@@ -515,12 +521,13 @@ Bill _bill(Json json) {
                 : _masterWon(problem['winner']),
             isShared: problem['winner'] == 'both',
             byServer: problem['openedBy'] == 'system',
+            byStaff: problem['openedBy'] == 'staff',
           ),
   );
 }
 
 /// Незнакомый уровень (сервер новее приложения) ничего не меняет.
-ReliabilityLevel _level(dynamic name) =>
+ReliabilityLevel levelFromJson(dynamic name) =>
     ReliabilityLevel.values.asNameMap()[name] ?? ReliabilityLevel.ok;
 
 Reliability reliabilityFromJson(Json json) {
@@ -532,19 +539,19 @@ Reliability reliabilityFromJson(Json json) {
     'no_show': ReliabilityKind.noShow,
   };
   return Reliability(
-    level: _level(json['level']),
+    level: levelFromJson(json['level']),
     points: (json['points'] as num).toDouble(),
     total: json['total'] as int,
     percent: json['percent'] as int,
     days: json['days'] as int,
     nextPauseDays: json['nextPauseDays'] as int,
     pausedUntil: _time(json['pausedUntil']),
-    nextLevel: next == null ? null : _level(next['level']),
+    nextLevel: next == null ? null : levelFromJson(next['level']),
     declinesLeft: next?['declines'] as int?,
     levels: [
       for (final limit in json['levels'] as List)
         LevelLimit(
-          level: _level(limit['level']),
+          level: levelFromJson(limit['level']),
           points: (limit['points'] as num).toDouble(),
           percent: limit['percent'] as int,
         ),
@@ -613,6 +620,7 @@ RatingEvent ratingEventFromJson(Json json) => RatingEvent(
   at: DateTime.parse(json['at'] as String),
   clientName: json['clientName'] as String,
   counted: json['counted'] as bool,
+  voided: json['voided'] as bool? ?? false,
   disputed: json['disputed'] as bool,
   masterWon: _masterWon(json['winner']),
   delta: (json['delta'] as num?)?.toDouble(),
@@ -664,7 +672,7 @@ MasterSchedule scheduleFromJson(Json json) => MasterSchedule(
 /// «2027-01-05» это день без времени.
 DateTime _day(dynamic text) => DateTime.parse('${text}T00:00:00Z');
 
-Work _work(Json json) => Work(
+Work workFromJson(Json json) => Work(
   id: json['id'] as int,
   title: json['title'] as String,
   category: json['category'] as String,
@@ -675,6 +683,7 @@ Work _work(Json json) => Work(
   price: json['price'] as int,
   place: json['place'] as String?,
   done: _strings(json['done']),
+  hidden: json['hidden'] as bool? ?? false,
 );
 
 /// С [isMine] это отзыв самого вошедшего.
@@ -717,13 +726,13 @@ List<WorkCollection> _collections(List<Work> works) {
 }
 
 /// Незнакомую профессию (сервер новее приложения) пропускаем.
-List<Trade> _trades(Json json) {
+List<Trade> tradesFromJson(Json json) {
   final known = Trade.values.asNameMap();
   return [for (final name in _strings(json['trades'])) ?known[name]]
     ..sort((a, b) => a.index - b.index);
 }
 
-Experience? _experience(Json json) =>
+Experience? experienceFromJson(Json json) =>
     Experience.values.asNameMap()[json['experience']];
 
 List<String> _strings(dynamic json) => (json as List).cast<String>();
@@ -740,7 +749,7 @@ ChatInfo chatFromJson(Json json) {
       name: json['${other}Name'] as String,
       avatar: _avatar(json['${other}Avatar']),
     ),
-    work: work == null ? null : _work(work),
+    work: work == null ? null : workFromJson(work),
     last: messageFromJson(json['last'] as Json),
     unread: json['unread'] as int,
   );

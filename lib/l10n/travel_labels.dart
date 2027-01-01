@@ -89,6 +89,11 @@ extension TravelLabels on Translations {
           PaymentStatus.refunding => [this('travel.refunding$side')],
           PaymentStatus.refunded => [this('travel.refunded$side')],
         },
+        // Вернули не всё: остаток у мастера.
+        if (payment.returned > 0 &&
+            payment.status != PaymentStatus.refunding &&
+            payment.status != PaymentStatus.refunded)
+          this('travel.returnedPart', {'price': sum(payment.returned)}),
         if (payment.isTest) this('travel.testHint'),
       ],
     );

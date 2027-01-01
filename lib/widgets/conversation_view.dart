@@ -29,6 +29,8 @@ class ConversationView<C extends Conversation> extends StatefulWidget {
     this.onRetry,
     this.photoOf,
     this.maxLength = 1000,
+    this.hint,
+    this.bar,
   });
 
   final Conversations<C> store;
@@ -63,6 +65,12 @@ class ConversationView<C extends Conversation> extends StatefulWidget {
   /// Загруженное фото сообщения. null: в сообщении рисунок.
   final ImageProvider Function(Message message, {bool isLarge})? photoOf;
   final int maxLength;
+
+  /// Подсказка в поле ввода. null: «Сообщение».
+  final String Function(C chat)? hint;
+
+  /// Что показать вместо поля ввода. Ответ null: само поле.
+  final Widget? Function(C chat)? bar;
 
   @override
   State<ConversationView<C>> createState() => _ConversationViewState<C>();
@@ -218,6 +226,7 @@ class _ConversationViewState<C extends Conversation>
   Widget _inputBar(C chat) {
     final t = context.t;
     final error = chat.error;
+    if (widget.bar?.call(chat) case final bar?) return AppBottomBar(child: bar);
     return AppBottomBar(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,7 +249,7 @@ class _ConversationViewState<C extends Conversation>
               ),
               Expanded(
                 child: AppMessageField(
-                  hint: t('chat.placeholder'),
+                  hint: widget.hint?.call(chat) ?? t('chat.placeholder'),
                   controller: _input,
                   maxLength: widget.maxLength,
                   onChanged: (text) => _store.setDraft(chat, text),

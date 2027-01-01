@@ -15,6 +15,7 @@ import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
 import '../../widgets/reliability_card.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/staff_entry_card.dart';
 import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
@@ -194,6 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const ZoneScreen(),
       ),
       const SupportCard(),
+      if (session.account?.staff != null) const StaffEntryCard(),
     ],
   );
 
@@ -323,11 +325,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           for (final work in master.works)
             tile(
-              (height) => AppImageButton(
-                work.image,
-                label: work.title,
-                height: height,
-                onTap: () => _open(WorkScreen(master: master, work: work)),
+              (height) => Stack(
+                children: [
+                  AppImageButton(
+                    work.image,
+                    label: work.title,
+                    height: height,
+                    onTap: () => _open(WorkScreen(master: master, work: work)),
+                  ),
+                  // Скрыл сотрудник: клиенты эту работу не видят.
+                  if (work.hidden)
+                    Positioned(
+                      left: AppSpacing.xs,
+                      bottom: AppSpacing.xs,
+                      child: IgnorePointer(
+                        child: AppPhotoLabel(context.t('staff.hidden')),
+                      ),
+                    ),
+                ],
               ),
             ),
         ],

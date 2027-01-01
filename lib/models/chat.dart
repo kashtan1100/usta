@@ -59,6 +59,7 @@ class Message {
     this.photo,
     this.bytes,
     this.author,
+    this.isInternal = false,
     this.call,
     this.state = MessageState.sent,
   });
@@ -81,6 +82,9 @@ class Message {
   /// Имя сотрудника поддержки. В обычном чате null.
   final String? author;
 
+  /// Заметка сотрудников: сам человек её не видит. Бывает только в панели.
+  final bool isInternal;
+
   /// Звонок, который закончился. [fromMe]: звонил я.
   final CallRecord? call;
   final MessageState state;
@@ -98,6 +102,7 @@ class Message {
     photo: photo ?? this.photo,
     bytes: bytes,
     author: author,
+    isInternal: isInternal,
     state: state ?? this.state,
   );
 }

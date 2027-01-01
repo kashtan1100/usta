@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
+import 'app_badges.dart';
 import 'app_card.dart';
 import 'app_icon.dart';
 import 'app_list_row.dart';
@@ -18,6 +20,7 @@ class AppLinkCard extends StatelessWidget {
     required this.hint,
     required this.onTap,
     this.selected = false,
+    this.count = 0,
   });
 
   final AppIcons icon;
@@ -27,6 +30,9 @@ class AppLinkCard extends StatelessWidget {
 
   /// Цветная: требует внимания.
   final bool selected;
+
+  /// Сколько там ждёт: число перед стрелкой. Ноль не показываем.
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +46,16 @@ class AppLinkCard extends StatelessWidget {
         leading: AppIcon(icon, color: color),
         title: title,
         subtitle: hint,
-        trailing: AppNextArrow(color: color),
+        trailing: count == 0
+            ? AppNextArrow(color: color)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.sm,
+                children: [
+                  AppCountBadge(count),
+                  AppNextArrow(color: color),
+                ],
+              ),
       ),
     );
   }

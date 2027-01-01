@@ -120,6 +120,7 @@ class _RatingScreenState extends State<RatingScreen> {
     final t = context.t;
     final delta = event.delta;
     final (text, color) = switch (delta) {
+      _ when event.voided => (t('rating.voided'), context.colors.textSecondary),
       _ when event.disputed && event.masterWon == null => (
         t('rating.disputed'),
         context.colors.textSecondary,

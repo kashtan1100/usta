@@ -106,6 +106,8 @@ extension BookingLabels on Translations {
     BookingStatus.accepted => 'booking.isAccepted',
     BookingStatus.declined =>
       booking.toMe ? 'booking.declinedByMe' : 'booking.declinedByMaster',
+    BookingStatus.cancelled when booking.closedReason == ClosedReason.service =>
+      'booking.cancelledByService',
     BookingStatus.cancelled =>
       booking.toMe ? 'booking.cancelledByClient' : 'booking.cancelledByMe',
     BookingStatus.working => 'booking.isWorking',
@@ -247,7 +249,10 @@ extension BookingLabels on Translations {
       ],
       BookingStatus.declined => [if (!toMe) this('booking.declinedHint')],
       BookingStatus.cancelled => [
-        if (toMe && booking.movedFrom != null) this('spare.cancelledToMe'),
+        if (booking.closedReason == ClosedReason.service)
+          this('booking.cancelledByServiceHint')
+        else if (toMe && booking.movedFrom != null)
+          this('spare.cancelledToMe'),
       ],
       BookingStatus.working => [
         // Смету объясняет её карточка, здесь только чья очередь.
@@ -277,7 +282,7 @@ extension BookingLabels on Translations {
       },
       BookingStatus.closed => [
         this(switch (booking.closedReason) {
-          null => 'booking.closedHint',
+          null || ClosedReason.service => 'booking.closedHint',
           ClosedReason.estimateDeclined => 'booking.estimateDeclined',
           ClosedReason.estimateExpired => 'booking.estimateExpired',
         }),

@@ -36,6 +36,7 @@ class RatingEvent {
     required this.at,
     required this.clientName,
     required this.counted,
+    this.voided = false,
     this.disputed = false,
     this.masterWon,
     this.delta,
@@ -57,6 +58,9 @@ class RatingEvent {
 
   /// Влияет ли на рейтинг сейчас.
   final bool counted;
+
+  /// Сервис его отменил: в рейтинг не идёт.
+  final bool voided;
   final bool disputed;
 
   /// Чем закончился спор. null, пока не решён.

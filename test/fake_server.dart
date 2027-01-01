@@ -17,14 +17,18 @@ import 'package:usta/data/links.dart';
 import 'package:usta/data/places.dart' as app_places;
 import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
+import 'package:usta/data/staff/staff.dart' as app_staff;
+import 'package:usta/data/staff/staff_support.dart';
 import 'package:usta/data/support.dart' as app_support;
 import 'package:usta/data/test_data.dart';
 import 'package:usta/models/master.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/schedule.dart';
+import 'package:usta/models/staff/staff_role.dart';
 import 'package:usta/models/user_role.dart';
 
 import 'fake_calls.dart';
+import 'fake_staff.dart';
 import 'fake_support.dart';
 
 /// Сервер в памяти: отвечает как настоящий, но без сети и базы.
@@ -65,6 +69,9 @@ class FakeServer {
 
   /// Поддержка: обращения и ответы.
   final support = FakeSupport();
+
+  /// Панель админа. Открыта, если в [me] есть `staff`.
+  final staff = FakeStaff();
 
   /// Идущий звонок, как его видит вошедший. null, если звонка нет.
   Map<String, dynamic>? call;
@@ -235,6 +242,8 @@ class FakeServer {
     await restart();
     app_chats.chats.reset();
     app_support.support.reset();
+    app_staff.staff.reset();
+    staffSupport.reset();
     return server;
   }
 
@@ -1144,11 +1153,16 @@ class FakeServer {
   }
 
   /// Уже вошёл этот человек, с [form] он мастер.
-  Future<void> signIn({MasterForm? form, UserRole? role}) async {
+  Future<void> signIn({
+    MasterForm? form,
+    UserRole? role,
+    StaffRole? staff,
+  }) async {
     me = {
       'id': 999,
       'role': (role ?? (form == null ? UserRole.client : UserRole.master)).name,
       'name': form?.fullName ?? '',
+      'staff': ?staff?.name,
       'identities': [
         {'provider': 'phone', 'display': '901234567'},
       ],
@@ -1185,6 +1199,7 @@ class FakeServer {
         const {'GET /masters', 'GET /bookings'}.contains(requests.last) ||
         requests.last.startsWith('GET /chats') ||
         requests.last.startsWith('GET /support') ||
+        requests.last.startsWith('GET /staff') ||
         RegExp(r'^GET /bookings/\d+/slots$').hasMatch(requests.last);
     final signedIn = request.headers['authorization'] == 'Bearer token';
     var error = isBackground ? null : failWith;
@@ -1207,6 +1222,15 @@ class FakeServer {
               path != 'POST /auth/signout' &&
               query['kind'] != 'support':
         error = 'blocked';
+      case final path when signedIn && path.contains(' /staff/'):
+        final answer = staff.answer(request.method, request.url, body, me!);
+        result = answer.result;
+        error = answer.error;
+        details = answer.details;
+        if (staff.loseAnswer && request.method == 'POST') {
+          staff.loseAnswer = false;
+          throw http.ClientException('нет связи');
+        }
       case final path when signedIn && path.contains(' /support/'):
         result = support.answer(request.method, request.url, body, bookings);
         if (result == null) error = 'notFound';

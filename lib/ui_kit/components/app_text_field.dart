@@ -20,6 +20,7 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.maxLines = 1,
+    this.maxLength,
     this.enabled = true,
     this.autofocus = false,
     this.prefix,
@@ -44,6 +45,9 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final int maxLines;
+
+  /// Длиннее не набрать.
+  final int? maxLength;
   final bool enabled;
   final bool autofocus;
   final Iterable<String>? autofillHints;
@@ -72,7 +76,11 @@ class AppTextField extends StatelessWidget {
             controller: controller,
             enabled: enabled,
             keyboardType: keyboardType,
-            inputFormatters: inputFormatters,
+            inputFormatters: [
+              ...?inputFormatters,
+              if (maxLength != null)
+                LengthLimitingTextInputFormatter(maxLength),
+            ],
             minLines: maxLines,
             maxLines: maxLines,
             autofocus: autofocus,

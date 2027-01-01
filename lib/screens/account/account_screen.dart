@@ -11,6 +11,7 @@ import '../../widgets/account_actions.dart';
 import '../../widgets/avatar_field.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/staff_entry_card.dart';
 import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
 import '../login/phone_screen.dart';
@@ -132,6 +133,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ],
         const SupportCard(),
+        if (session.account?.staff != null) const StaffEntryCard(),
         const LoginMethods(),
         const LanguageChooser(),
         const ThemeChooser(),

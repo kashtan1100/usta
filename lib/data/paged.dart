@@ -58,6 +58,38 @@ class PagedList<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Тихо обновляет всё, до чего уже долистали: прежнее остаётся на экране,
+  /// пока новое не пришло. Не вышло: тоже остаётся.
+  Future<void> reload() async {
+    if (!_started) return more();
+    if (_loading) return;
+    final request = ++_request;
+    final fresh = <T>[];
+    Object? next;
+    ApiException? error;
+    try {
+      do {
+        final page = await _fetch(next);
+        if (_disposed || request != _request) return;
+        fresh.addAll(page.items);
+        next = page.next;
+      } while (next != null && fresh.length < _items.length);
+    } on ApiException catch (failure) {
+      error = failure;
+    } catch (_) {
+      error = const ApiException(ApiException.server);
+    }
+    if (_disposed || request != _request) return;
+    _error = error;
+    if (error == null) {
+      _items
+        ..clear()
+        ..addAll(fresh);
+      _next = next;
+    }
+    notifyListeners();
+  }
+
   /// С начала: сменили фильтр.
   Future<void> restart() {
     _request++;

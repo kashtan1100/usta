@@ -10,7 +10,8 @@ import '../screens/photo/photo_screen.dart';
 import '../ui_kit/ui_kit.dart';
 
 /// Сообщение в переписке: своё справа, собеседника слева. Сотрудник поддержки
-/// подписан именем.
+/// подписан именем. Заметка для своих медовая и подписана: с ответом человеку
+/// её не спутать.
 /// Если не ушло, под ним причина и что можно сделать.
 class MessageBubble extends StatelessWidget {
   const MessageBubble(
@@ -56,10 +57,14 @@ class MessageBubble extends StatelessWidget {
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             children: [
-              if (message.author case final author?)
+              if ([
+                    ?message.author,
+                    if (message.isInternal) t('staff.ticket.noteLabel'),
+                  ]
+                  case final labels when labels.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                  child: Text(author, style: context.text.small),
+                  child: Text(labels.join(' · '), style: context.text.small),
                 ),
               if (message.call != null)
                 _call(context, note)
@@ -164,7 +169,12 @@ class MessageBubble extends StatelessWidget {
   }
 
   Widget _text(BuildContext context, String note) {
-    final fromMe = message.fromMe;
+    final colors = context.colors;
+    final (background, ink, soft) = message.isInternal
+        ? (colors.accent, colors.onAccent, colors.onAccent)
+        : message.fromMe
+        ? (colors.brand, colors.onBrand, colors.onBrandSoft)
+        : (colors.surface, null, null);
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -172,28 +182,16 @@ class MessageBubble extends StatelessWidget {
           vertical: AppSpacing.md,
         ),
         decoration: BoxDecoration(
-          color: fromMe ? context.colors.brand : context.colors.surface,
+          color: background,
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              message.text,
-              style: fromMe
-                  ? context.text.input.copyWith(color: context.colors.onBrand)
-                  : context.text.input,
-            ),
+            Text(message.text, style: context.text.input.copyWith(color: ink)),
             // Не ушло: времени нет, причина ниже.
             if (message.state != MessageState.failed)
-              Text(
-                note,
-                style: fromMe
-                    ? context.text.small.copyWith(
-                        color: context.colors.onBrandSoft,
-                      )
-                    : context.text.small,
-              ),
+              Text(note, style: context.text.small.copyWith(color: soft)),
           ],
         ),
       ),

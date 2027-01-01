@@ -46,7 +46,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Крупный выбор (роль, язык) | `AppOptionCard` |
 | Один из нескольких в столбик, занятый красным | `AppOptionRow`. Время из записи: `TimeOptionRow` |
 | Карточка | `AppCard` |
-| Ссылка на другой экран: иконка, название, стрелка | `AppLinkCard`, одна стрелка `AppNextArrow` |
+| Ссылка на другой экран: иконка, название, сколько там ждёт, стрелка | `AppLinkCard`, одна стрелка `AppNextArrow` |
 | Плитка с иконкой и подписью | `AppIconTile` |
 | Пункт главного меню с числом | `AppMenuItem` |
 | Кнопка на экране звонка | `AppCallButton` |

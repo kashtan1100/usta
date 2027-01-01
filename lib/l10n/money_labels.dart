@@ -42,7 +42,10 @@ extension MoneyLabels on Translations {
         });
 
   /// Состояние сметы коротко.
-  String estimateStatus(Estimate estimate) => this(switch (estimate.status) {
+  String estimateStatus(Estimate estimate) =>
+      estimateStatusName(estimate.status);
+
+  String estimateStatusName(EstimateStatus status) => this(switch (status) {
     EstimateStatus.offered || EstimateStatus.change => 'booking.isWaiting',
     EstimateStatus.approved => 'estimate.agreedLabel',
     EstimateStatus.declined => 'estimate.declinedLabel',
@@ -148,7 +151,9 @@ extension MoneyLabels on Translations {
         title = this('money.stopped');
         hints.addAll([
           this(
-            problem?.byServer ?? false
+            problem?.byStaff ?? false
+                ? 'money.problemStaff'
+                : problem?.byServer ?? false
                 ? 'money.problemServer'
                 : 'money.problem$side',
           ),

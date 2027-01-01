@@ -125,6 +125,9 @@ enum ClosedReason {
 
   /// Смету вовремя не согласовали.
   estimateExpired,
+
+  /// Запись отменил сотрудник сервиса.
+  service,
 }
 
 /// Спор о неявке. [masterWon] null, пока не решён.

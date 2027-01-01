@@ -17,6 +17,9 @@ class ApiException implements Exception {
     this.max,
     this.until,
     this.bookingId,
+    this.labor,
+    this.materials,
+    this.name,
     this.isSignedOut = false,
   });
 
@@ -43,6 +46,13 @@ class ApiException implements Exception {
 
   /// Какая запись мешает: `unpaidWork`.
   final int? bookingId;
+
+  /// Сколько ещё можно вернуть за работу и за материалы: `refundTooMuch`.
+  final int? labor;
+  final int? materials;
+
+  /// Кто из сотрудников успел раньше: `ticketTaken`.
+  final String? name;
 
   /// Наш сервер точно сказал: такого ключа входа больше нет. Одного кода
   /// `unauthorized` мало, так отвечают и чужие программы на этом же адресе.
@@ -129,6 +139,9 @@ class Api {
         max: _int(json['max']),
         until: DateTime.tryParse('${json['until']}'),
         bookingId: _int(json['bookingId']),
+        labor: _int(json['labor']),
+        materials: _int(json['materials']),
+        name: json['name'] is String ? json['name'] as String : null,
         isSignedOut:
             response.statusCode == 401 &&
             code == 'unauthorized' &&

@@ -211,6 +211,10 @@ class _WorkSummary extends StatelessWidget {
             ),
           ),
         ],
+        if (work.hidden) ...[
+          const SizedBox(height: AppSpacing.md),
+          AppNotice(title: t('work.hidden'), text: t('work.hiddenHint')),
+        ],
         const SizedBox(height: AppSpacing.page),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
