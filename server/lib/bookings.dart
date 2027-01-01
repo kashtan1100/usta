@@ -349,6 +349,12 @@ Future<int> _create(
         if (own == null) throw ApiError.badRequest;
       }
 
+      // Строка мастера занята нами, поэтому зона сейчас не сменится.
+      final (:zones, :nearKm, :onlyZone) = await loadZones(tx, master);
+      final travel = travelTo(point, zones, nearKm);
+      final far = zoneRefusal(travel, onlyZone: onlyZone);
+      if (far != null) throw far;
+
       final start = timeAt(day, hour);
       final end = start.add(windowLength);
       final taken = await tx.row(
@@ -382,9 +388,6 @@ Future<int> _create(
         throw const ApiError(409, 'tooManyBookings');
       }
 
-      // Строка мастера занята нами, поэтому зона сейчас не сменится.
-      final (:zones, :nearKm) = await loadZones(tx, master);
-      final travel = travelTo(point, zones, nearKm);
       final row = await tx.row(
         '''
         INSERT INTO bookings (client_id, master_id, work_id, task, photos,

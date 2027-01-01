@@ -91,12 +91,13 @@ int? suggestedPrice(int? beyondKm, Settings settings) {
 }
 
 /// Зона мастера. Центры уже округлены, других в базе нет.
-Future<({List<Zone> zones, double nearKm})> loadZones(
+/// `onlyZone`: за её пределы мастер не едет и не договаривается.
+Future<({List<Zone> zones, double nearKm, bool onlyZone})> loadZones(
   Session db,
   int master,
 ) async {
   final rows = await db.rows(
-    'SELECT m.near_km, z.lat, z.lng, z.radius_km FROM masters m '
+    'SELECT m.near_km, m.only_zone, z.lat, z.lng, z.radius_km FROM masters m '
     'LEFT JOIN master_zones z ON z.master_id = m.id '
     'WHERE m.id = @id ORDER BY z.id',
     {'id': master},
@@ -113,8 +114,19 @@ Future<({List<Zone> zones, double nearKm})> loadZones(
           ),
     ],
     nearKm: rows.first['near_km'] as double,
+    onlyZone: rows.first['only_zone'] as bool,
   );
 }
+
+/// Почему заявку в это место не принять. null: можно.
+///
+/// Без точки неизвестно, его ли это район, поэтому её надо отметить.
+ApiError? zoneRefusal(Travel? travel, {required bool onlyZone}) =>
+    !onlyZone || !(travel?.level.isNegotiable ?? false)
+    ? null
+    : travel!.level == TravelLevel.unknown
+    ? const ApiError(409, 'zoneNeedsPoint')
+    : const ApiError(409, 'outOfZone');
 
 /// Зона мастера `m` для его JSON в каталоге.
 const zonesJson = '''
@@ -141,10 +153,14 @@ void addZoneRoutes(Router router, Pool<void> db, Payments payments) {
       final settings = await Settings.load(tx);
       final zones = _readZones(body['zones'], settings);
       final near = _km(body['nearKm'], 0, settings['zone_near_max_km']);
-      await tx.rows('UPDATE masters SET near_km = @near WHERE id = @id', {
-        'near': near,
-        'id': user,
-      });
+      // Прежняя версия приложения о нём не знает: остаётся, как было.
+      final only = body['onlyZone'] ?? (await loadZones(tx, user)).onlyZone;
+      if (only is! bool) throw ApiError.badRequest;
+      final isOnly = only && zones.isNotEmpty;
+      await tx.rows(
+        'UPDATE masters SET near_km = @near, only_zone = @only WHERE id = @id',
+        {'near': isOnly ? 0.0 : near, 'only': isOnly, 'id': user},
+      );
       await tx.rows('DELETE FROM master_zones WHERE master_id = @id', {
         'id': user,
       });
@@ -179,15 +195,19 @@ void addZoneRoutes(Router router, Pool<void> db, Payments payments) {
           },
     }.point();
     final master = int.tryParse(id) ?? (throw ApiError.notFound);
-    final (:zones, :nearKm) = await loadZones(db, master);
+    final (:zones, :nearKm, :onlyZone) = await loadZones(db, master);
     final settings = await Settings.load(db);
     final travel = travelTo(point, zones, nearKm);
     return json({
       'level': travel?.level.name,
-      'negotiable': travel?.level.isNegotiable ?? false,
+      'negotiable': !onlyZone && (travel?.level.isNegotiable ?? false),
+      // Да: за пределы зоны и без точки заявку не принять.
+      'onlyZone': onlyZone,
       'distanceKm': travel?.km,
       'beyondKm': travel?.beyondKm,
-      'suggestedPrice': suggestedPrice(travel?.beyondKm, settings),
+      'suggestedPrice': onlyZone
+          ? null
+          : suggestedPrice(travel?.beyondKm, settings),
       // Нет: доплату мастер назвать не сможет, только принять так.
       'canPay': payments.isOn,
     });
@@ -229,7 +249,7 @@ double _km(Object? value, int min, int max) {
 }
 
 Future<Row> _loadMine(Session db, int master) async {
-  final (:zones, :nearKm) = await loadZones(db, master);
+  final (:zones, :nearKm, :onlyZone) = await loadZones(db, master);
   final settings = await Settings.load(db);
   return {
     'zones': [
@@ -237,6 +257,7 @@ Future<Row> _loadMine(Session db, int master) async {
         {'lat': zone.lat, 'lng': zone.lng, 'radiusKm': zone.radiusKm},
     ],
     'nearKm': nearKm,
+    'onlyZone': onlyZone,
     'limits': {
       'zones': settings['zones_max'],
       'minKm': settings['zone_min_km'],

@@ -273,6 +273,7 @@ void main() {
         // 20 000 + 12 × 4000 = 68 000, вверх до 5000.
         'suggestedPrice': 70000,
         'canPay': true,
+        'onlyZone': false,
       });
       expect((await ask(1000))['suggestedPrice'], 500000);
       await db.execute(
@@ -293,6 +294,86 @@ void main() {
         expect(await client.fail('GET', '$path?$query'), 'badRequest');
       }
       expect(await client.fail('GET', '/masters/999999/travel'), 'notFound');
+    });
+  });
+
+  group('только мой район', () {
+    Future<Map<String, dynamic>> only(Object? value, {num near = 3}) =>
+        master.ok('PUT', '/me/zones', {
+          'zones': [
+            {'lat': 41.28, 'lng': 69.2, 'radiusKm': 5},
+          ],
+          'nearKm': near,
+          'onlyZone': ?value,
+        });
+    Future<(int, Map<String, dynamic>)> send(double? km, {int hour = 9}) =>
+        client.send('POST', '/bookings', {
+          'masterId': masterId,
+          'task': 'Течёт кран',
+          'address': 'Чиланзар, дом 12',
+          if (km != null) ...{'lat': north(km), 'lng': 69.2},
+          'day': '2027-01-05',
+          'hour': hour,
+        });
+
+    test('сохраняется и виден всем, пояса нет', () async {
+      expect((await setZone())['onlyZone'], false);
+      final saved = await only(true);
+      expect((saved['onlyZone'], saved['nearKm']), (true, 0));
+      final seen = await other.ok('GET', '/masters/$masterId');
+      expect((seen['onlyZone'], seen['nearKm']), (true, 0));
+      // Прежнее приложение поля не шлёт: запрет остаётся.
+      expect((await only(null))['onlyZone'], true);
+      expect(
+        await master.fail('PUT', '/me/zones', {
+          'zones': <Object>[],
+          'nearKm': 0,
+          'onlyZone': 'да',
+        }),
+        'badRequest',
+      );
+      final off = await only(false);
+      expect((off['onlyZone'], off['nearKm']), (false, 3));
+      // Без кругов района нет, и запрещать нечего.
+      await only(true);
+      expect((await setZone(zones: []))['onlyZone'], false);
+    });
+
+    test('за пределы и без точки заявку не принимаем', () async {
+      await only(true);
+      for (final (km, error) in [
+        (5.5, 'outOfZone'),
+        (19.9, 'outOfZone'),
+        (null, 'zoneNeedsPoint'),
+      ]) {
+        final (status, json) = await send(km);
+        expect((status, json['error']), (409, error));
+      }
+      final (status, booking) = await send(4);
+      expect((status, booking['travel']['level']), (200, 'inside'));
+      client.token = null;
+      final path = '/masters/$masterId/travel';
+      expect(await client.ok('GET', '$path?lat=${north(19.9)}&lng=69.2'), {
+        'level': 'outside',
+        'negotiable': false,
+        'distanceKm': 20,
+        'beyondKm': 15,
+        'suggestedPrice': null,
+        'canPay': true,
+        'onlyZone': true,
+      });
+      final unknown = await client.ok('GET', path);
+      expect((unknown['level'], unknown['negotiable']), ('unknown', false));
+    });
+
+    test('прежняя дальняя заявка живёт по своим правилам', () async {
+      await setZone();
+      final id = (await book())['id'] as int;
+      await only(true);
+      final booking = await see(master, id);
+      expect(booking['travel']['negotiable'], true);
+      expect(booking['actions'], contains('offer'));
+      await master.ok('POST', '/bookings/$id/offer', {'price': 50000});
     });
   });
 

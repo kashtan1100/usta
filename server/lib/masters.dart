@@ -67,6 +67,7 @@ Future<List<Row>> _loadMasters(
               WHEN @exact::boolean THEN jsonb_build_object('lat', m.lat, 'lng', m.lng)
               ELSE rough_point(m.lat, m.lng) END AS point,
          $zonesJson AS zones, m.near_km AS "nearKm",
+         m.only_zone AS "onlyZone",
          coalesce(nullif(m.cover, ''), w.items -> 0 ->> 'image', '') AS cover,
          r.rating, coalesce(r.reviews, 0) AS "reviewsCount",
          coalesce(r.on_time, 0) AS "onTime", coalesce(r.late, 0) AS late,
