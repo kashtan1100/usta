@@ -104,11 +104,6 @@ Future<void> logStaff(
 
 /// Адреса сотрудников и журнала.
 void addStaffRoutes(Router router, Pool<void> db, Clock clock) {
-  router.get('/staff/me', (Request request) async {
-    final staff = await requireStaff(request, db);
-    return json({'id': staff.id, 'role': staff.role.name, 'name': staff.name});
-  });
-
   /// Журнал, сначала новое. Модератор видит только свои действия.
   router.get('/staff/log', (Request request) async {
     final staff = await requireStaff(request, db);

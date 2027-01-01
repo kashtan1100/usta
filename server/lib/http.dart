@@ -82,6 +82,12 @@ extension Fields on Map<String, dynamic> {
     return value;
   }
 
+  /// Да или нет, обязательно.
+  bool flag(String key) {
+    final value = this[key];
+    return value is bool ? value : throw ApiError.badRequest;
+  }
+
   /// Целое число в пределах.
   int integer(String key, {int min = 0, int max = 2000000000}) {
     final value = this[key];

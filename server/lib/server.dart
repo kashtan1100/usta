@@ -28,6 +28,7 @@ import 'sms.dart';
 import 'staff.dart';
 import 'staff_bookings.dart';
 import 'staff_money.dart';
+import 'staff_people.dart';
 import 'telegram.dart';
 import 'zones.dart';
 
@@ -72,6 +73,7 @@ Handler createHandler(
   addStaffRoutes(router, db, clock);
   addBlockRoutes(router, db, payments, calls, clock);
   addStaffBookingRoutes(router, db, payments, clock);
+  addStaffPeopleRoutes(router, db, clock);
   addStaffMoneyRoutes(router, db, payments, clock);
   addFavoriteRoutes(router, db);
   addMapRoutes(router, config, client: mapClient);

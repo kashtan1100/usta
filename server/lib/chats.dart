@@ -195,6 +195,37 @@ Future<Row> _loadMessages(
   };
 }
 
+/// Переписка этих двоих для сотрудника: кто написал, видно по `side`.
+/// Ничего не читает за них. Права проверяет тот, кто зовёт.
+Future<Row> loadPairMessages(
+  Session db, {
+  required int client,
+  required int master,
+  required int? before,
+}) async {
+  final result = page(
+    await db.rows(
+      '''
+      SELECT m.id, CASE WHEN m.sender_id = c.client_id THEN 'client'
+          ELSE 'master' END AS side, m.text, m.photo, m.created_at AS at,
+        (SELECT jsonb_build_object('status', l.status, 'seconds',
+            coalesce(extract(epoch FROM l.ended_at - l.connected_at)::int, 0))
+          FROM calls l WHERE l.id = m.call_id) AS call
+      FROM messages m JOIN chats c ON c.id = m.chat_id
+      WHERE c.client_id = @client AND c.master_id = @master
+        AND (@before::bigint IS NULL OR m.id < @before::bigint)
+      ORDER BY m.id DESC LIMIT ${pageSize + 1}
+      ''',
+      {'client': client, 'master': master, 'before': before},
+    ),
+    (row) => row['id'] as int,
+  );
+  return {
+    'items': (result['items'] as List<Row>).reversed.toList(),
+    'next': result['next'],
+  };
+}
+
 /// Отправляет и отвечает перепиской и этим сообщением. Повтор с тем же `key`
 /// отвечает тем, что уже записано.
 Future<Row> _send(

@@ -2,11 +2,14 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'chats.dart';
 import 'db.dart';
 import 'http.dart';
+import 'moves.dart';
 import 'payments.dart';
 import 'schedule.dart';
 import 'staff.dart';
+import 'staff_people.dart';
 
 /// Заказы глазами сотрудника: вся история, деньги и что с ними можно сделать.
 ///
@@ -17,11 +20,242 @@ void addStaffBookingRoutes(
   Payments payments,
   Clock clock,
 ) {
+  /// Поиск, сначала новые. `q`: номер заказа. `issue`: что с ним не так,
+  /// см. [bookingIssues].
+  router.get('/staff/bookings', (Request request) async {
+    final staff = await requireStaff(request, db);
+    final query = request.url.queryParameters;
+    return json(
+      await _search(
+        db,
+        staff,
+        id: queryId(request, 'q'),
+        user: queryId(request, 'userId'),
+        status: query['status'],
+        issue: query['issue'] == null
+            ? null
+            : query.oneOf('issue', bookingIssues.keys.toSet()),
+        before: queryId(request, 'before'),
+        now: clock(),
+      ),
+    );
+  });
+
   router.get('/staff/bookings/<id|[0-9]+>', (Request request, String id) async {
     final staff = await requireStaff(request, db);
     return json(await staffBooking(db, payments, staff, pathId(id), clock()));
   });
+
+  /// Адрес и точка, как их указал клиент. Просмотр пишется в журнал.
+  router.post('/staff/bookings/<id|[0-9]+>/address', (
+    Request request,
+    String id,
+  ) async {
+    final staff = await requireStaff(request, db);
+    final reason = readReason(await readJson(request));
+    final booking = pathId(id);
+    return json(
+      await db.runTx((tx) async {
+        await logView(
+          tx,
+          staff,
+          action: 'booking.address',
+          target: 'booking',
+          id: booking,
+          bookingId: booking,
+          reason: reason,
+          now: clock(),
+          check: () => bookingPeople(tx, staff, booking),
+        );
+        return (await tx.row(
+          'SELECT address, CASE WHEN lat IS NOT NULL THEN '
+          "jsonb_build_object('lat', lat, 'lng', lng) END AS point "
+          'FROM bookings WHERE id = @id',
+          {'id': booking},
+        ))!;
+      }),
+    );
+  });
+
+  /// Переписка клиента и мастера, чтобы решить спор: внутри страницы сначала
+  /// старые. Модератору только по заказу со спором или проблемой: `noCase`.
+  router.post('/staff/bookings/<id|[0-9]+>/messages', (
+    Request request,
+    String id,
+  ) async {
+    final staff = await requireStaff(request, db);
+    final body = await readJson(request);
+    final reason = readReason(body);
+    final booking = pathId(id);
+    final before = body['before'] == null
+        ? null
+        : body.integer('before', min: 1, max: 1 << 52);
+    return json(
+      await db.runTx((tx) async {
+        late ({int client, int master}) people;
+        await logView(
+          tx,
+          staff,
+          action: 'booking.messages',
+          target: 'booking',
+          id: booking,
+          bookingId: booking,
+          reason: reason,
+          now: clock(),
+          check: () async {
+            people = await bookingPeople(tx, staff, booking);
+            if (staff.role == StaffRole.admin) return;
+            final open = await tx.row(
+              'SELECT 1 AS yes FROM bookings b WHERE id = @id '
+              'AND (EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id) '
+              'OR EXISTS (SELECT 1 FROM work_problems WHERE booking_id = b.id))',
+              {'id': booking},
+            );
+            if (open == null) throw const ApiError(409, 'noCase');
+          },
+        );
+        return loadPairMessages(
+          tx,
+          client: people.client,
+          master: people.master,
+          before: before,
+        );
+      }),
+    );
+  });
+
+  /// Считать ли ответ мастера по этой записи в его надёжность.
+  router.post('/staff/bookings/<id|[0-9]+>/reliability', (
+    Request request,
+    String id,
+  ) async {
+    final staff = await requireStaff(request, db);
+    final body = await readJson(request);
+    final reason = readReason(body);
+    final isCounted = body.flag('counted');
+    final booking = pathId(id);
+    await db.runTx((tx) async {
+      final now = await lockStaff(tx, staff);
+      final (client: _, :master) = await bookingPeople(tx, now, booking);
+      await lockMaster(tx, master, booking: booking);
+      final changed = await tx.row(
+        'UPDATE bookings SET reliability_void = NOT @counted::boolean '
+        'WHERE id = @id AND reliability_void = @counted::boolean RETURNING id',
+        {'id': booking, 'counted': isCounted},
+      );
+      if (changed == null) return;
+      await logStaff(
+        tx,
+        now,
+        action: 'booking.reliability',
+        target: 'booking',
+        targetId: booking,
+        bookingId: booking,
+        userId: master,
+        before: {'counted': !isCounted},
+        after: {'counted': isCounted},
+        reason: reason,
+        at: clock(),
+      );
+    });
+    return json(await staffBooking(db, payments, staff, booking, clock()));
+  });
 }
+
+/// Чей это заказ. Нет такого: `notFound`, свой: `ownCase`.
+Future<({int client, int master})> bookingPeople(
+  Session db,
+  Staff staff,
+  int id,
+) async {
+  final row = await db.row(
+    'SELECT client_id, master_id FROM bookings WHERE id = @id',
+    {'id': id},
+  );
+  if (row == null) throw ApiError.notFound;
+  final people = (
+    client: row['client_id'] as int,
+    master: row['master_id'] as int,
+  );
+  checkNotOwn(staff, [people.client, people.master]);
+  return people;
+}
+
+/// Заказы, которым нужен сотрудник: условия для записи `b` и времени `@now`.
+///
+/// - `noShow`, `workProblem`: открытый спор или проблема с работой.
+/// - `needHands`: один из двоих заблокирован, а визит уже начался или оплаченную
+///   работу некому принять.
+/// - `stuckPayment`: провайдер больше десяти минут не отвечает о деньгах.
+const bookingIssues = {
+  'noShow':
+      'EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id '
+      'AND winner IS NULL)',
+  'workProblem':
+      'EXISTS (SELECT 1 FROM work_problems WHERE booking_id = b.id '
+      'AND winner IS NULL)',
+  'needHands':
+      "(b.status = 'accepted' AND b.starts_at <= @now::timestamptz "
+      'AND (current_block(b.client_id, @now::timestamptz) IS NOT NULL '
+      'OR current_block(b.master_id, @now::timestamptz) IS NOT NULL) '
+      "OR b.status IN ('working', 'done') "
+      'AND current_block(b.client_id, @now::timestamptz) IS NOT NULL '
+      'AND EXISTS (SELECT 1 FROM payments WHERE booking_id = b.id '
+      "AND kind = 'work' AND status = 'paid'))",
+  'stuckPayment':
+      '(EXISTS (SELECT 1 FROM payments WHERE booking_id = b.id '
+      "AND (status = 'charging' "
+      "AND created_at < @now::timestamptz - interval '10 minutes' "
+      "OR status = 'refunding' AND NOT EXISTS (SELECT 1 FROM booking_events "
+      "WHERE booking_id = b.id AND kind LIKE '%refunding' "
+      "AND at > @now::timestamptz - interval '10 minutes'))) "
+      'OR EXISTS (SELECT 1 FROM refunds r JOIN payments p '
+      'ON p.id = r.payment_id WHERE p.booking_id = b.id '
+      "AND r.status = 'refunding' "
+      "AND r.created_at < @now::timestamptz - interval '10 minutes'))",
+};
+
+/// Страница заказов. Свои сотрудник видит в списке, но без задачи: `own`.
+Future<Row> _search(
+  Session db,
+  Staff staff, {
+  required int? id,
+  required int? user,
+  required String? status,
+  required String? issue,
+  required int? before,
+  required DateTime now,
+}) async => page(
+  await db.rows(
+    '''
+    SELECT b.id, b.status, b.created_at AS "createdAt",
+      b.starts_at AS "startsAt", o.own,
+      CASE WHEN o.own THEN '' ELSE b.task END AS task,
+      ${personJson('client_id')} AS client, ${personJson('master_id')} AS master,
+      (SELECT jsonb_agg(name) FROM (VALUES
+        ${[
+      for (final MapEntry(:key, :value) in bookingIssues.entries) "('$key', $value)", //
+    ].join(', ')}) i (name, found) WHERE found) AS issues
+    FROM bookings b CROSS JOIN LATERAL (
+      SELECT @staff::bigint IN (b.client_id, b.master_id) AS own) o
+    WHERE (@id::bigint IS NULL OR b.id = @id::bigint)
+      AND (@user::bigint IS NULL OR @user::bigint IN (b.client_id, b.master_id))
+      AND (@status::text IS NULL OR b.status = @status::text)
+      AND (@before::bigint IS NULL OR b.id < @before::bigint)
+      ${issue == null ? '' : 'AND ${bookingIssues[issue]}'}
+    ORDER BY b.id DESC LIMIT ${pageSize + 1}
+    ''',
+    {
+      'staff': staff.id,
+      'id': id,
+      'user': user,
+      'status': status,
+      'before': before,
+      'now': now,
+    },
+  ),
+  (row) => row['id'] as int,
+);
 
 /// Участник заказа [column] записи `b`: `client_id` или `master_id`.
 String personJson(String column) =>
