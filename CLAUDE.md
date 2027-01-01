@@ -68,6 +68,7 @@
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
+- `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `zone_note.dart`: «Работает только в своём районе» под мастером
@@ -116,6 +117,7 @@
 | Запись | `booking/booking_screen.dart` |
 | Предложить другое время | `move/moves_screen.dart` |
 | Другое время | `move/pick_time_screen.dart` |
+| Могу и в другое время | `move/spare_times_screen.dart` |
 | История | `history/history_screen.dart` |
 | Моё расписание | `schedule/schedule_screen.dart` |
 | Куда выезжаю | `zone/zone_screen.dart` |
