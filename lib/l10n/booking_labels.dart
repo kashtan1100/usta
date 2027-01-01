@@ -220,7 +220,13 @@ extension BookingLabels on Translations {
         Dispute(masterWon: true) => [this('booking.disputeWon')],
         Dispute() => [this('booking.disputeLost')],
       },
-      BookingStatus.closed => [this('booking.closedHint')],
+      BookingStatus.closed => [
+        this(switch (booking.closedReason) {
+          null => 'booking.closedHint',
+          ClosedReason.estimateDeclined => 'booking.estimateDeclined',
+          ClosedReason.estimateExpired => 'booking.estimateExpired',
+        }),
+      ],
       BookingStatus.expired => [
         this(switch (booking.move) {
           null => 'booking.expiredHint',

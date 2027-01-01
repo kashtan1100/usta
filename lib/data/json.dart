@@ -6,6 +6,7 @@ import '../models/bill.dart';
 import '../models/booking.dart';
 import '../models/chat.dart';
 import '../models/earnings.dart';
+import '../models/estimate.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/place.dart';
@@ -18,11 +19,12 @@ import '../models/travel.dart';
 import '../models/travel_zone.dart';
 import '../models/user_role.dart';
 import '../models/work.dart';
+import 'schedule.dart';
 
 /// Ответы сервера в модели и обратно. Поля описаны в `server/lib`:
 /// `masters.dart`, `account.dart`, `bookings.dart`, `reviews.dart`,
 /// `places.dart`, `schedule.dart`, `zones.dart`, `travel.dart`, `chats.dart`,
-/// `work_pay.dart`, `payments.dart`, `reliability.dart` и `earnings.dart`.
+/// `estimates.dart`, `work_pay.dart`, `payments.dart`, `reliability.dart` и `earnings.dart`.
 typedef Json = Map<String, dynamic>;
 
 List<Master> mastersFromJson(dynamic json) => [
@@ -39,6 +41,7 @@ Master masterFromJson(Json json) {
     rating: (json['rating'] as num?)?.toDouble(),
     district: json['districts'] as String,
     priceFrom: json['priceFrom'] as int,
+    hourPrice: json['hourPrice'] as int?,
     experience: _experience(json),
     reviewsCount: json['reviewsCount'] as int,
     about: json['about'] as String,
@@ -124,6 +127,7 @@ Account accountFromJson(Json json) {
             fullName: master['name'] as String,
             districts: master['districts'] as String,
             priceFrom: master['priceFrom'] as int,
+            hourPrice: master['hourPrice'] as int?,
             point: _point(master['point']),
           ),
   );
@@ -137,6 +141,7 @@ Json masterFormToJson(MasterForm form) => {
   'experience': form.experience!.name,
   'districts': form.districts.trim(),
   'priceFrom': form.priceFrom,
+  'hourPrice': form.hourPrice,
   ...pointToJson(form.point),
 };
 
@@ -196,6 +201,7 @@ Booking bookingFromJson(Json json) {
   final travel = json['travel'] as Json?;
   final bill = json['bill'] as Json?;
   final silence = json['silence'] as Json?;
+  final estimates = json['estimate'] as Json?;
   final toMe = json['side'] == 'master';
   return Booking(
     id: json['id'] as int,
@@ -241,6 +247,9 @@ Booking bookingFromJson(Json json) {
     review: review == null ? null : reviewFromJson(review, isMine: !toMe),
     travel: travel == null ? null : _travel(travel),
     bill: bill == null ? null : _bill(bill),
+    estimates: estimates == null ? null : _estimates(estimates),
+    acceptance: _acceptance(json['acceptance'] as Json?),
+    closedReason: ClosedReason.values.asNameMap()[json['closedReason']],
     decline: json['declineCost'] == null
         ? null
         : AnswerCost(
@@ -288,14 +297,128 @@ Move _move(Json json, {required bool masterTurn}) => Move(
         isFree: option['free'] as bool,
       ),
   ],
-  suggested: [
-    for (final time in json['suggested'] as List? ?? const [])
-      (
-        starts: DateTime.parse(time['startsAt'] as String),
-        ends: DateTime.parse(time['endsAt'] as String),
-      ),
-  ],
+  suggested: _times(json['suggested']),
 );
+
+List<MoveTime> _times(dynamic json) => [
+  for (final time in json as List? ?? const [])
+    (
+      starts: DateTime.parse(time['startsAt'] as String),
+      ends: DateTime.parse(time['endsAt'] as String),
+    ),
+];
+
+Json estimateFormToJson(EstimateForm form) => {
+  'pricing': form.isHourly ? 'hourly' : 'fixed',
+  'minutes': form.minutes,
+  if (form.isHourly) 'hourPrice': ?form.hourPrice else 'labor': ?form.labor,
+  'materials': form.materials,
+  'works': form.works,
+  'note': form.note,
+  if (form.times case final times?)
+    'times': [
+      for (final MapEntry(key: day, value: hours) in times.entries)
+        {'day': dayText(day), 'hours': hours},
+    ],
+};
+
+EstimateQuote estimateQuoteFromJson(Json json) => EstimateQuote(
+  labor: json['labor'] as int,
+  materials: json['materials'] as int,
+  total: json['total'] as int,
+  fee: json['fee'] as int,
+  payout: json['payout'] as int,
+  hourPrice: json['hourPrice'] as int?,
+  times: _times(json['times']),
+  isTimeOk: json['timeOk'] as bool,
+  missingMinutes: json['missingMinutes'] as int,
+  suggested: _windows(json['suggested']),
+);
+
+Estimates _estimates(Json json) {
+  final agreed = json['approved'] as Json?;
+  final limits = json['limits'] as Json?;
+  List<Estimate> list(String key) => [
+    for (final item in json[key] as List) ?_estimate(item as Json),
+  ];
+  return Estimates(
+    main: _estimate(json['main'] as Json?),
+    extras: list('extras'),
+    history: list('history'),
+    openId: json['openId'] as int?,
+    masterTurn: switch (json['turn']) {
+      'master' => true,
+      'client' => false,
+      _ => null,
+    },
+    versionsLeft: json['versionsLeft'] as int,
+    extrasLeft: json['extrasLeft'] as int,
+    agreed: agreed == null
+        ? null
+        : AgreedWork(
+            labor: agreed['labor'] as int,
+            materials: agreed['materials'] as int,
+            total: agreed['total'] as int,
+            minutes: agreed['minutes'] as int,
+            times: _times(agreed['times']),
+          ),
+    isUnfinished: json['unfinished'] as bool,
+    stopsAt: _time(json['stopsAt']),
+    limits: limits == null
+        ? null
+        : EstimateLimits(
+            hourPrice: limits['hourPrice'] as int?,
+            minHourPrice: limits['minHourPrice'] as int,
+            maxHourPrice: limits['maxHourPrice'] as int,
+            minTotal: limits['minTotal'] as int,
+            maxTotal: limits['maxTotal'] as int,
+            stepMinutes: limits['stepMinutes'] as int,
+            maxMinutes: limits['maxMinutes'] as int,
+            maxWorks: limits['maxWorks'] as int,
+          ),
+  );
+}
+
+/// Версию с незнакомым состоянием (сервер новее приложения) не показываем.
+Estimate? _estimate(Json? json) {
+  final status = EstimateStatus.values.asNameMap()[json?['status']];
+  return json == null || status == null
+      ? null
+      : Estimate(
+          id: json['id'] as int,
+          isMain: json['kind'] == 'main',
+          version: json['version'] as int,
+          status: status,
+          minutes: json['minutes'] as int,
+          hourPrice: json['hourPrice'] as int?,
+          labor: json['labor'] as int,
+          materials: json['materials'] as int,
+          total: json['total'] as int,
+          works: _strings(json['works']),
+          note: json['note'] as String,
+          isPaying: json['paying'] as bool,
+          answerBy: _time(json['answerBy']),
+          answer: json['answer'] as String? ?? '',
+          isTimeOk: json['timeOk'] as bool?,
+          suggested: _windows(json['suggested']),
+          times: _times(json['times']),
+          payment: _payment(json['payment'] as Json?),
+          fee: json['fee'] as int?,
+          payout: json['payout'] as int?,
+        );
+}
+
+Acceptance? _acceptance(Json? json) {
+  final state = AcceptanceState.values.asNameMap()[json?['state']];
+  return json == null || state == null
+      ? null
+      : Acceptance(
+          state: state,
+          acceptBy: _time(json['acceptBy']),
+          at: _time(json['at']),
+          isAuto: json['by'] == 'auto',
+        );
+}
 
 TravelQuote travelQuoteFromJson(Json json) => TravelQuote(
   level: TravelLevel.values.asNameMap()[json['level']],
@@ -336,6 +459,9 @@ Payment? _payment(Json? json) {
       : Payment(
           status: status,
           amount: json['amount'] as int,
+          labor: json['labor'] as int? ?? 0,
+          materials: json['materials'] as int? ?? 0,
+          returned: json['returned'] as int? ?? 0,
           isTest: json['isTest'] as bool,
           fee: json['fee'] as int?,
           payout: json['payout'] as int?,
@@ -358,6 +484,7 @@ Bill _bill(Json json) {
   ];
   return Bill(
     price: json['price'] as int?,
+    materials: json['materials'] as int? ?? 0,
     accepted: json['accepted'] as bool,
     byMaster: offers.lastOrNull?.byMaster,
     masterTurn: switch (json['turn']) {
@@ -378,7 +505,11 @@ Bill _bill(Json json) {
         ? null
         : WorkProblem(
             reason: problem['reason'] as String,
-            masterWon: _masterWon(problem['winner']),
+            masterWon: problem['winner'] == 'both'
+                ? null
+                : _masterWon(problem['winner']),
+            isShared: problem['winner'] == 'both',
+            byServer: problem['openedBy'] == 'system',
           ),
   );
 }
@@ -440,6 +571,9 @@ Earnings earningsFromJson(Json json) {
       amount: sum['amount'] as int,
       fee: sum['fee'] as int,
       payout: sum['payout'] as int,
+      labor: sum['labor'] as int? ?? 0,
+      materials: sum['materials'] as int? ?? 0,
+      travel: sum['travel'] as int? ?? 0,
     );
   }
 
@@ -458,6 +592,8 @@ EarningItem earningItemFromJson(Json json) => EarningItem(
   task: json['task'] as String,
   travel: _payment(json['travel'] as Json?),
   work: _payment(json['work'] as Json?),
+  wait: EarningWait.values.asNameMap()[json['waiting']?['reason']],
+  waitUntil: _time(json['waiting']?['until']),
 );
 
 BookingMonth bookingMonthFromJson(Json json) => BookingMonth(

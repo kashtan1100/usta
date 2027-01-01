@@ -19,6 +19,9 @@ class Payment {
     required this.status,
     required this.amount,
     required this.isTest,
+    this.labor = 0,
+    this.materials = 0,
+    this.returned = 0,
     this.fee,
     this.payout,
     this.paidAt,
@@ -30,6 +33,13 @@ class Payment {
 
   /// Сколько платит клиент.
   final int amount;
+
+  /// Из чего сложился [amount] у оплаты работы. У проезда оба 0.
+  final int labor;
+  final int materials;
+
+  /// Сколько из [amount] вернули. Вернули всё: [PaymentStatus.refunded].
+  final int returned;
 
   /// Денег на самом деле не списали.
   final bool isTest;

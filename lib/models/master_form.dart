@@ -25,6 +25,7 @@ class MasterForm {
     this.fullName = '',
     this.districts = '',
     this.priceFrom,
+    this.hourPrice,
     this.point,
   });
 
@@ -38,6 +39,9 @@ class MasterForm {
   /// Как написал мастер: «Чиланзар, Юнусабад».
   final String districts;
   final int? priceFrom;
+
+  /// Цена за час, по желанию. Подставится в смету.
+  final int? hourPrice;
 
   /// Где работает, на карте. По желанию: без неё не видно расстояния.
   final LatLng? point;
@@ -56,6 +60,7 @@ class MasterForm {
     String? fullName,
     String? districts,
     int? Function()? priceFrom,
+    int? Function()? hourPrice,
     LatLng? Function()? point,
   }) => MasterForm(
     trades: trades ?? this.trades,
@@ -64,6 +69,7 @@ class MasterForm {
     fullName: fullName ?? this.fullName,
     districts: districts ?? this.districts,
     priceFrom: priceFrom == null ? this.priceFrom : priceFrom(),
+    hourPrice: hourPrice == null ? this.hourPrice : hourPrice(),
     point: point == null ? this.point : point(),
   );
 }

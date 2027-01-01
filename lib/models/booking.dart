@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
 import 'bill.dart';
+import 'estimate.dart';
 import 'move.dart';
 import 'reliability.dart';
 import 'review.dart';
@@ -71,6 +72,20 @@ enum BookingAction {
   /// Мастер не согласен с неявкой.
   dispute,
 
+  /// Мастер на месте: смета или её новая версия.
+  estimate,
+
+  /// Дополнение к согласованной смете.
+  extra,
+
+  /// Клиент согласен на смету или дополнение, и деньги сразу спишутся.
+  estimateAccept('estimate-accept'),
+  estimateChange('estimate-change'),
+  estimateDecline('estimate-decline'),
+
+  /// Клиент принимает законченную работу: деньги уходят мастеру.
+  acceptWork('accept-work'),
+
   /// Назвать цену работы. Клиент так возражает на цену мастера.
   workOffer('work-offer'),
 
@@ -80,7 +95,10 @@ enum BookingAction {
   /// Заплатить за работу: названную цену или, если её нет, свою сумму.
   workPay('work-pay'),
 
-  /// Клиент заплатил заранее, а с работой что-то не так.
+  /// Мастер цену не назвал, клиент вводит сумму сам. Вместе с [workPay].
+  workOwn('work-own'),
+
+  /// Клиент заплатил, а с работой что-то не так.
   workProblem('work-problem'),
   review;
 
@@ -90,6 +108,15 @@ enum BookingAction {
 
   /// Имя на сервере и конец адреса.
   String get path => _path ?? name;
+}
+
+/// Почему запись закрылась без работы.
+enum ClosedReason {
+  /// Клиент отказался от сметы.
+  estimateDeclined,
+
+  /// Смету вовремя не согласовали.
+  estimateExpired,
 }
 
 /// Спор о неявке. [masterWon] null, пока не решён.
@@ -134,6 +161,9 @@ class Booking {
     this.review,
     this.travel,
     this.bill,
+    this.estimates,
+    this.acceptance,
+    this.closedReason,
     this.decline,
     this.silence,
     this.phone,
@@ -228,6 +258,15 @@ class Booking {
 
   /// Счёт за работу. null, пока мастер не пришёл.
   final Bill? bill;
+
+  /// Смета и дополнения. null, пока мастер не пришёл и если её не было.
+  final Estimates? estimates;
+
+  /// null, пока работа не закончена или за неё не заплатили.
+  final Acceptance? acceptance;
+
+  /// null, если закрылась по другой причине или не закрылась.
+  final ClosedReason? closedReason;
 
   /// Чем для мастера кончится отказ. null, если отказать нельзя.
   final AnswerCost? decline;

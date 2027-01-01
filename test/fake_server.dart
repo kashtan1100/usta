@@ -143,13 +143,23 @@ class FakeServer {
 
   /// Заработок вошедшего мастера, как в ответе `/me/earnings`.
   Map<String, dynamic> earnings = {
-    'earned': {'amount': 0, 'fee': 0, 'payout': 0},
-    'waiting': {'amount': 0, 'fee': 0, 'payout': 0},
+    for (final key in ['earned', 'waiting'])
+      key: {
+        'amount': 0,
+        'labor': 0,
+        'materials': 0,
+        'travel': 0,
+        'fee': 0,
+        'payout': 0,
+      },
     'feeBps': 100,
     'canWithdraw': false,
     'items': <Object>[],
     'next': null,
   };
+
+  /// Какие окна предложить вместо занятых. Не пусто: смете не хватает времени.
+  List<Map<String, Object>> estimateSuggested = [];
 
   /// Мастер на паузе: свободных окон нет до этого времени.
   DateTime? pausedUntil;
@@ -265,6 +275,9 @@ class FakeServer {
       'review': null,
       'turn': status == 'pending' ? 'master' : null,
       'travel': null,
+      'estimate': null,
+      'acceptance': null,
+      'closedReason': null,
       'bill': const {'working', 'done'}.contains(status) ? billJson() : null,
       'declineCost': toMe && status == 'pending' ? 1 : null,
       'declineLevel': toMe && status == 'pending' ? 'ok' : null,
@@ -533,12 +546,270 @@ class FakeServer {
           : {
               'status': payment,
               'amount': paid,
+              'labor': paid,
+              'materials': 0,
+              'returned': 0,
               'paidAt': isOpen ? null : now.toIso8601String(),
               'settledAt': null,
               'isTest': true,
               if (toMe) ...{'fee': fee, 'payout': isBack ? 0 : paid - fee},
             },
-      'problem': problem == null ? null : {'reason': problem, 'winner': null},
+      'materials': 0,
+      'problem': problem == null
+          ? null
+          : {'reason': problem, 'winner': null, 'openedBy': 'client'},
+    };
+  }
+
+  /// Одна версия сметы или, с [number] больше 0, дополнения.
+  static Map<String, dynamic> estimateItem({
+    int id = 1,
+    int number = 0,
+    int version = 1,
+    String status = 'offered',
+    int minutes = 300,
+    int? hourPrice = 80000,
+    int labor = 400000,
+    int materials = 150000,
+    List<String> works = const ['Заменить смеситель'],
+    String note = '',
+    String? answer,
+    String? payment,
+    bool timeOk = true,
+    bool toMe = false,
+  }) {
+    final now = DateTime.now().toUtc();
+    final isOpen = const {'offered', 'change'}.contains(status);
+    final end = now.add(Duration(minutes: minutes));
+    final fee = (labor * 100 + 5000) ~/ 10000;
+    return {
+      'id': id,
+      'kind': number == 0 ? 'main' : 'extra',
+      'number': number,
+      'version': version,
+      'status': status,
+      'pricing': hourPrice == null ? 'fixed' : 'hourly',
+      'minutes': minutes,
+      'hourPrice': hourPrice,
+      'labor': labor,
+      'materials': materials,
+      'total': labor + materials,
+      'works': works,
+      'note': note,
+      'at': now.toIso8601String(),
+      'paying': payment == 'charging',
+      'answerBy': isOpen
+          ? now.add(const Duration(hours: 24)).toIso8601String()
+          : null,
+      'answer': answer,
+      'answeredAt': null,
+      'timeOk': isOpen ? timeOk : null,
+      'suggested': null,
+      'times': [
+        {'startsAt': now.toIso8601String(), 'endsAt': end.toIso8601String()},
+      ],
+      'endsAt': end.toIso8601String(),
+      'payment': payment == null
+          ? null
+          : {
+              'status': payment,
+              'amount': labor + materials,
+              'labor': labor,
+              'materials': materials,
+              'returned': 0,
+              'paidAt': payment == 'paid' ? now.toIso8601String() : null,
+              'settledAt': null,
+              'isTest': true,
+              if (toMe) ...{'fee': fee, 'payout': labor + materials - fee},
+            },
+      if (toMe) ...{'fee': fee, 'payout': labor + materials - fee},
+    };
+  }
+
+  /// `estimate` записи. [items]: все версии по порядку, из [estimateItem].
+  static Map<String, dynamic> estimateJson(
+    List<Map<String, dynamic>> items, {
+    bool toMe = false,
+  }) {
+    final latest = {for (final item in items) item['number'] as int: item};
+    final open = latest.values
+        .where((item) => const {'offered', 'change'}.contains(item['status']))
+        .firstOrNull;
+    final agreed = [
+      for (final item in latest.values)
+        if (item['status'] == 'approved') item,
+    ];
+    int sum(String key) =>
+        agreed.fold(0, (total, item) => total + (item[key] as int));
+    return {
+      'main': latest[0],
+      'extras': [
+        for (final MapEntry(:key, :value) in latest.entries)
+          if (key > 0) value,
+      ],
+      'history': [
+        for (final item in items)
+          if (!latest.values.contains(item)) item,
+      ],
+      'openId': open?['id'],
+      'turn': switch (open) {
+        null => null,
+        {'status': 'change'} || {'timeOk': false} => 'master',
+        _ => 'client',
+      },
+      'versionsLeft': 5 - (open?['version'] as int? ?? 0),
+      'extrasLeft': agreed.isEmpty ? 0 : 3 - (latest.length - 1),
+      'approved': agreed.isEmpty
+          ? null
+          : {
+              for (final key in ['labor', 'materials', 'total', 'minutes'])
+                key: sum(key),
+              'times': [for (final item in agreed) ...item['times'] as List],
+              'endsAt': agreed.last['endsAt'],
+            },
+      'unfinished': false,
+      'stopsAt': null,
+      'limits': toMe
+          ? {
+              'hourPrice': 80000,
+              'minHourPrice': 5000,
+              'maxHourPrice': 10000000,
+              'minTotal': 10000,
+              'maxTotal': 100000000,
+              'stepMinutes': 30,
+              'maxMinutes': 12000,
+              'maxWorks': 20,
+            }
+          : null,
+    };
+  }
+
+  /// Считает форму сметы, как сервер.
+  Map<String, dynamic> _quote(Map<String, dynamic> body) {
+    final isHourly = body['pricing'] == 'hourly';
+    final minutes = body['minutes'] as int;
+    final hourPrice = isHourly ? body['hourPrice'] as int? ?? 80000 : null;
+    final item = estimateItem(
+      minutes: minutes,
+      hourPrice: hourPrice,
+      labor: isHourly
+          ? (hourPrice! * minutes + 30) ~/ 60
+          : body['labor'] as int,
+      materials: body['materials'] as int? ?? 0,
+      toMe: true,
+    );
+    final isOk = estimateSuggested.isEmpty || body['times'] != null;
+    return {
+      for (final key in [
+        'labor', 'materials', 'total', 'fee', 'payout', //
+        'hourPrice', 'times', 'endsAt',
+      ])
+        key: item[key],
+      'timeOk': isOk,
+      'missingMinutes': 0,
+      'suggested': isOk ? null : estimateSuggested,
+    };
+  }
+
+  /// Смета, дополнение и ответ на них. Возвращает код отказа.
+  String? _estimate(
+    Map<String, dynamic> booking,
+    String action,
+    Map<String, dynamic> body,
+  ) {
+    final toMe = booking['side'] == 'master';
+    final old = booking['estimate'] as Map<String, dynamic>?;
+    final items = <Map<String, dynamic>>[
+      if (old != null)
+        for (final item in [
+          ...old['history'] as List,
+          ?old['main'],
+          ...old['extras'] as List,
+        ])
+          item as Map<String, dynamic>,
+    ];
+    final open = items
+        .where((item) => item['id'] == old?['openId'])
+        .firstOrNull;
+    void save(List<String> actions) {
+      booking['estimate'] = estimateJson(items, toMe: toMe);
+      booking['actions'] = actions;
+    }
+
+    if (action == 'estimate' || action == 'extra') {
+      final quote = _quote(body);
+      if (quote['timeOk'] != true) return 'timeBusy';
+      open?['status'] = 'replaced';
+      items.add(
+        estimateItem(
+          id: items.length + 1,
+          number:
+              open?['number'] as int? ??
+              (action == 'extra' ? (items.last['number'] as int) + 1 : 0),
+          version: (open?['version'] as int? ?? 0) + 1,
+          minutes: body['minutes'] as int,
+          hourPrice: quote['hourPrice'] as int?,
+          labor: quote['labor'] as int,
+          materials: quote['materials'] as int,
+          works: (body['works'] as List).cast<String>(),
+          note: body['note'] as String? ?? '',
+          toMe: true,
+        ),
+      );
+      save(['finish', action]);
+      return null;
+    }
+    if (open == null) return 'bookingChanged';
+    if (body['estimateId'] != open['id']) return 'estimateChanged';
+    final isMain = open['number'] == 0;
+    switch (action) {
+      case 'estimate-accept':
+        if (body['total'] != open['total']) return 'priceChanged';
+        if (body['agreeToPay'] != true) return 'agreeToPayWork';
+        final paid = estimateItem(
+          labor: open['labor'] as int,
+          materials: open['materials'] as int,
+          payment: failPayment ? 'failed' : 'paid',
+        )['payment'];
+        open['payment'] = paid;
+        if (failPayment) return null;
+        open.addAll({'status': 'approved', 'answerBy': null, 'timeOk': null});
+        save(['finish', 'work-problem']);
+        final agreed = booking['estimate']['approved'];
+        booking['bill'] = billJson(
+          payment: 'paid',
+          amount: agreed['total'] as int,
+        );
+        (booking['bill']['payment'] as Map<String, dynamic>).addAll({
+          'labor': agreed['labor'],
+          'materials': agreed['materials'],
+        });
+      case 'estimate-change':
+        open.addAll({'status': 'change', 'answer': body['comment']});
+        save(['finish', 'estimate-accept', 'estimate-decline']);
+      case 'estimate-decline':
+        open.addAll({'status': 'declined', 'answer': body['comment']});
+        save(isMain ? [] : ['finish', 'work-problem']);
+        if (isMain) {
+          booking.addAll({
+            'status': 'closed',
+            'closedReason': 'estimateDeclined',
+            'bill': null,
+          });
+        }
+    }
+    return null;
+  }
+
+  static Map<String, Object?> _accepted(String? by) {
+    final now = DateTime.now().toUtc();
+    return {
+      'state': by == null ? 'waiting' : 'accepted',
+      'acceptBy': by == null
+          ? now.add(const Duration(hours: 24)).toIso8601String()
+          : null,
+      'at': by == null ? null : now.toIso8601String(),
+      'by': by,
     };
   }
 
@@ -1173,6 +1444,29 @@ class FakeServer {
           result = booking;
           break;
         }
+        if (action == 'estimate-draft') {
+          result = _quote(body);
+          break;
+        }
+        if (action == 'extra' || action.startsWith('estimate')) {
+          error = _estimate(booking, action, body);
+          if (error == 'timeBusy') details = {'suggested': estimateSuggested};
+          result = booking;
+          break;
+        }
+        if (action == 'accept-work') {
+          (booking['bill']['payment'] as Map)['status'] = 'released';
+          booking.addAll({
+            'acceptance': _accepted('client'),
+            'actions': ['review'],
+            'reviewBy': DateTime.now()
+                .toUtc()
+                .add(const Duration(days: 14))
+                .toIso8601String(),
+          });
+          result = booking;
+          break;
+        }
         if (action.startsWith('work-')) {
           error = _work(booking, action, body);
           if (error == 'workPrice') {
@@ -1222,11 +1516,13 @@ class FakeServer {
         // Отзыв сервер разрешает только после оплаты работы.
         final bill = booking['bill'] as Map<String, dynamic>?;
         final isPaid = bill?['payment']?['status'] == 'paid';
+        // Закончил мастер: клиент ещё должен принять работу.
         if (action == 'finish' && isPaid) {
-          (bill!['payment'] as Map)['status'] = 'released';
+          if (!toMe) (bill!['payment'] as Map)['status'] = 'released';
+          booking['acceptance'] = _accepted(toMe ? null : 'client');
         }
         booking['actions'] = [
-          if (action == 'arrive') ...['finish', 'work-offer'],
+          if (action == 'arrive') ...['finish', 'estimate'],
           if (action == 'finish' && !isPaid) toMe ? 'work-offer' : 'work-pay',
           if (action == 'finish' && isPaid && !toMe) 'review',
         ];
@@ -1246,7 +1542,7 @@ class FakeServer {
           case 'finish':
             booking.addAll({
               'finishedAt': now,
-              'reviewBy': isPaid ? now : null,
+              'reviewBy': isPaid && !toMe ? now : null,
               'bill': bill ?? billJson(),
             });
           case 'dispute':
@@ -1344,6 +1640,7 @@ class FakeServer {
     'districts': form['districts'],
     'point': _point(form),
     'priceFrom': form['priceFrom'],
+    'hourPrice': form['hourPrice'],
     'about': '',
     'searchWords': <String>[],
     'cover': '',

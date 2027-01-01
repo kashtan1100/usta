@@ -5,6 +5,7 @@ import 'payment.dart';
 class Bill {
   const Bill({
     this.price,
+    this.materials = 0,
     this.accepted = false,
     this.byMaster,
     this.masterTurn,
@@ -23,6 +24,9 @@ class Bill {
   /// Сумма, о которой речь. null: мастер её ещё не назвал, и клиент может
   /// ввести свою и сразу заплатить.
   final int? price;
+
+  /// Сколько из [price] это материалы: с них комиссии нет.
+  final int materials;
 
   /// Мастер согласился на сумму клиента.
   final bool accepted;
@@ -74,11 +78,23 @@ class BillOffer {
   final DateTime at;
 }
 
-/// Клиент заплатил заранее, а с работой что-то не так. [masterWon] null,
-/// пока не решено.
+/// Клиент заплатил, а с работой что-то не так. [masterWon] null, пока
+/// не решено, и если деньги поделили: [isShared].
 class WorkProblem {
-  const WorkProblem({required this.reason, this.masterWon});
+  const WorkProblem({
+    required this.reason,
+    this.masterWon,
+    this.isShared = false,
+    this.byServer = false,
+  });
 
   final String reason;
   final bool? masterWon;
+
+  /// Клиенту вернули часть денег.
+  final bool isShared;
+
+  /// Клиент ничего не писал: мастер не закончил в срок, и деньги
+  /// остановил сервер.
+  final bool byServer;
 }

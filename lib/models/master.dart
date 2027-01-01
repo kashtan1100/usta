@@ -16,6 +16,7 @@ class Master {
     required this.rating,
     required this.district,
     required this.priceFrom,
+    this.hourPrice,
     required this.reviewsCount,
     required this.about,
     required this.cover,
@@ -47,6 +48,9 @@ class Master {
   /// Один район или несколько через запятую: «Чиланзар, Юнусабад».
   final String district;
   final int priceFrom;
+
+  /// Цена за час. null, если мастер её не назвал.
+  final int? hourPrice;
   final int reviewsCount;
   final String about;
   final String cover;

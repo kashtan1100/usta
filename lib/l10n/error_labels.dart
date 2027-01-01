@@ -20,7 +20,7 @@ extension ErrorLabels on Translations {
       return this('error.masterPausedUntil', {'time': deadline(until)});
     }
     if (error case ApiException(
-      code: 'travelPrice' || 'workPrice',
+      code: 'travelPrice' || 'workPrice' || 'hourPrice',
       :final min?,
       :final max?,
     )) {

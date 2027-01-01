@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/booking.dart';
+import '../models/estimate.dart';
 import '../models/nearby.dart';
 import '../models/master.dart';
 import '../models/review.dart';
@@ -206,6 +207,69 @@ class Bookings extends ChangeNotifier {
 
   Future<Booking> dispute(Booking booking, String reason) =>
       _act(booking, BookingAction.dispute, {'reason': reason});
+
+  /// Считает смету или дополнение, пока мастер заполняет форму: сумму,
+  /// комиссию и время. Ничего не сохраняет.
+  Future<EstimateQuote> quoteEstimate(
+    Booking booking,
+    EstimateForm form,
+  ) async => estimateQuoteFromJson(
+    await session.request(
+      'POST',
+      '/bookings/${booking.id}/estimate-draft',
+      estimateFormToJson(form),
+    ) as Json,
+  );
+
+  /// Отправляет смету, а если её уже согласовали, дополнение. Открытую
+  /// заменит новой версией.
+  Future<Booking> sendEstimate(Booking booking, EstimateForm form) => _act(
+    booking,
+    booking.can(BookingAction.extra)
+        ? BookingAction.extra
+        : BookingAction.estimate,
+    estimateFormToJson(form),
+  );
+
+  /// Клиент согласен ровно на эту версию и эту сумму, и она сразу спишется:
+  /// экран обязан это сказать. Не прошло: ответ обычный, а
+  /// `estimate.payment` в состоянии failed, можно повторить.
+  Future<Booking> acceptEstimate(Booking booking, Estimate estimate) => _act(
+    booking,
+    BookingAction.estimateAccept,
+    {'estimateId': estimate.id, 'total': estimate.total, 'agreeToPay': true},
+  );
+
+  /// Клиент просит изменить: [comment].
+  Future<Booking> changeEstimate(
+    Booking booking,
+    Estimate estimate,
+    String comment,
+  ) => _act(booking, BookingAction.estimateChange, {
+    'estimateId': estimate.id,
+    'comment': comment,
+  });
+
+  /// Отказ от сметы закрывает запись, от дополнения: нет, работа идёт дальше.
+  Future<Booking> declineEstimate(
+    Booking booking,
+    Estimate estimate, [
+    String comment = '',
+  ]) => _act(booking, BookingAction.estimateDecline, {
+    'estimateId': estimate.id,
+    'comment': comment,
+  });
+
+  /// Клиент принимает работу, деньги уходят мастеру.
+  Future<Booking> acceptWork(Booking booking) =>
+      _act(booking, BookingAction.acceptWork);
+
+  /// Мастер цену не назвал, клиент платит свою сумму.
+  Future<Booking> workOwn(Booking booking, int price) => _act(
+    booking,
+    BookingAction.workOwn,
+    {'price': price, 'agreeToPay': true},
+  );
 
   /// Называет цену работы. Клиент так возражает на цену мастера и этим же
   /// соглашается на списание, если мастер её примет: экран обязан это сказать.
