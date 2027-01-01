@@ -66,6 +66,20 @@ class Catalog extends ChangeNotifier {
     }
   }
 
+  /// Узнаёт о мастере заново: данные могли устареть. Не получилось: остаётся
+  /// как было.
+  Future<void> refresh(int id) async {
+    if (!_hidden.containsKey(id)) return load();
+    try {
+      _hidden[id] = masterFromJson(
+        await api.send('GET', '/masters/$id') as Json,
+      );
+      notifyListeners();
+    } on ApiException {
+      return;
+    }
+  }
+
   /// Для тестов.
   void reset() {
     _request++;

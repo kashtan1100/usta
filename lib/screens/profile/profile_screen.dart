@@ -12,6 +12,7 @@ import '../../widgets/account_actions.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
+import '../../widgets/reliability_card.dart';
 import '../../widgets/language_chooser.dart';
 import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
@@ -165,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.md,
     children: [
+      const ReliabilityCard(),
       _link(
         AppIcons.wallet,
         'income.title',

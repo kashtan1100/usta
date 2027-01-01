@@ -22,6 +22,10 @@ extension Formats on Translations {
   String rating(double value) =>
       NumberFormat('0.0', formatLocale).format(value);
 
+  /// Баллы надёжности: 3 → «3», 3.5 → «3,5».
+  String points(double value) =>
+      NumberFormat('0.##', formatLocale).format(value);
+
   /// На сколько изменился рейтинг: 0.12 → «+0,12», −0.5 → «−0,50».
   String ratingDelta(double value) =>
       '${value < 0 ? '−' : '+'}'

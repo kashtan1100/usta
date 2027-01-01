@@ -5,10 +5,18 @@ import '../foundation/app_theme.dart';
 
 /// Действие словом, без заливки: «Все 126», «Повторить». Высотой 44.
 class AppLinkButton extends StatelessWidget {
-  const AppLinkButton({super.key, required this.label, required this.onTap});
+  const AppLinkButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.loading = false,
+  });
 
   final String label;
   final VoidCallback? onTap;
+
+  /// Ждём ответа: нажать ещё раз нельзя.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -16,7 +24,7 @@ class AppLinkButton extends StatelessWidget {
     container: true,
     button: true,
     child: InkWell(
-      onTap: onTap,
+      onTap: loading ? null : onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: AppSizes.touch,
@@ -27,10 +35,21 @@ class AppLinkButton extends StatelessWidget {
           alignment: Alignment.centerRight,
           widthFactor: 1,
           heightFactor: 1,
-          child: Text(
-            label,
-            style: context.text.label.copyWith(color: context.colors.primary),
-          ),
+          child: loading
+              ? SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: context.colors.primary,
+                    semanticsLabel: label,
+                  ),
+                )
+              : Text(
+                  label,
+                  style: context.text.label.copyWith(
+                    color: context.colors.primary,
+                  ),
+                ),
         ),
       ),
     ),

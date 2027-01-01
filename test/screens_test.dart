@@ -50,6 +50,7 @@ import 'package:usta/widgets/master_row.dart';
 
 import 'fake_server.dart';
 import 'money_states.dart';
+import 'reliability_states.dart';
 
 /// Открывает экраны на разных размерах, в светлой и тёмной теме. Если что-то не поместилось,
 /// Flutter сообщает об ошибке, и тест падает.
@@ -490,7 +491,7 @@ void main() {
         await tester.pumpAndSettle();
         await open(find.text('Записи').first, BookingsScreen);
         await open(find.text('Завтра, 9–12'), BookingScreen);
-        await open(find.text('Отказать'), Dialog);
+        await open(find.text('Отказать'), BottomSheet);
         await open(find.widgetWithText(AppButton, 'Назад'), BookingScreen);
         await tester.tap(find.text('Принять'));
         await tester.pumpAndSettle();
@@ -618,6 +619,23 @@ void main() {
         await open(find.text('Сохранить'), ScheduleScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('надёжность: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+          ),
+        );
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await checkReliabilityScreens(tester, server);
       });
 
       testWidgets('деньги: $name, шрифт x$textScale', (tester) async {

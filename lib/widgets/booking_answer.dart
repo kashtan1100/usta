@@ -1,18 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/bookings.dart';
+import '../data/money.dart';
 import '../l10n/error_labels.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
 import '../models/booking.dart';
 import '../models/travel.dart';
+import '../screens/schedule/schedule_screen.dart';
 import '../ui_kit/ui_kit.dart';
 import 'accept_form.dart';
+import 'decline_form.dart';
 import 'travel_offer_form.dart';
 
 /// Кнопки заявки, которая ждёт ответа: принять, назвать цену проезда,
 /// оплатить, отказать. Какие показать, решает сервер: `booking.can(...)`.
+///
+/// «Отказать» не кнопка, а слово под ними: это не главное действие. Сначала
+/// мастер видит, чем отказ кончится, и что можно вместо него.
 ///
 /// Пока подбирают другое время, здесь только отказать и отменить: само время
 /// в `MoveOffer` и `MoveChoice`.
@@ -79,14 +87,13 @@ class _BookingAnswerState extends State<BookingAnswer> {
     required String title,
     required String text,
     required String label,
-    bool isDanger = false,
   }) => showAppConfirm(
     _screen,
     title: title,
     text: text,
     confirmLabel: label,
     cancelLabel: context.t('common.back'),
-    isDanger: isDanger,
+    isDanger: false,
   );
 
   void _accept() {
@@ -138,19 +145,35 @@ class _BookingAnswerState extends State<BookingAnswer> {
     );
   }
 
-  void _decline() {
-    final t = context.t;
-    _send(
+  Future<void> _decline() async {
+    final screen = _screen;
+    final booking = widget.booking;
+    DeclineAnswer? answer;
+    await _send(
       BookingAction.decline,
-      confirm: (_) => _ask(
-        title: t('booking.declineTitle'),
-        text: t('booking.declineText'),
-        label: t('booking.decline'),
-        isDanger: true,
-      ),
+      confirm: (booking) async {
+        answer = await showDeclineForm(screen, booking);
+        return answer == DeclineAnswer.decline;
+      },
       change: bookings.decline,
       success: (_) => 'booking.declined',
     );
+    if (!screen.mounted) return;
+    switch (answer) {
+      case DeclineAnswer.decline:
+        // Отказ мог сменить уровень.
+        unawaited(reliability.load());
+      case DeclineAnswer.spare when mounted:
+        _accept();
+      case DeclineAnswer.offer:
+        await showTravelOffer(screen, bookings.byId(booking.id) ?? booking);
+      case DeclineAnswer.schedule:
+        await Navigator.of(
+          screen,
+        ).push(MaterialPageRoute<void>(builder: (_) => const ScheduleScreen()));
+      case DeclineAnswer.spare || null:
+        break;
+    }
   }
 
   void _cancel() => _send(
@@ -181,11 +204,16 @@ class _BookingAnswerState extends State<BookingAnswer> {
             onPressed: onPressed,
           );
 
-    final decline = button(
-      BookingAction.decline,
-      t('booking.decline'),
-      _decline,
-    );
+    final decline = booking.can(BookingAction.decline)
+        ? Center(
+            heightFactor: 1,
+            child: AppLinkButton(
+              label: t('booking.decline'),
+              loading: bookings.sending(booking.id) == BookingAction.decline,
+              onTap: _decline,
+            ),
+          )
+        : null;
     final cancel = widget.canCancel
         ? button(BookingAction.cancel, t('booking.cancel'), _cancel)
         : null;
@@ -215,28 +243,37 @@ class _BookingAnswerState extends State<BookingAnswer> {
       main: true,
     );
 
-    // Обычная заявка: две кнопки рядом, как всегда.
-    if (!isDeal) return _row([?decline, ?cancel, ?accept]);
-    // Главная на всю ширину: в ней сумма. Без оплаты цену не назвать,
-    // тогда остаются две кнопки в ряд.
+    // Обычная заявка: кнопки рядом.
+    if (!isDeal) {
+      return _column([
+        ..._row([?cancel, ?accept]),
+        ?decline,
+      ]);
+    }
+    // Главная на всю ширину: в ней сумма. Без оплаты цену не назвать.
     final main = pay ?? (price == null ? offer : accept);
     final others = [
-      ?decline,
       ?cancel,
       if (main != offer) ?offer,
       if (main != accept) ?accept,
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.md,
-      children: [?main, if (others.isNotEmpty) _row(others)],
-    );
+    return _column([?main, ..._row(others), ?decline]);
   }
 
-  Widget _row(List<Widget> buttons) => Row(
+  Widget _column(List<Widget> children) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.md,
-    children: [for (final button in buttons) Expanded(child: button)],
+    children: children,
   );
+
+  List<Widget> _row(List<Widget> buttons) => [
+    if (buttons.isNotEmpty)
+      Row(
+        spacing: AppSpacing.md,
+        children: [for (final button in buttons) Expanded(child: button)],
+      ),
+  ];
 }
 
 /// Ключ сообщения после согласия. Списание могло и не пройти: это не ошибка

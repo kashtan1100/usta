@@ -9,6 +9,7 @@ import '../../models/chat.dart';
 import '../../models/master.dart';
 import '../../models/nearby.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/accepts_note.dart';
 import '../../widgets/master_avatar.dart';
 import '../call/call_screen.dart';
 import '../chat/chat_screen.dart';
@@ -69,6 +70,7 @@ class MasterSummary extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [for (final stat in stats) Expanded(child: stat)],
         ),
+        if (!AcceptsNote.isEmpty(master)) AcceptsNote(master),
         if (master.hourPrice case final price?)
           Text(
             t('master.hourPrice', {'price': t.sum(price)}),

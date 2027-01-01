@@ -60,7 +60,12 @@ void main() {
   Future<void> openBooking(WidgetTester tester) async {
     await start(tester);
     await openTab(tester);
-    await tap(tester, find.byType(BookingCard));
+    // За верхний край: в середине карточки её кнопки.
+    final card = find.byType(BookingCard);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
+    await tester.pumpAndSettle();
     expect(find.byType(BookingScreen), findsOneWidget);
   }
 
@@ -282,7 +287,7 @@ void main() {
       expect(text('Клиент ответит до'), findsOneWidget);
       expect(button('Назвать цену'), findsNothing);
       // Отказать можно и вне очереди.
-      expect(button('Отказать'), findsOneWidget);
+      expect(find.text('Отказать'), findsOneWidget);
       await wait(tester);
     });
 
@@ -375,7 +380,7 @@ void main() {
       // У обычной «Принять», у дальней «Назвать цену», у третьей ничего.
       expect(button('Принять'), findsOneWidget);
       expect(button('Назвать цену'), findsOneWidget);
-      expect(button('Отказать'), findsNWidgets(2));
+      expect(find.text('Отказать'), findsNWidgets(2));
     });
 
     testWidgets('оплаты нет: остаётся принять или отказать', (tester) async {
@@ -403,7 +408,12 @@ void main() {
       await openTab(tester);
       expect(find.text('Нужно ваше действие'), findsOneWidget);
       expect(find.text('Ждёт вас'), findsOneWidget);
-      await tap(tester, find.byType(BookingCard));
+      // За верхний край: в середине карточки её кнопки.
+    final card = find.byType(BookingCard);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
+    await tester.pumpAndSettle();
       expect(find.text('Цену назвал мастер'), findsOneWidget);
 
       await tap(tester, button('Оплатить 50 000 сум'));

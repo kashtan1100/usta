@@ -43,7 +43,7 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами, `reliability_labels.dart`: уровень и последствия отказа
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -53,7 +53,7 @@
 - `session.dart`: кто вошёл, роль, анкета и работы мастера. `auth.dart`: вход по телефону, через Telegram и Google
 - `catalog.dart`: мастера, `favorites.dart`: избранное, `reviews.dart`: отзывы и из чего сложился рейтинг
 - `bookings.dart`: записи и всё, что с ними делают, `schedule.dart`: свободное время и расписание мастера
-- `money.dart`: надёжность и заработок вошедшего мастера
+- `money.dart`: надёжность и заработок вошедшего мастера. После ответа на заявку звать `reliability.load()`
 - `zones.dart`: зона вошедшего мастера и сколько стоит проезд до адреса клиента. Зоны остальных приходят с каталогом: `master.zone`
 - `places.dart`: места клиента
 - `chats.dart`: переписки обеих ролей, отправка и повтор. Открыть чат: `ChatScreen(ChatPeer.master(master))` или `ChatPeer.booking(booking)`. Черновики и неотправленное пока только в памяти
@@ -72,6 +72,8 @@
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `zone_note.dart`: «Работает только в своём районе» под мастером
+- `reliability_card.dart`: уровень мастера в кабинете, `decline_form.dart`: к чему приведёт отказ и что можно вместо него
+- `accepts_note.dart`: «Принимает N из 10» или пауза под мастером, `request_button.dart`: «Позвать мастера», на паузе закрыта с пояснением. Брать её везде, где зовут мастера
 - `city_button.dart`: кнопка «Город» поверх карты
 - `call_host.dart`: показывает звонок поверх любого экрана и полосу свёрнутого разговора
 - `comes_to_me.dart`: просит место с точкой для «Выезжает ко мне»
@@ -122,6 +124,7 @@
 | Моё расписание | `schedule/schedule_screen.dart` |
 | Куда выезжаю | `zone/zone_screen.dart` |
 | Мой рейтинг | `rating/rating_screen.dart` |
+| Надёжность | `reliability/reliability_screen.dart` |
 | Все отзывы | `reviews/reviews_screen.dart` |
 | Спор о неявке, проблема с работой | `dispute/dispute_screen.dart` |
 | Смета и дополнение | `estimate/estimate_screen.dart` |

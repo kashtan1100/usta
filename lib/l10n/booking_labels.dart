@@ -6,6 +6,7 @@ import '../models/travel.dart';
 import '../ui_kit/components/app_badges.dart';
 import 'formats.dart';
 import 'money_labels.dart';
+import 'reliability_labels.dart';
 import 'translations.dart';
 
 extension BookingLabels on Translations {
@@ -200,9 +201,16 @@ extension BookingLabels on Translations {
             _ => 'booking.answerMeHint',
           })
         else if (!booking.travel!.agreed)
-          this('travel.noAuto')
+          // Мастеру молчание идёт в счёт, клиенту бояться нечего.
+          this(switch (booking.silence) {
+            _ when !toMe => 'travel.noAuto',
+            null => 'travel.clientSilent',
+            final silence when silence.cost.cost > 0 => 'travel.silentCounts',
+            _ => 'travel.silentFree',
+          })
         else if (booking.travel?.payment?.status != PaymentStatus.charging)
-          this('travel.noPayment'),
+          this(toMe ? 'travel.noPaymentToMe' : 'travel.noPayment'),
+        ?silenceEffect(booking),
       ],
       BookingStatus.moving => _moveHints(booking),
       BookingStatus.accepted => [
@@ -274,7 +282,11 @@ extension BookingLabels on Translations {
       ],
       BookingStatus.expired => [
         this(switch (booking.move) {
-          null => 'booking.expiredHint',
+          null when !toMe => 'booking.expiredHint',
+          null =>
+            booking.isMasterSilent
+                ? 'booking.expiredByMe'
+                : 'booking.expiredByClient',
           _ => toMe ? 'move.expiredToMe' : 'move.expiredMine',
         }),
       ],
@@ -290,6 +302,7 @@ extension BookingLabels on Translations {
     final time = {'time': deadline(booking.respondBy)};
     return [
       this('move.${move.reason.name}$side'),
+      if (toMe && booking.needsAnswer) ?silenceEffect(booking),
       if (toMe)
         this(booking.needsAnswer ? 'move.untilToMe' : 'move.waitToMe', time)
       else if (move.masterTurn)

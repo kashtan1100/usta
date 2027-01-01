@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/earnings.dart';
 import '../models/reliability.dart';
 import 'api.dart';
@@ -31,4 +33,43 @@ Future<ListPage<EarningItem>> loadEarnings(
     ],
     next: json['next'] as Object?,
   );
+}
+
+/// Надёжность вошедшего мастера для карточек в кабинете и в записях.
+final reliability = ReliabilityData();
+
+class ReliabilityData extends ChangeNotifier {
+  Reliability? _value;
+  ApiException? _error;
+
+  /// Чья она. После выхода чужую не показываем.
+  int? _owner;
+  int _request = 0;
+
+  bool get _isMine => _owner != null && _owner == session.account?.id;
+
+  /// null, пока ни разу не загрузили.
+  Reliability? get value => _isMine ? _value : null;
+
+  /// Почему не обновилась. Прежняя при этом остаётся в [value].
+  ApiException? get error => _isMine ? _error : null;
+
+  Future<void> load() async {
+    final owner = session.account?.id;
+    if (owner == null || session.ownMaster == null) return;
+    final request = ++_request;
+    Reliability? loaded;
+    ApiException? error;
+    try {
+      loaded = await loadReliability();
+    } on ApiException catch (failure) {
+      error = failure;
+    }
+    // Пока ждали, запросили ещё раз: тот ответ новее.
+    if (request != _request) return;
+    _value = loaded ?? value;
+    _owner = owner;
+    _error = error;
+    notifyListeners();
+  }
 }

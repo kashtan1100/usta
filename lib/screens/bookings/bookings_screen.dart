@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../data/bookings.dart';
+import '../../data/money.dart';
 import '../../data/session.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
+import '../../models/reliability.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_card.dart';
+import '../../widgets/live_data.dart';
+import '../../widgets/reliability_card.dart';
 import '../booking/booking_screen.dart';
 import '../history/history_screen.dart';
 import '../login/phone_screen.dart';
@@ -46,8 +50,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
       .push(MaterialPageRoute<void>(builder: (_) => HistoryScreen(toMe: toMe)));
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([bookings, session]),
+  Widget build(BuildContext context) => LiveData(
+    every: const Duration(seconds: 30),
+    load: reliability.load,
+    child: _list(),
+  );
+
+  Widget _list() => ListenableBuilder(
+    listenable: Listenable.merge([bookings, session, reliability]),
     builder: (context, _) {
       final t = context.t;
       final isMaster = session.ownMaster != null;
@@ -81,6 +91,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ),
                   ),
                 ),
+              // Пока всё хорошо, место не занимаем: уровень есть в кабинете.
+              if (toMe &&
+                  (reliability.value?.level ?? ReliabilityLevel.ok) !=
+                      ReliabilityLevel.ok)
+                const ReliabilityCard(),
               ..._content(toMe: toMe),
             ],
           ),

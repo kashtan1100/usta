@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../data/session.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
@@ -12,9 +11,9 @@ import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
 import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
+import '../../widgets/request_button.dart';
 import '../../widgets/work_card.dart';
 import '../master/master_screen.dart';
-import '../order/order_screen.dart';
 import 'work_photos.dart';
 
 /// Страница одной работы.
@@ -61,15 +60,10 @@ class _WorkScreenState extends State<WorkScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = AppLayout.of(context).isDesktop;
-    final wantButton = AppButton(
+    final wantButton = RequestButton(
+      master: master,
+      work: work,
       label: context.t('work.wantSame'),
-      onPressed: session.isOwn(master)
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => OrderScreen(master: master, work: work),
-              ),
-            ),
     );
 
     return AnnotatedRegion(

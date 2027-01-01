@@ -308,7 +308,6 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final work = widget.work;
     return AppPage(
       title: t('order.title'),
       gap: 24,
@@ -319,83 +318,91 @@ class _OrderScreenState extends State<OrderScreen> {
       ),
       children: [
         MasterRow(widget.master),
-        // Сразу, а не после всей формы: заполнять её незачем.
-        if (_isRefused)
-          AppCard(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.lg,
-              children: [
-                const AppZoneMark(AppZoneTone.outside),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t('master.refusedZone', {'place': _place?.label ?? ''}),
-                        style: context.text.body,
-                      ),
-                      AppLinkButton(
-                        label: t('order.changePlace'),
-                        onTap: _pickPlace,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (work != null)
-          AppCard(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: WorkRow(
-              work: work,
-              caption: t('work.wantSame'),
-              arrow: false,
-            ),
-          ),
-        AppTextField(
-          key: _taskKey,
-          label: t('order.what'),
-          controller: _task,
-          errorText: _shown(_taskError),
-          maxLines: 3,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          inputFormatters: [LengthLimitingTextInputFormatter(1000)],
-          onChanged: (_) => setState(() {}),
-        ),
-        AppField(
-          label: t('order.current'),
-          child: PhotoTiles(
-            photos: _photos,
-            onChanged: (photos) => setState(() => _photos = photos),
-          ),
-        ),
-        ..._when(),
-        if (_asksName)
-          Column(
-            key: _nameKey,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.sm,
-            children: [
-              AppTextField(
-                label: t('account.name'),
-                controller: _name,
-                errorText: _shown(_nameError),
-                keyboardType: TextInputType.name,
-                autofillHints: const [AutofillHints.name],
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                onChanged: (_) => setState(() {}),
-              ),
-              Text(t('booking.nameHint'), style: context.text.caption),
-            ],
-          ),
-        _where(),
+        // Заполнять форму незачем: заявку сейчас не примут.
+        if (_slots?.pausedUntil != null)
+          SlotsPlaceholder(_loader, onFindMaster: _findMaster)
+        else
+          ..._form(),
       ],
     );
+  }
+
+  List<Widget> _form() {
+    final t = context.t;
+    final work = widget.work;
+    return [
+      // Сразу, а не после всей формы: заполнять её незачем.
+      if (_isRefused)
+        AppCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.lg,
+            children: [
+              const AppZoneMark(AppZoneTone.outside),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('master.refusedZone', {'place': _place?.label ?? ''}),
+                      style: context.text.body,
+                    ),
+                    AppLinkButton(
+                      label: t('order.changePlace'),
+                      onTap: _pickPlace,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (work != null)
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: WorkRow(work: work, caption: t('work.wantSame'), arrow: false),
+        ),
+      AppTextField(
+        key: _taskKey,
+        label: t('order.what'),
+        controller: _task,
+        errorText: _shown(_taskError),
+        maxLines: 3,
+        keyboardType: TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        inputFormatters: [LengthLimitingTextInputFormatter(1000)],
+        onChanged: (_) => setState(() {}),
+      ),
+      AppField(
+        label: t('order.current'),
+        child: PhotoTiles(
+          photos: _photos,
+          onChanged: (photos) => setState(() => _photos = photos),
+        ),
+      ),
+      ..._when(),
+      if (_asksName)
+        Column(
+          key: _nameKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            AppTextField(
+              label: t('account.name'),
+              controller: _name,
+              errorText: _shown(_nameError),
+              keyboardType: TextInputType.name,
+              autofillHints: const [AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              inputFormatters: [LengthLimitingTextInputFormatter(80)],
+              onChanged: (_) => setState(() {}),
+            ),
+            Text(t('booking.nameHint'), style: context.text.caption),
+          ],
+        ),
+      _where(),
+    ];
   }
 
   Widget _where() {
@@ -455,6 +462,14 @@ class _OrderScreenState extends State<OrderScreen> {
     );
   }
 
+  void _findMaster() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SearchScreen(
+        filters: SearchFilters(trade: widget.master.trades.firstOrNull),
+      ),
+    ),
+  );
+
   /// День и окна. Пока времени нет или его не узнать, одно сообщение.
   List<Widget> _when() {
     final t = context.t;
@@ -466,18 +481,7 @@ class _OrderScreenState extends State<OrderScreen> {
         AppField(
           key: _dayKey,
           label: t('order.when'),
-          child: SlotsPlaceholder(
-            _loader,
-            onFindMaster: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => SearchScreen(
-                  filters: SearchFilters(
-                    trade: widget.master.trades.firstOrNull,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: SlotsPlaceholder(_loader, onFindMaster: _findMaster),
         ),
       ];
     }

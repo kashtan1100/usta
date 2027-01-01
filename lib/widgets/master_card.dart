@@ -9,6 +9,7 @@ import '../models/master.dart';
 import '../models/nearby.dart';
 import '../models/work.dart';
 import '../ui_kit/ui_kit.dart';
+import 'accepts_note.dart';
 import 'favorite_button.dart';
 import 'master_avatar.dart';
 import 'zone_note.dart';
@@ -101,6 +102,7 @@ class MasterCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (!AcceptsNote.isEmpty(master)) AcceptsNote(master),
           ],
         ),
       ),

@@ -3,15 +3,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
-import '../../data/session.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
 import '../../widgets/rating_summary.dart';
+import '../../widgets/request_button.dart';
 import '../../widgets/review_card.dart';
-import '../order/order_screen.dart';
 import '../reviews/reviews_screen.dart';
 import 'collection_card.dart';
 import 'master_summary.dart';
@@ -42,15 +41,9 @@ class _MasterPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = AppLayout.of(context).isDesktop;
-    final requestButton = AppButton(
+    final requestButton = RequestButton(
+      master: master,
       label: context.t('master.request'),
-      onPressed: session.isOwn(master)
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => OrderScreen(master: master),
-              ),
-            ),
     );
 
     return AnnotatedRegion(

@@ -350,6 +350,14 @@ class Booking {
   /// О проезде договариваются, и сама такая заявка не закрепится.
   bool get isDeal => travel?.isNegotiable ?? false;
 
+  /// О проезде не договорились, потому что промолчал мастер: цену он так
+  /// и не назвал или не ответил на цену клиента.
+  bool get isMasterSilent => switch (travel) {
+    Travel(isNegotiable: true, agreed: false, :final offers) =>
+      !(offers.lastOrNull?.byMaster ?? false),
+    _ => false,
+  };
+
   /// Плата за проезд, на которой уже сошлись, но которую ещё не списали.
   /// Нужна, пока подбирают время: за новое её спишут.
   int? get agreedPrice => switch (travel) {

@@ -91,11 +91,15 @@ class SlotsPlaceholder extends StatelessWidget {
       children: [
         AppEmpty(
           icon: AppIcons.calendar,
-          title: t(slots.isAllBusy ? 'order.allBusy' : 'order.noSlots'),
+          title: t(
+            slots.pausedUntil != null
+                ? 'order.paused'
+                : slots.isAllBusy
+                ? 'order.allBusy'
+                : 'order.noSlots',
+          ),
           hint: switch (slots.pausedUntil) {
-            final until? => t('error.masterPausedUntil', {
-              'time': t.deadline(until),
-            }),
+            final until? => t('order.pausedHint', {'time': t.deadline(until)}),
             null when onFindMaster == null => t('order.noSlotsToMe'),
             null => t(slots.isAllBusy ? 'order.noSlotsHint' : 'order.noWork'),
           },

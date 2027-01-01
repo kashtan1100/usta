@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/bookings.dart';
 import '../l10n/booking_labels.dart';
 import '../l10n/formats.dart';
+import '../l10n/reliability_labels.dart';
 import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
 import '../models/booking.dart';
@@ -23,6 +24,7 @@ class BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final note = t.bookingNote(booking);
+    final silence = t.silenceEffect(booking);
     final review = booking.review;
     final travel = t.travelNote(booking);
     final distance = booking.isWaiting && !booking.isDeal
@@ -57,6 +59,7 @@ class BookingCard extends StatelessWidget {
             trailing: review == null ? null : AppStars(review.stars),
           ),
           if (note != null) Text(note, style: context.text.caption),
+          if (silence != null) Text(silence, style: context.text.caption),
           if (distance != null)
             Text(
               t('booking.fromMe', {'distance': t.distance(distance)}),

@@ -5,11 +5,13 @@ import '../l10n/master_labels.dart';
 import '../l10n/translations.dart';
 import '../models/master.dart';
 import '../ui_kit/ui_kit.dart';
+import 'accepts_note.dart';
 import 'master_avatar.dart';
 import 'zone_note.dart';
 
 /// Короткая карточка: какому мастеру заявка, о ком отзыв, кто на карте.
-/// С [onTap] видно и рейтинг, и едет ли он к клиенту: по ней выбирают мастера.
+/// С [onTap] видно и рейтинг, и едет ли он к клиенту, и берёт ли заявки: по ней
+/// выбирают мастера.
 class MasterRow extends StatelessWidget {
   const MasterRow(this.master, {super.key, this.onTap});
 
@@ -33,7 +35,17 @@ class MasterRow extends StatelessWidget {
     );
     return AppCard(
       onTap: onTap,
-      child: onTap == null ? row : ZoneNote(master, child: row),
+      child: onTap == null
+          ? row
+          : ZoneNote(
+              master,
+              child: AcceptsNote.isEmpty(master)
+                  ? row
+                  : Column(
+                      spacing: AppSpacing.sm,
+                      children: [row, AcceptsNote(master)],
+                    ),
+            ),
     );
   }
 }

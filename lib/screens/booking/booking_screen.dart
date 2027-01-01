@@ -27,7 +27,7 @@ import '../move/move_choice.dart';
 import '../move/move_offer.dart';
 import '../move/pick_time_screen.dart';
 import '../move/spare_times_screen.dart';
-import '../order/order_screen.dart';
+import '../../widgets/request_button.dart';
 import '../review/review_screen.dart';
 import '../search/search_screen.dart';
 import '../work/work_screen.dart';
@@ -317,12 +317,12 @@ class _BookingPageState extends State<_BookingPage> {
       if (_booking.can(BookingAction.noShow))
         button(BookingAction.noShow, t('booking.noShow'), _noShow),
       if (master != null && !_booking.status.isActive)
-        AppButton(
+        RequestButton(
+          master: master,
           label: t('booking.again'),
           kind: _booking.can(BookingAction.review)
               ? AppButtonKind.secondary
               : AppButtonKind.primary,
-          onPressed: () => _open(OrderScreen(master: master)),
         ),
       if (master != null && _booking.can(BookingAction.review))
         button(
