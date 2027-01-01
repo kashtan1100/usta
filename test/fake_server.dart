@@ -93,7 +93,11 @@ class FakeServer {
   };
 
   /// Зона вошедшего мастера.
-  Map<String, dynamic> zones = {'zones': <Object>[], 'nearKm': 0};
+  Map<String, dynamic> zones = {
+    'zones': <Object>[],
+    'nearKm': 0,
+    'onlyZone': false,
+  };
 
   /// Дорога до мастера, как в ответе `/masters/<id>/travel`. Без уровня:
   /// зоны у мастера нет.
@@ -955,6 +959,7 @@ class FakeServer {
               },
           ],
           'nearKm': body['nearKm'],
+          'onlyZone': body['onlyZone'],
         };
         (me!['master'] as Map<String, dynamic>).addAll(zones);
         result = _zones();
@@ -1154,6 +1159,7 @@ class FakeServer {
     'freeThisWeek': master.freeThisWeek,
     'zones': <Object>[],
     'nearKm': 0,
+    'onlyZone': false,
     'doneCount': master.reviewsCount + 3,
     'onTime': master.reviewsCount,
     'late': 2,

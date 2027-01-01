@@ -44,12 +44,19 @@ class ZoneCircle {
 /// Куда мастер ездит: круги и один на всех пояс «чуть дальше».
 /// Без кругов зоны нет, и мастер едет куда угодно.
 class TravelZone {
-  const TravelZone({this.circles = const [], this.nearKm = 0});
+  const TravelZone({
+    this.circles = const [],
+    this.nearKm = 0,
+    this.isStrict = false,
+  });
 
   final List<ZoneCircle> circles;
 
   /// Ширина пояса. 0: пояса нет.
   final double nearKm;
+
+  /// «Только мой район»: дальше мастер не едет и не договаривается.
+  final bool isStrict;
 
   bool get isEmpty => circles.isEmpty;
   bool get isNotEmpty => circles.isNotEmpty;
@@ -72,21 +79,30 @@ class TravelZone {
   /// Приедет ли на обычных условиях. Без зоны приедет куда угодно.
   bool comesTo(LatLng point) => !(levelAt(point)?.isNegotiable ?? false);
 
-  TravelZone copyWith({List<ZoneCircle>? circles, double? nearKm}) =>
-      TravelZone(
-        circles: circles ?? this.circles,
-        nearKm: nearKm ?? this.nearKm,
-      );
+  /// Точно не поедет, сколько ни предлагай.
+  bool refuses(LatLng? point) =>
+      isStrict && levelAt(point) == TravelLevel.outside;
+
+  TravelZone copyWith({
+    List<ZoneCircle>? circles,
+    double? nearKm,
+    bool? isStrict,
+  }) => TravelZone(
+    circles: circles ?? this.circles,
+    nearKm: nearKm ?? this.nearKm,
+    isStrict: isStrict ?? this.isStrict,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is TravelZone &&
       other.nearKm == nearKm &&
+      other.isStrict == isStrict &&
       other.circles.length == circles.length &&
       circles.indexed.every((item) => other.circles[item.$1] == item.$2);
 
   @override
-  int get hashCode => Object.hash(nearKm, Object.hashAll(circles));
+  int get hashCode => Object.hash(nearKm, isStrict, Object.hashAll(circles));
 }
 
 /// Сколько чего разрешает сервер.

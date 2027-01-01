@@ -163,6 +163,50 @@ void main() {
       }
     });
 
+    testWidgets('только свой район: дальше заявку не отправить', (
+      tester,
+    ) async {
+      AppButton submit() =>
+          tester.widget(find.widgetWithText(AppButton, 'Отправить заявку'));
+      server.travel = {
+        ...outside,
+        'negotiable': false,
+        'suggestedPrice': null,
+        'onlyZone': true,
+      };
+      await addPlace();
+      await openOrder(tester);
+      expect(text('Мастер сюда не выезжает'), findsOneWidget);
+      // И сразу под мастером, до всех полей.
+      expect(text('даже за доплату'), findsOneWidget);
+      expect(
+        tester.getTopLeft(text('даже за доплату')).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField).first).dy),
+      );
+      expect(text('Цену назовёт мастер'), findsNothing);
+      expect(submit().onPressed, isNull);
+      await pickTime(tester);
+      expect(text('Сама заявка не закрепится'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      // Без точки просим её отметить, сервер такую заявку не примет.
+      server.travel = {
+        ...server.travel,
+        'level': 'unknown',
+        'distanceKm': null,
+        'beyondKm': null,
+      };
+      await addPlace(point: null);
+      await openOrder(tester);
+      expect(text('покажем, выезжает ли он туда'), findsOneWidget);
+      await pickTime(tester);
+      await tester.enterText(find.byType(TextField).first, 'Кран');
+      await tester.enterText(find.byType(TextField).last, 'Нигора');
+      await tap(tester, find.text('Отправить заявку'));
+      expect(text('Отметьте адрес на карте: мастер работает'), findsOneWidget);
+      expect(server.bookings, isEmpty);
+    });
+
     testWidgets('нет точки: предлагаем отметить', (tester) async {
       server.travel = {
         ...outside,

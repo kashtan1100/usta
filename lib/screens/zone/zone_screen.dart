@@ -52,6 +52,9 @@ class _ZoneScreenState extends State<ZoneScreen> {
   /// С правками.
   TravelZone _zone = const TravelZone();
   int _selected = 0;
+
+  /// Пояс до «Только мой район»: выключат, и он вернётся.
+  double _nearBefore = 0;
   ApiException? _error;
   bool _saving = false;
 
@@ -153,6 +156,14 @@ class _ZoneScreenState extends State<ZoneScreen> {
       ),
     ),
   );
+
+  void _setStrict(bool isStrict) {
+    if (_saving) return;
+    if (isStrict) _nearBefore = _zone.nearKm;
+    _set(
+      _zone.copyWith(isStrict: isStrict, nearKm: isStrict ? 0 : _nearBefore),
+    );
+  }
 
   late final _radii = kmSteps(_limits.minKm, _limits.maxKm);
   late final _nears = kmSteps(0, _limits.nearMaxKm);
@@ -426,7 +437,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
     children: [
       if (widget.isOffer) const AppSteps(current: 3, total: 3),
       if (_zone.isEmpty) ..._empty() else ..._controls(),
-      const ZoneLegend(),
+      ZoneLegend(isStrict: _zone.isStrict),
     ],
   );
 
@@ -507,23 +518,31 @@ class _ZoneScreenState extends State<ZoneScreen> {
           ],
         ),
       ),
-      AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppSliderRow(
-              label: t('zone.near'),
-              value: nearestStep(_nears, near),
-              max: _nears.length - 1,
-              text: (value) => nearText(_nears[value]),
-              valueText: nearText(near),
-              onChanged: (value) => _set(_zone.copyWith(nearKm: _nears[value])),
-              onChangeEnd: _show,
-            ),
-            Text(t('zone.nearHint'), style: context.text.caption),
-          ],
-        ),
+      AppSwitchRow(
+        label: t('zone.strict'),
+        hint: t('zone.strictHint'),
+        value: _zone.isStrict,
+        onChanged: _setStrict,
       ),
+      if (!_zone.isStrict)
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSliderRow(
+                label: t('zone.near'),
+                value: nearestStep(_nears, near),
+                max: _nears.length - 1,
+                text: (value) => nearText(_nears[value]),
+                valueText: nearText(near),
+                onChanged: (value) =>
+                    _set(_zone.copyWith(nearKm: _nears[value])),
+                onChangeEnd: _show,
+              ),
+              Text(t('zone.nearHint'), style: context.text.caption),
+            ],
+          ),
+        ),
       if (circles.length < _limits.circles)
         AppButton(
           label: t('zone.add'),

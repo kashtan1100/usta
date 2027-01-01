@@ -473,6 +473,26 @@ void main() {
             navigator.popUntil((route) => route.isFirst);
             await tester.pumpAndSettle();
           }
+
+          // «Только мой район»: у мастера, в каталоге и в заявке.
+          server
+            ..zones = {...server.zones, 'nearKm': 0, 'onlyZone': true}
+            ..travel = {...server.travel, 'onlyZone': true};
+          server.masters.first.addAll(server.zones);
+          await catalog.load();
+          final strict = catalog.masters!.first;
+          for (final screen in [
+            const SearchScreen(),
+            const ZoneScreen(),
+            MasterScreen(master: strict),
+            OrderScreen(master: strict),
+          ]) {
+            navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'район: $screen');
+            navigator.popUntil((route) => route.isFirst);
+            await tester.pumpAndSettle();
+          }
         });
       }
     }

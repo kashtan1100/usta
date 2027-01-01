@@ -11,6 +11,7 @@ extension ZoneLabels on Translations {
     final text = circles.length == 1
         ? this('zone.within', {'distance': kilometers(circles.first.radiusKm)})
         : this('zone.circles', {'count': circles.length});
+    if (zone.isStrict) return this('zone.withStrict', {'zone': text});
     return zone.nearKm == 0
         ? text
         : this('zone.withNear', {

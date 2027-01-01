@@ -143,6 +143,12 @@ class _OrderScreenState extends State<OrderScreen> {
         : travel.level;
   }
 
+  /// Мастер работает только в своём районе.
+  bool get _isStrict => _travel?.onlyZone ?? widget.master.zone.isStrict;
+
+  /// Сюда он точно не поедет: отправлять нечего.
+  bool get _isRefused => _isStrict && _level == TravelLevel.outside;
+
   /// Выбранное окно. null, если его успели занять.
   int? get _hour =>
       _slots?.isFree(_day, _pickedHour) ?? false ? _pickedHour : null;
@@ -155,6 +161,9 @@ class _OrderScreenState extends State<OrderScreen> {
   String? get _timeError => _hour == null ? 'order.timeError' : null;
   String? get _addressError => _place == null && _address.text.trim().isEmpty
       ? 'order.addressError'
+      // Без точки не узнать, его ли это район, и сервер заявку не примет.
+      : _isStrict && _level == TravelLevel.unknown
+      ? 'error.zoneNeedsPoint'
       : null;
 
   bool get _asksName => session.account?.name.trim().isEmpty ?? true;
@@ -237,6 +246,7 @@ class _OrderScreenState extends State<OrderScreen> {
       showAppMessage(context, context.t.error(error));
       // Время могли занять: покажем, что осталось. Остальное не трогаем.
       unawaited(_loadSlots());
+      unawaited(_loadTravel());
       return;
     }
     if (!mounted) return;
@@ -259,10 +269,36 @@ class _OrderScreenState extends State<OrderScreen> {
       bottom: AppButton(
         label: t('order.submit'),
         loading: _sending,
-        onPressed: _slots?.days.isEmpty ?? false ? null : _send,
+        onPressed: (_slots?.days.isEmpty ?? false) || _isRefused ? null : _send,
       ),
       children: [
         MasterRow(widget.master),
+        // Сразу, а не после всей формы: заполнять её незачем.
+        if (_isRefused)
+          AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.lg,
+              children: [
+                const AppZoneMark(AppZoneTone.outside),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('master.refusedZone', {'place': _place?.label ?? ''}),
+                        style: context.text.body,
+                      ),
+                      AppLinkButton(
+                        label: t('order.changePlace'),
+                        onTap: _pickPlace,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (work != null)
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -321,12 +357,12 @@ class _OrderScreenState extends State<OrderScreen> {
     final place = _place;
     final level = _level;
     return Column(
+      key: _addressKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
       children: [
         if (place == null)
           AppTextField(
-            key: _addressKey,
             label: t('field.address'),
             controller: _address,
             errorText: _shown(_addressError),
@@ -340,6 +376,7 @@ class _OrderScreenState extends State<OrderScreen> {
         else
           AppField(
             label: t('field.address'),
+            errorText: _shown(_addressError),
             child: AppCard(
               child: AppListRow(
                 leading: AppIcon(
@@ -358,6 +395,7 @@ class _OrderScreenState extends State<OrderScreen> {
           OrderTravel(
             level: level,
             quote: _travel,
+            isStrict: _isStrict,
             onMark: place == null ? null : _markPlace,
           ),
         Text(t('order.addressHint'), style: context.text.caption),
@@ -451,12 +489,15 @@ class _OrderScreenState extends State<OrderScreen> {
                   t('booking.answerBy', {
                     'time': t.deadline(slots.answerBy(day, hour)),
                   }),
-                  if (_level?.isNegotiable ?? false)
+                  // Только его район: адрес подойдёт, или заявки не будет.
+                  if (_isStrict && (_level?.isNegotiable ?? false))
+                    null
+                  else if (_level?.isNegotiable ?? false)
                     t('travel.noAuto')
                   // Не узнали, выезжает ли мастер: обещать не можем.
                   else if (_travel != null || !_travelFailed)
                     t('booking.answerByHint'),
-                ].map((text) => '$text.').join(' '),
+                ].nonNulls.map((text) => '$text.').join(' '),
                 style: context.text.caption,
               ),
           ],

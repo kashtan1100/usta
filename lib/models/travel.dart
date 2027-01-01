@@ -11,6 +11,7 @@ class TravelQuote {
     required this.beyondKm,
     required this.suggestedPrice,
     required this.canPay,
+    this.onlyZone = false,
   });
 
   /// null: зоны у мастера нет.
@@ -27,6 +28,9 @@ class TravelQuote {
 
   /// false: оплата не подключена, цену назвать не получится.
   final bool canPay;
+
+  /// Мастер работает только в своём районе и не договаривается.
+  final bool onlyZone;
 }
 
 /// Договор о плате за проезд в одной записи. Что сейчас можно сделать,

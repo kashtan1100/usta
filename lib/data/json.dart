@@ -69,7 +69,7 @@ Master masterFromJson(Json json) {
   );
 }
 
-/// Поля `zones` и `nearKm`: у мастера и в ответе `/me/zones`.
+/// Поля `zones`, `nearKm` и `onlyZone`: у мастера и в ответе `/me/zones`.
 TravelZone zoneFromJson(Json json) => TravelZone(
   circles: [
     // Аккаунт, который запомнила прежняя версия приложения, зон не знает.
@@ -80,6 +80,7 @@ TravelZone zoneFromJson(Json json) => TravelZone(
       ),
   ],
   nearKm: (json['nearKm'] as num? ?? 0).toDouble(),
+  isStrict: json['onlyZone'] as bool? ?? false,
 );
 
 Json zoneToJson(TravelZone zone) => {
@@ -88,6 +89,7 @@ Json zoneToJson(TravelZone zone) => {
       {...pointToJson(circle.center), 'radiusKm': circle.radiusKm},
   ],
   'nearKm': zone.nearKm,
+  'onlyZone': zone.isStrict,
 };
 
 ZoneLimits zoneLimitsFromJson(Json json) {
@@ -266,6 +268,7 @@ TravelQuote travelQuoteFromJson(Json json) => TravelQuote(
   beyondKm: json['beyondKm'] as int?,
   suggestedPrice: json['suggestedPrice'] as int?,
   canPay: json['canPay'] as bool,
+  onlyZone: json['onlyZone'] as bool? ?? false,
 );
 
 Travel _travel(Json json) => Travel(

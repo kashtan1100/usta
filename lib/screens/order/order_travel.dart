@@ -13,6 +13,7 @@ class OrderTravel extends StatelessWidget {
     super.key,
     required this.level,
     required this.quote,
+    this.isStrict = false,
     this.onMark,
   });
 
@@ -20,6 +21,9 @@ class OrderTravel extends StatelessWidget {
 
   /// null, пока сервер не ответил: уровень известен и без него.
   final TravelQuote? quote;
+
+  /// Мастер работает только в своём районе: договориться не получится.
+  final bool isStrict;
 
   /// Отметить на карте выбранное место, если точки у него нет.
   final VoidCallback? onMark;
@@ -53,14 +57,26 @@ class OrderTravel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpacing.sm,
               children: [
-                Text(t('travel.${level.name}'), style: context.text.label),
+                Text(
+                  t(
+                    isStrict && level == TravelLevel.outside
+                        ? 'travel.refused'
+                        : 'travel.${level.name}',
+                  ),
+                  style: context.text.label,
+                ),
                 if (level == TravelLevel.unknown)
-                  Text(t('travel.unknownHint'), style: context.text.body),
+                  Text(
+                    t(isStrict ? 'travel.onlyZoneHint' : 'travel.unknownHint'),
+                    style: context.text.body,
+                  ),
                 if (level == TravelLevel.unknown && onMark != null)
                   AppLinkButton(label: t('place.noPoint'), onTap: onMark),
                 if (level == TravelLevel.outside && distance != null)
                   Text(distance, style: context.text.caption),
-                if (level.isNegotiable)
+                if (isStrict && level == TravelLevel.outside)
+                  Text(t('travel.refusedHint'), style: context.text.body),
+                if (level.isNegotiable && !isStrict)
                   if (quote?.canPay ?? true) ...[
                     if (price != null)
                       Column(

@@ -78,7 +78,10 @@
     "nearZone": "“{place}” is a bit farther than usual, but the pro will come",
     "outsideZone": "“{place}” is outside the travel area. You will need to agree on a travel fee",
     "zoneNoPlace": "Choose a place to see if the pro travels there",
-    "zoneNoPoint": "“{place}” has no point on the map. Mark it to see if the pro travels there"
+    "zoneNoPoint": "“{place}” has no point on the map. Mark it to see if the pro travels there",
+    "onlyZone": "Works only in their own area",
+    "notToYou": "Doesn’t come to you: works only in their own area",
+    "refusedZone": "“{place}” is outside the area. The master won’t go there, even for an extra fee"
   },
   "work": {
     "withMaterials": "work and materials",
@@ -208,7 +211,9 @@
     "callExists": "You’re already on a call in another window",
     "callEnded": "The call has already ended",
     "callNotReady": "No connection to the server. Try again",
-    "tooManyCalls": "Too many calls in a row. Send a message or call later"
+    "tooManyCalls": "Too many calls in a row. Send a message or call later",
+    "outOfZone": "The master doesn’t come here: they work only in their own area",
+    "zoneNeedsPoint": "Mark the address on the map: the master works only in their own area"
   },
   "newWork": {
     "title": "New project",
@@ -663,7 +668,11 @@
     "leaveTitle": "Leave without saving?",
     "leaveText": "Changes to your area will be lost",
     "leave": "Leave",
-    "stay": "Stay"
+    "stay": "Stay",
+    "strict": "Only my area",
+    "strictHint": "I don’t travel further and don’t negotiate it. Clients see this in advance",
+    "withStrict": "{zone}, no further",
+    "strictText": "Clients will see that you don’t go there and can’t send a request"
   },
   "travel": {
     "title": "Travel",
@@ -770,6 +779,9 @@
     "cancelledRefund": "Booking cancelled, you’ll be refunded",
     "cancelledKeep": "Booking cancelled, the travel fee stays with the pro",
     "finishKeep": "The travel fee goes to the pro",
-    "noShowRefund": "The travel fee is refunded unless the pro disputes it"
+    "noShowRefund": "The travel fee is refunded unless the pro disputes it",
+    "refused": "The master doesn’t come here",
+    "refusedHint": "They work only in their own area and don’t negotiate travel. Choose another place or another master",
+    "onlyZoneHint": "The master works only in their own area. Mark the address and we’ll show whether they go there"
   }
 }

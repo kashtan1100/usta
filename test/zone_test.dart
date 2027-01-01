@@ -197,6 +197,7 @@ void main() {
           {'lat': 41.28, 'lng': 69.2, 'radiusKm': 5.5},
         ],
         'nearKm': 0.5,
+        'onlyZone': false,
       });
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -390,6 +391,71 @@ void main() {
             .value,
         isTrue,
       );
+    });
+
+    testWidgets('мастер отмечает: только мой район', (tester) async {
+      oneCircle();
+      await open(tester);
+      expect(find.text('Чуть дальше'), findsOneWidget);
+      await tap(tester, find.text('Только мой район'));
+      expect(map(tester).zone.near, 0);
+      expect(find.text('Чуть дальше'), findsNothing);
+      expect(find.text('Бледное: чуть дальше'), findsNothing);
+      expect(find.textContaining('заявку не отправит'), findsOneWidget);
+      // Передумал: пояс на месте. И снова включил.
+      await tap(tester, find.text('Только мой район'));
+      expect(map(tester).zone.near, 3000);
+      await tap(tester, find.text('Только мой район'));
+      await tap(tester, find.text('Сохранить'));
+      expect((server.zones['onlyZone'], server.zones['nearKm']), (true, 0));
+      expect(session.ownMaster!.zone.isStrict, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tap(tester, find.byTooltip('Назад'));
+      expect(find.textContaining('дальше не выезжаю'), findsOneWidget);
+      await tap(tester, find.text('Куда выезжаю'));
+      expect(
+        tester
+            .widget<AppSwitchRow>(
+              find.widgetWithText(AppSwitchRow, 'Только мой район'),
+            )
+            .value,
+        isTrue,
+      );
+    });
+
+    testWidgets('клиент заранее видит, что мастер не договаривается', (
+      tester,
+    ) async {
+      server.masters.first.addAll({
+        'zones': [
+          {'lat': 41.28, 'lng': 69.2, 'radiusKm': 5},
+        ],
+        'nearKm': 0,
+        'onlyZone': true,
+      });
+      Future<void> live(double km) => places.add(
+        Place(
+          title: 'Дом $km',
+          address: 'Чиланзар',
+          point: north(chilanzar, km),
+        ),
+      );
+      const only = 'Работает только в своём районе';
+      const notToYou = 'К вам не выезжает: работает только в своём районе';
+      await start(tester);
+      expect(find.text(only), findsOneWidget);
+      await live(1);
+      await tester.pumpAndSettle();
+      expect(find.text(only), findsNothing);
+      expect(find.text(notToYou), findsNothing);
+      await live(20);
+      await tester.pumpAndSettle();
+      expect(find.text(notToYou), findsOneWidget);
+
+      await tap(tester, find.text('Алишер'));
+      expect(find.text(only), findsOneWidget);
+      expect(find.textContaining('даже за доплату'), findsOneWidget);
+      expect(find.textContaining('нужно договориться'), findsNothing);
     });
 
     test('зона с сервера: половинки, пределы', () async {

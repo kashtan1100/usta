@@ -11,6 +11,7 @@ import '../models/work.dart';
 import '../ui_kit/ui_kit.dart';
 import 'favorite_button.dart';
 import 'master_avatar.dart';
+import 'zone_note.dart';
 
 /// Карточка мастера в каталоге, в поиске и в избранном. Расстояние видно,
 /// если выбрано место и мастер отметил себя на карте.
@@ -45,60 +46,63 @@ class MasterCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      child: Column(
-        spacing: AppSpacing.lg,
-        children: [
-          AppListRow(
-            leading: MasterAvatar(master),
-            title: master.name,
-            subtitle: t.masterInfo(master),
-            trailing: _Trailing(master),
-          ),
-          if (photos.isNotEmpty)
-            Stack(
+      child: ZoneNote(
+        master,
+        child: Column(
+          spacing: AppSpacing.lg,
+          children: [
+            AppListRow(
+              leading: MasterAvatar(master),
+              title: master.name,
+              subtitle: t.masterInfo(master),
+              trailing: _Trailing(master),
+            ),
+            if (photos.isNotEmpty)
+              Stack(
+                children: [
+                  Row(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      // Если работ меньше трёх, место справа остаётся пустым:
+                      // растянутое фото обрезалось бы почти целиком.
+                      for (var i = 0; i < _photos; i++)
+                        Expanded(
+                          child: i < photos.length
+                              ? AppImage(
+                                  photos[i].image,
+                                  height: 100,
+                                  radius: AppRadius.image,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
+                  ),
+                  Positioned(
+                    right: AppSpacing.xs,
+                    top: AppSpacing.xs,
+                    child: FavoriteButton(master),
+                  ),
+                ],
+              ),
+            Row(
+              spacing: AppSpacing.sm,
               children: [
-                Row(
-                  spacing: AppSpacing.xs,
-                  children: [
-                    // Если работ меньше трёх, место справа остаётся пустым:
-                    // растянутое фото обрезалось бы почти целиком.
-                    for (var i = 0; i < _photos; i++)
-                      Expanded(
-                        child: i < photos.length
-                            ? AppImage(
-                                photos[i].image,
-                                height: 100,
-                                radius: AppRadius.image,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                  ],
+                Expanded(
+                  child: Text(
+                    similar == null
+                        ? counts
+                        : t('search.similar', {'count': similar.length}),
+                    style: context.text.caption,
+                  ),
                 ),
-                Positioned(
-                  right: AppSpacing.xs,
-                  top: AppSpacing.xs,
-                  child: FavoriteButton(master),
+                Text(
+                  t('common.priceFrom', {'price': t.amount(master.priceFrom)}),
+                  style: context.text.captionStrong,
                 ),
               ],
             ),
-          Row(
-            spacing: AppSpacing.sm,
-            children: [
-              Expanded(
-                child: Text(
-                  similar == null
-                      ? counts
-                      : t('search.similar', {'count': similar.length}),
-                  style: context.text.caption,
-                ),
-              ),
-              Text(
-                t('common.priceFrom', {'price': t.amount(master.priceFrom)}),
-                style: context.text.captionStrong,
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

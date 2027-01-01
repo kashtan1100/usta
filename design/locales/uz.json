@@ -78,7 +78,10 @@
     "nearZone": "«{place}» odatdagidan sal uzoqroq, lekin usta boradi",
     "outsideZone": "«{place}» usta boradigan joydan uzoqroq. Yöl haqi haqida kelişiş kerak",
     "zoneNoPlace": "Joyni tanlang, usta u yerga boriş-bormasligini körsatamiz",
-    "zoneNoPoint": "«{place}» xaritada belgilanmagan. Belgilang, usta u yerga boriş-bormasligini körsatamiz"
+    "zoneNoPoint": "«{place}» xaritada belgilanmagan. Belgilang, usta u yerga boriş-bormasligini körsatamiz",
+    "onlyZone": "Faqat öz hududida işlaydi",
+    "notToYou": "Sizga bormaydi: faqat öz hududida işlaydi",
+    "refusedZone": "«{place}» joyi hududdan taşqarida. Usta u yerga qöşimça haqqa ham bormaydi"
   },
   "work": {
     "withMaterials": "material bilan birga",
@@ -208,7 +211,9 @@
     "callExists": "Siz boşqa oynada gaplaşyapsiz",
     "callEnded": "Qönğiroq allaqaçon tugagan",
     "callNotReady": "Server bilan aloqa yöq. Qayta urinib köring",
-    "tooManyCalls": "Ketma-ket juda köp qönğiroq. Xabar yozing yoki keyinroq qönğiroq qiling"
+    "tooManyCalls": "Ketma-ket juda köp qönğiroq. Xabar yozing yoki keyinroq qönğiroq qiling",
+    "outOfZone": "Usta bu yerga bormaydi: u faqat öz hududida işlaydi",
+    "zoneNeedsPoint": "Manzilni xaritada belgilang: usta faqat öz hududida işlaydi"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -663,7 +668,11 @@
     "leaveTitle": "Saqlamasdan çiqasizmi?",
     "leaveText": "Hududdagi özgarişlar yöqoladi",
     "leave": "Çiqiş",
-    "stay": "Qoliş"
+    "stay": "Qoliş",
+    "strict": "Faqat öz hududim",
+    "strictHint": "Undan uzoqqa bormayman va bu haqda kelişmayman. Mijozlar buni oldindan köradi",
+    "withStrict": "{zone}, uzoqqa bormayman",
+    "strictText": "Mijoz u yerga bormasligingizni köradi va buyurtma yubora olmaydi"
   },
   "travel": {
     "title": "Yöl haqi",
@@ -770,6 +779,9 @@
     "cancelledRefund": "Buyurtma bekor qilindi, pul qaytariladi",
     "cancelledKeep": "Buyurtma bekor qilindi, yöl haqi ustada qoldi",
     "finishKeep": "Yöl haqi ustaga ötadi",
-    "noShowRefund": "Usta e’tiroz bildirmasa, yöl haqi sizga qaytadi"
+    "noShowRefund": "Usta e’tiroz bildirmasa, yöl haqi sizga qaytadi",
+    "refused": "Usta bu yerga bormaydi",
+    "refusedHint": "U faqat öz hududida işlaydi va borişga kelişmaydi. Boşqa joy yoki boşqa usta tanlang",
+    "onlyZoneHint": "Usta faqat öz hududida işlaydi. Manzilni belgilang, u yerga borişini körsatamiz"
   }
 }

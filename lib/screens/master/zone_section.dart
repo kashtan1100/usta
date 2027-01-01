@@ -55,6 +55,7 @@ class ZoneSection extends StatelessWidget {
                             ? null
                             : master.zone.levelAt(point),
                         place: place?.label,
+                        isStrict: master.zone.isStrict,
                       ),
               ),
             ],
@@ -67,10 +68,15 @@ class ZoneSection extends StatelessWidget {
 
 /// Приедет ли к выбранному месту. [level] null: места или точки пока нет.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.level, required this.place});
+  const _Answer({
+    required this.level,
+    required this.place,
+    required this.isStrict,
+  });
 
   final TravelLevel? level;
   final String? place;
+  final bool isStrict;
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +89,15 @@ class _Answer extends StatelessWidget {
       _ => null,
     };
     final key = switch (tone) {
+      AppZoneTone.outside when isStrict => 'master.refusedZone',
       final tone? => 'master.${tone.name}Zone',
       null => place == null ? 'master.zoneNoPlace' : 'master.zoneNoPoint',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
       children: [
+        if (isStrict) Text(t('master.onlyZone'), style: context.text.label),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpacing.md,
