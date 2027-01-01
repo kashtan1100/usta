@@ -110,7 +110,7 @@ class CallScreen extends StatelessWidget {
     final hint = t.callHint(calls);
     return Column(
       children: [
-        MasterAvatar.person(id: peer.id, name: name, size: avatarSize),
+        MasterAvatar.peer(peer, name: name, size: avatarSize),
         const SizedBox(height: AppSpacing.xl),
         Semantics(
           header: true,

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -44,6 +45,15 @@ class FakeServer {
   /// Код отказа на следующий запрос. Каталог, записи и чаты приложение
   /// обновляет само, поэтому они не в счёт.
   String? failWith;
+
+  /// Что добавить к этому отказу.
+  Map<String, Object> failDetails = const {};
+
+  /// Фото, которые загрузили.
+  final photos = <Uint8List>[];
+
+  /// Имя фото, загруженного [number]-м.
+  static String photoName(int number) => '$number'.padLeft(32, '0');
 
   /// Записи: и свои, и к вошедшему мастеру.
   final bookings = <Map<String, dynamic>>[];
@@ -1154,7 +1164,8 @@ class FakeServer {
   Future<http.Response> _answer(http.Request request) async {
     requests.add('${request.method} ${request.url.path}');
     if (offline) throw http.ClientException('нет связи');
-    final body = request.body.isEmpty
+    final isFile = request.url.path == '/files';
+    final body = isFile || request.body.isEmpty
         ? const <String, dynamic>{}
         : jsonDecode(request.body) as Map<String, dynamic>;
     final isBackground =
@@ -1167,7 +1178,8 @@ class FakeServer {
 
     Object? result;
     // Что ещё сервер добавляет к отказу.
-    var details = const <String, Object>{};
+    var details = error == null ? const <String, Object>{} : failDetails;
+    if (error != null) failDetails = const {};
     final query = request.url.queryParameters;
     switch (requests.last) {
       case _ when error != null:
@@ -1265,10 +1277,24 @@ class FakeServer {
         result = me;
       case 'PATCH /me':
         result = me!..addAll(body);
+      case 'POST /files':
+        photos.add(request.bodyBytes);
+        result = {'file': photoName(photos.length)};
+      case 'PUT /me/avatar' || 'DELETE /me/avatar':
+        final avatar =
+            body['file'] ??
+            switch (body['preset']) {
+              null => null,
+              final preset => 'preset/$preset',
+            };
+        me!['avatar'] = avatar;
+        me!['master']?['avatar'] = avatar;
+        result = me;
       case 'PUT /me/master':
         result = me!
           ..['master'] = {
             ..._newMaster(body),
+            'avatar': me!['avatar'],
             'works': me!['master']?['works'] ?? <Object>[],
           };
       case 'POST /me/works':

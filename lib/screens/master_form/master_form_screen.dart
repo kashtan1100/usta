@@ -6,6 +6,7 @@ import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/avatar_field.dart';
 import '../../widgets/point_field.dart';
 import '../../widgets/trade_chips.dart';
 import '../new_work/new_work_screen.dart';
@@ -100,6 +101,8 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
             ],
           ),
         ),
+        if (session.isSignedIn)
+          AvatarField(name: _form.fullName, forMaster: true),
         AppTextField(
           label: t('field.fullName'),
           controller: _name,

@@ -8,6 +8,7 @@ import '../../models/account.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
+import '../../widgets/avatar_field.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/language_chooser.dart';
 import '../../widgets/theme_chooser.dart';
@@ -116,7 +117,8 @@ class _AccountScreenState extends State<AccountScreen> {
       children: [
         if (isMaster)
           Text(t('account.masterHint'), style: context.text.lead)
-        else
+        else ...[
+          const AvatarField(forMaster: false),
           AppTextField(
             label: t('account.name'),
             controller: _name,
@@ -126,6 +128,7 @@ class _AccountScreenState extends State<AccountScreen> {
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() => _showError = false),
           ),
+        ],
         const LoginMethods(),
         const LanguageChooser(),
         const ThemeChooser(),

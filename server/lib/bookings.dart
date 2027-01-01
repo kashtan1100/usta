@@ -1431,7 +1431,9 @@ final _select =
     CASE WHEN s.side = 'client' AND b.status = 'accepted'
       THEN b.arrival_code END AS "arrivalCode",
     b.master_id AS "masterId", m.full_name AS "masterName",
+    (SELECT avatar FROM users WHERE id = b.master_id) AS "masterAvatar",
     b.client_id AS "clientId", c.name AS "clientName",
+    c.avatar AS "clientAvatar",
     -- Номер второй стороны, только пока договорённость в силе.
     CASE WHEN b.status IN ('accepted', 'working') THEN (
       SELECT i.display FROM identities i WHERE i.provider = 'phone'

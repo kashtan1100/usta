@@ -54,6 +54,7 @@ import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
 import '../tool/uz_cyrillic.dart';
+import 'fake_photos.dart';
 import 'fake_server.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
@@ -285,9 +286,7 @@ void main() {
           await checkMoneyScreens(tester, server);
         });
 
-        testWidgets('надёжность: ${own.title}, ${size.width}', (
-          tester,
-        ) async {
+        testWidgets('надёжность: ${own.title}, ${size.width}', (tester) async {
           phone(tester, size);
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           final server = await FakeServer.install();
@@ -304,6 +303,15 @@ void main() {
           await tester.pumpWidget(const UstaApp());
           await tester.pumpAndSettle();
           await checkReliabilityScreens(tester, server);
+        });
+
+        testWidgets('фото: ${own.title}, ${size.width}', (tester) async {
+          phone(tester, size);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          final server = await FakeServer.install();
+          await server.signIn();
+          await language.choose(own);
+          await checkPhotoScreens(tester, server);
         });
 
         testWidgets('всё помещается: ${own.title}, ${size.width}', (

@@ -39,6 +39,9 @@ class Config {
         'Базы ещё нет. Создайте её: dart run bin/db.dart init',
       ));
 
+  /// Где лежат фото людей. Вместе с базой это все данные сервиса.
+  String get filesDir => _optional('FILES_DIR') ?? 'files';
+
   int get port => int.parse(_optional('PORT') ?? '8090');
 
   /// Пускать телефоны из той же сети. Включает `server-phone.cmd`, в `.env`

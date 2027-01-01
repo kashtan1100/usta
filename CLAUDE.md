@@ -32,8 +32,9 @@
 - Приложение в базу напрямую не ходит. Всё, от чего зависят деньги, время и рейтинг, проверяет сервер, а не экран.
 - Выполненный файл в `server/migrations` не менять, добавлять следующий номер.
 - Пароли и ключи только в `server/.env`. В код, git и переписку не писать.
-- Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`. Новый адрес добавлять и туда.
+- Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`, за камеру и фото `test/fake_photos.dart`. Новый адрес добавлять и туда.
 - Одно время могут просить несколько клиентов, занимает его только принятая запись. Решать, свободно ли оно, только под `lockMaster` (`server/lib/moves.dart`).
+- Фото людей лежат в `server/files`, не в git. Правила показа фото клиента: «Фото и аватары» в `server/README.md`.
 - Какие кнопки показать у записи, говорит сервер (`server/lib/visits.dart`). Сроки и условия в экранах не повторять.
 
 ## Где что лежит
@@ -42,9 +43,9 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок
+- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами, `reliability_labels.dart`: уровень и последствия отказа
-- `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
+- `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах), `avatars/`: готовые аватары, имена должны совпадать с `server/lib/avatars.dart`
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
 `lib/data/`, данные с сервера:
@@ -62,6 +63,7 @@
 
 - `location.dart`: где человек сейчас, `city.dart`: города для карты и выбранный, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, `language.dart`: выбранный язык, оба лежат на устройстве
 - `calls.dart`: звонок голосом, мой и ко мне. `call_socket.dart`: соединение с сервером, `call_voice.dart`: сам голос (WebRTC), `call_sounds.dart`: гудок и мелодия, `page_closing.dart`: окно браузера закрывают. Позвонить: `openCall(context, ChatPeer...)`
+- `photos.dart`: камера и галерея устройства, загруженное фото, `camera.dart`: своя камера для компьютера
 - `test_data.dart`: тестовые мастера для тестов
 
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
@@ -71,6 +73,7 @@
 - `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
+- `master_avatar.dart`: аватар мастера, клиента и собеседника, `avatar_field.dart`: поставить, сменить и убрать свой
 - `zone_note.dart`: «Работает только в своём районе» под мастером
 - `reliability_card.dart`: уровень мастера в кабинете, `decline_form.dart`: к чему приведёт отказ и что можно вместо него
 - `accepts_note.dart`: «Принимает N из 10» или пауза под мастером, `request_button.dart`: «Позвать мастера», на паузе закрыта с пояснением. Брать её везде, где зовут мастера
@@ -115,6 +118,8 @@
 |---|---|
 | Выбор языка | `language/language_screen.dart` |
 | Профиль клиента | `account/account_screen.dart` |
+| Кадр для аватара | `photo/crop_screen.dart` |
+| Снять на камеру (компьютер) | `photo/camera_screen.dart` |
 | Записи, с календарём | `bookings/bookings_screen.dart` |
 | Запись | `booking/booking_screen.dart` |
 | Предложить другое время | `move/moves_screen.dart` |

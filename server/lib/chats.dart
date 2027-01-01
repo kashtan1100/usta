@@ -115,7 +115,9 @@ const _messageJson = '''
 const _select =
     '''
   SELECT c.id, s.side, c.master_id AS "masterId", p.full_name AS "masterName",
+    (SELECT avatar FROM users WHERE id = c.master_id) AS "masterAvatar",
     c.client_id AS "clientId", u.name AS "clientName",
+    u.avatar AS "clientAvatar",
     (SELECT $workJson FROM works WHERE id = c.work_id) AS work,
     (SELECT $_messageJson FROM messages m WHERE m.id = c.last_id) AS last,
     (SELECT count(*)::int FROM messages m

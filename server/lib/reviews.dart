@@ -110,6 +110,8 @@ const reviewJson = '''
   jsonb_build_object(
       'author', (SELECT u.name FROM bookings own JOIN users u
         ON u.id = own.client_id WHERE own.id = r.booking_id),
+      'authorAvatar', (SELECT u.avatar FROM bookings own JOIN users u
+        ON u.id = own.client_id WHERE own.id = r.booking_id),
       'stars', r.stars, 'text', r.text, 'tags', r.tags,
       'photos', r.photos, 'at', r.created_at,
       'paid', paid_labor(r.booking_id, r.created_at) IS NOT NULL,

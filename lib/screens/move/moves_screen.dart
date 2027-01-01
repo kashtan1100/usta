@@ -4,6 +4,7 @@ import '../../data/bookings.dart';
 import '../../l10n/booking_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
+import '../../models/chat.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_answer.dart';
 import '../../widgets/booking_card.dart';
@@ -109,8 +110,8 @@ class _ClientCard extends StatelessWidget {
             onTap: onOpen,
             borderRadius: BorderRadius.circular(AppRadius.control),
             child: AppListRow(
-              leading: MasterAvatar.person(
-                id: booking.clientId,
+              leading: MasterAvatar.peer(
+                ChatPeer.booking(booking),
                 name: name,
                 size: 44,
               ),

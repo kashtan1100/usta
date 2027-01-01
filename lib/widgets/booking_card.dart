@@ -7,6 +7,7 @@ import '../l10n/reliability_labels.dart';
 import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
 import '../models/booking.dart';
+import '../models/chat.dart';
 import '../ui_kit/ui_kit.dart';
 import 'booking_answer.dart';
 import 'master_avatar.dart';
@@ -48,8 +49,8 @@ class BookingCard extends StatelessWidget {
             ],
           ),
           AppListRow(
-            leading: MasterAvatar.person(
-              id: booking.toMe ? booking.clientId : booking.masterId,
+            leading: MasterAvatar.peer(
+              ChatPeer.booking(booking),
               name: name,
               size: 44,
             ),

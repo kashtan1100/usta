@@ -5,11 +5,13 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'account.dart';
 import 'auth.dart';
+import 'avatars.dart';
 import 'bookings.dart';
 import 'calls.dart';
 import 'chats.dart';
 import 'config.dart';
 import 'favorites.dart';
+import 'files.dart';
 import 'google.dart';
 import 'http.dart';
 import 'logins.dart';
@@ -28,7 +30,7 @@ import 'zones.dart';
 /// Все адреса сервера. Новый раздел: свой файл в `lib` и строка здесь.
 ///
 /// [telegram] запускает тот, кто его создал. [payments] общие с таймером
-/// `watchOverdue`. [calls]: идущие звонки. [sms], [google], [mapClient] и [clock] нужны тестам.
+/// `watchOverdue`. [calls]: идущие звонки, [files]: фото. [sms], [google], [mapClient] и [clock] нужны тестам.
 Handler createHandler(
   Pool<void> db,
   Config config, {
@@ -38,6 +40,7 @@ Handler createHandler(
   http.Client? mapClient,
   Payments? payments,
   Calls? calls,
+  Files? files,
   Clock clock = DateTime.now,
 }) {
   final logins = Logins(db);
@@ -57,6 +60,9 @@ Handler createHandler(
   addChatRoutes(router, db, clock);
   addCallRoutes(router, db, calls ?? Calls(db, config, clock: clock));
   addAccountRoutes(router, db, clock);
+  files ??= Files(db, config, clock: clock);
+  addFileRoutes(router, files);
+  addAvatarRoutes(router, db, files, clock);
   addPlaceRoutes(router, db);
   addFavoriteRoutes(router, db);
   addMapRoutes(router, config, client: mapClient);

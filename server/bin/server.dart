@@ -6,6 +6,7 @@ import 'package:usta_server/bookings.dart';
 import 'package:usta_server/calls.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
+import 'package:usta_server/files.dart';
 import 'package:usta_server/logins.dart';
 import 'package:usta_server/payments.dart';
 import 'package:usta_server/postgres_process.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
   // Сервер выключили посреди разговора: в базе он ещё идёт.
   final calls = Calls(db, config);
   await calls.closeForgotten();
+  final files = Files(db, config)..watch();
   serveRequests(
     socket,
     createHandler(
@@ -56,6 +58,7 @@ Future<void> main() async {
       telegram: telegram,
       payments: payments,
       calls: calls,
+      files: files,
     ),
   );
   stdout.writeln('Сервер Usta работает: http://localhost:${socket.port}');

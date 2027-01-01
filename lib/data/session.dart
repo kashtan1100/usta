@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/account.dart';
+import '../models/avatar.dart';
 import '../models/master.dart';
 import '../models/master_form.dart';
 import '../models/user_role.dart';
@@ -121,6 +122,24 @@ class Session extends ChangeNotifier {
 
   Future<void> setName(String name) => _send('PATCH', '/me', {'name': name});
 
+  /// Своё фото: квадрат PNG или JPEG.
+  Future<void> setPhoto(Uint8List bytes) async {
+    final json = await _authorized(
+      (token) => api.sendFile('/files?kind=avatar', bytes, token: token),
+    );
+    await _setAvatar('PUT', {'file': json['file'] as String});
+  }
+
+  Future<void> setAvatarPreset(AvatarPreset preset) =>
+      _setAvatar('PUT', {'preset': preset.name});
+
+  Future<void> removeAvatar() => _setAvatar('DELETE');
+
+  Future<void> _setAvatar(String method, [Map<String, Object?>? body]) async {
+    await _send(method, '/me/avatar', body);
+    if (ownMaster != null) unawaited(catalog.load());
+  }
+
   Future<void> saveMasterForm(MasterForm form) async {
     await _send('PUT', '/me/master', masterFormToJson(form));
     _draft = null;
@@ -151,11 +170,16 @@ class Session extends ChangeNotifier {
     String method,
     String path, [
     Map<String, Object?>? body,
-  ]) async {
+  ]) =>
+      _authorized((token) => api.send(method, path, body: body, token: token));
+
+  Future<dynamic> _authorized(
+    Future<dynamic> Function(String token) send,
+  ) async {
     final token = _token;
     if (token == null) throw const ApiException('unauthorized');
     try {
-      return await api.send(method, path, body: body, token: token);
+      return await send(token);
     } on ApiException catch (error) {
       // Ключ больше не действует. Роль остаётся, войти попросим снова.
       if (error.code == 'unauthorized' && token == _token) await _forget();

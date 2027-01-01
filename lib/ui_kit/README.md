@@ -45,7 +45,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Число ползунком, с кнопками «меньше» и «больше» | `AppSliderRow` |
 | Крупный выбор (роль, язык) | `AppOptionCard` |
 | Карточка | `AppCard` |
-| Строка с аватаром | `AppListRow`, `AppAvatar` |
+| Строка с аватаром | `AppListRow`, `AppAvatar`: фото, готовая картинка или буква. Человек из данных: `MasterAvatar` |
 | Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |
 | Ждём ответа, показать пока нечего | `AppLoading` |
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
@@ -60,6 +60,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
 | Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, `AppZoneMap`, `AppZoneMark` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
+| Подвинуть и обрезать фото под квадрат | `AppPhotoCrop`, выбранное место в `AppCrop` |
 | Несколько фото, которые листают | `AppGallery` |
 | Шаги анкеты | `AppSteps` |
 | Сетка, колонки по ширине экрана | `AppGrid` |

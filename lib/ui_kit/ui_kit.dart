@@ -34,6 +34,7 @@ export 'components/app_notice.dart';
 export 'components/app_option_card.dart';
 export 'components/app_page.dart';
 export 'components/app_photo_button.dart';
+export 'components/app_photo_crop.dart';
 export 'components/app_rating_bars.dart';
 export 'components/app_section.dart';
 export 'components/app_segmented.dart';

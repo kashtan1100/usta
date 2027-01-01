@@ -504,10 +504,7 @@ class _BookingPageState extends State<_BookingPage> {
     return AppCard(
       onTap: master == null ? null : () => _open(MasterScreen(master: master)),
       child: AppListRow(
-        leading: MasterAvatar.person(
-          id: toMe ? _booking.clientId : _booking.masterId,
-          name: name,
-        ),
+        leading: MasterAvatar.peer(ChatPeer.booking(_booking), name: name),
         title: name,
         subtitle: t(toMe ? 'booking.client' : 'booking.master'),
         trailing: master == null

@@ -1,4 +1,5 @@
 import '../ui_kit/ui_kit.dart';
+import 'avatar.dart';
 import 'master.dart';
 import 'master_form.dart';
 import 'user_role.dart';
@@ -23,6 +24,7 @@ class Account {
     required this.role,
     required this.name,
     required this.logins,
+    this.avatar,
     this.master,
     this.masterForm,
   });
@@ -32,6 +34,9 @@ class Account {
 
   /// Может быть пустым: при входе по номеру имя не спрашиваем.
   final String name;
+
+  /// Один на обе роли.
+  final Avatar? avatar;
 
   /// Подключённые способы входа и что показать: 9 цифр номера, @имя, почта.
   final Map<LoginProvider, String> logins;

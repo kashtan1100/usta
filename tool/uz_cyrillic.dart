@@ -23,9 +23,9 @@ String cyrillicFile(String latin) {
   return '${const JsonEncoder.withIndent('  ').convert(json)}\n';
 }
 
-/// Переменные, формы числа, ссылки и названия сервисов остаются как есть.
+/// Переменные, формы числа, ссылки, названия сервисов и форматов остаются как есть.
 final _keep = RegExp(
-  r'\{\w+, plural,|\bother(?= \{)|(?<!other )\{\w+\}|</?link>|Telegram|Google',
+  r'\{\w+, plural,|\bother(?= \{)|(?<!other )\{\w+\}|</?link>|Telegram|Google|JPEG|PNG',
 );
 
 /// Слова, где по буквам выходит неправильно: мягкий знак и «ц».

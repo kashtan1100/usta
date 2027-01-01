@@ -1,3 +1,4 @@
+import 'avatar.dart';
 import 'booking.dart';
 import 'call.dart';
 import 'master.dart';
@@ -5,19 +6,26 @@ import 'work.dart';
 
 /// С кем переписка и кто в ней я. С одним человеком в одной роли она одна.
 class ChatPeer {
-  const ChatPeer({required this.toMe, required this.id, required this.name});
+  const ChatPeer({
+    required this.toMe,
+    required this.id,
+    required this.name,
+    this.avatar,
+  });
 
   /// Я клиент и пишу мастеру.
   ChatPeer.master(Master master)
     : toMe = false,
       id = master.id,
-      name = master.name;
+      name = master.name,
+      avatar = master.avatar;
 
   /// Второй участник записи.
   ChatPeer.booking(Booking booking)
     : toMe = booking.toMe,
       id = booking.toMe ? booking.clientId : booking.masterId,
-      name = booking.toMe ? booking.clientName : booking.masterName;
+      name = booking.toMe ? booking.clientName : booking.masterName,
+      avatar = booking.toMe ? booking.clientAvatar : booking.masterAvatar;
 
   /// true: я мастер, пишу клиенту. Как в записях.
   final bool toMe;
@@ -25,6 +33,7 @@ class ChatPeer {
 
   /// У клиента может быть пустым: при входе по номеру имя не спрашиваем.
   final String name;
+  final Avatar? avatar;
 
   @override
   bool operator ==(Object other) =>

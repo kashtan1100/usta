@@ -8,7 +8,10 @@ extension ErrorLabels on Translations {
   String error(ApiException error) {
     final wait = error.wait;
     if (wait != null) {
-      final key = error.code == 'codeLocked' ? 'codeLocked' : 'tooSoon';
+      final key = switch (error.code) {
+        'codeLocked' || 'tooManyPhotos' => error.code,
+        _ => 'tooSoon',
+      };
       return this('error.$key', {'time': clock(wait)});
     }
     final left = error.left;

@@ -239,7 +239,10 @@
     "spareTaken": "Qulay vaqtlardan biri band bölib qoldi. Röyxatni tekşiring",
     "spareGone": "Bu vaqt mijozga endi töğri kelmaydi yoki band bölgan. Boşqasini tanlang",
     "shiftUsed": "Bu yozuvni köçirgansiz, ikkinçi marta mumkin emas",
-    "shiftLate": "Yozuvgaça oz vaqt qoldi, endi köçirib bölmaydi"
+    "shiftLate": "Yozuvgaça oz vaqt qoldi, endi köçirib bölmaydi",
+    "notPhoto": "Bu rasmga öxşamaydi. JPEG yoki PNG mos keladi",
+    "photoTooBig": "Rasm juda katta. Kiçikroğini tanlang",
+    "tooManyPhotos": "Ketma-ket juda köp rasm yuborildi. {time} dan keyin urinib köring"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -1174,5 +1177,38 @@
     "waitProblem": "muammoni körib çiqyapmiz",
     "returned": "mijozga qaytarildi",
     "done": "sizniki"
+  },
+  "avatar": {
+    "title": "Rasmingiz",
+    "add": "Rasm qöşiş",
+    "change": "Rasmni almaştiriş",
+    "remove": "Rasmni olib taşlaş",
+    "saved": "Rasm saqlandi",
+    "removed": "Rasm olib taşlandi",
+    "ready": "Yoki tayyor rasm",
+    "readyNumber": "Tayyor rasm {number}",
+    "masterHint": "Yuz rasmi bölsa, işonç köproq. Uni hamma köradi, lekin rasmsiz ham mumkin",
+    "clientHint": "Uni siz yozgan va buyurtma yuborgan ustalar, fikringiz yonida esa hamma köradi",
+    "bothHint": "Rasm ikkala rol uçun bitta. Siz usta ham bölganingiz uçun uni hamma köradi"
+  },
+  "photo": {
+    "shoot": "Kamerada oliş",
+    "pick": "Rasmlardan tanlaş",
+    "snap": "Suratga oliş",
+    "opening": "Kamera yoqilmoqda",
+    "otherCamera": "Boşqa kamera",
+    "crop": "Kadr",
+    "cropHint": "Yuzingiz örtada bölişi uçun rasmni suring",
+    "zoom": "Ölçami",
+    "cameraDenied": "Kameraga ruxsat yöq",
+    "cameraDeniedHint": "Sozlamalarda ruxsat bering yoki tayyor rasmni tanlang",
+    "noCamera": "Kamera yoqilmadi",
+    "noCameraHint": "Uni boşqa dastur band qilmaganini tekşiring yoki tayyor rasmni tanlang",
+    "galleryDenied": "Rasmlarga ruxsat yöq",
+    "galleryDeniedHint": "Telefon sozlamalarida ruxsat bering",
+    "tooBig": "Fayl juda katta",
+    "tooBigHint": "Kiçikroq rasm tanlang, 40 megabaytgaça",
+    "wrongType": "Bu rasmni oçib bölmadi",
+    "wrongTypeHint": "JPEG yoki PNG mos keladi"
   }
 }

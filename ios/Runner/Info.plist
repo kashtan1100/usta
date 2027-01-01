@@ -27,7 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Камера приложению не нужна. Эту строку требует библиотека звонков.</string>
+	<string>Чтобы снять фото для вашего профиля. Камеру включаем, только когда вы нажали «Снять на камеру».</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбрать фото для вашего профиля. Берём только то, которое вы выбрали.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Чтобы мастер и клиент слышали друг друга во время звонка. Включаем только на время разговора.</string>
 	<key>UIBackgroundModes</key>

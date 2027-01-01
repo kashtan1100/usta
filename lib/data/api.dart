@@ -75,20 +75,32 @@ class Api {
     String path, {
     Map<String, Object?>? body,
     String? token,
-  }) async {
+  }) {
     final request = http.Request(method, Uri.parse('$_url$path'));
     if (token != null) request.headers['authorization'] = 'Bearer $token';
     if (body != null) {
       request.headers['content-type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
+    return _send(request, _timeout);
+  }
 
+  /// Отправляет сам файл, без JSON вокруг. На мобильном интернете это долго.
+  Future<dynamic> sendFile(String path, Uint8List bytes, {String? token}) {
+    final request = http.Request('POST', Uri.parse('$_url$path'))
+      ..headers['content-type'] = 'application/octet-stream'
+      ..bodyBytes = bytes;
+    if (token != null) request.headers['authorization'] = 'Bearer $token';
+    return _send(request, const Duration(seconds: 90));
+  }
+
+  Future<dynamic> _send(http.Request request, Duration timeout) async {
     final http.Response response;
     try {
       response = await _client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(_timeout);
+          .timeout(timeout);
     } on Exception {
       throw const ApiException(ApiException.offline);
     }

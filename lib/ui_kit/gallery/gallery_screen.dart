@@ -525,6 +525,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
             trailing: AppStars(4),
           ),
         ),
+        AppCard(
+          child: AppListRow(
+            leading: AppAvatar(name: 'Нигора', picture: 'cat'),
+            title: 'Нигора',
+            subtitle: 'Готовая картинка вместо фото',
+          ),
+        ),
         AppEmpty(
           icon: AppIcons.chat,
           title: 'AppEmpty',

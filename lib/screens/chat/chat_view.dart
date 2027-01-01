@@ -295,7 +295,7 @@ class _Header extends StatelessWidget {
             spacing: AppSpacing.md,
             children: [
               ?leading,
-              MasterAvatar.person(id: peer.id, name: name, size: 44),
+              MasterAvatar.peer(peer, name: name, size: 44),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

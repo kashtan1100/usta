@@ -137,7 +137,7 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
 Future<Row> loadMe(Session db, int user, DateTime now) async {
   final row = await db.row(
     '''
-    SELECT u.id, u.role, u.name, coalesce((
+    SELECT u.id, u.role, u.name, u.avatar, coalesce((
       SELECT jsonb_agg(jsonb_build_object(
         'provider', provider, 'display', display) ORDER BY provider)
       FROM identities WHERE user_id = u.id), '[]') AS identities

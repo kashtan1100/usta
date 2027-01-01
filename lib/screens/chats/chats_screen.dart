@@ -207,7 +207,7 @@ class _ChatRow extends StatelessWidget {
       onTap: onTap,
       selected: selected,
       child: AppListRow(
-        leading: MasterAvatar.person(id: chat.peer.id, name: name),
+        leading: MasterAvatar.peer(chat.peer, name: name),
         title: name,
         subtitle: t.messageSummary(last),
         subtitleMaxLines: 1,

@@ -239,7 +239,10 @@
     "spareTaken": "One of your other times has just been taken. Check the list",
     "spareGone": "This time no longer suits the client or has been taken. Choose another",
     "shiftUsed": "You have already moved this booking, it can be done only once",
-    "shiftLate": "It is too close to the booking to move it"
+    "shiftLate": "It is too close to the booking to move it",
+    "notPhoto": "This does not look like a photo. JPEG or PNG will work",
+    "photoTooBig": "The photo is too big. Choose a smaller one",
+    "tooManyPhotos": "Too many photos in a row. Try again in {time}"
   },
   "newWork": {
     "title": "New project",
@@ -1174,5 +1177,38 @@
     "waitProblem": "we’re looking into a problem",
     "returned": "returned to the client",
     "done": "yours"
+  },
+  "avatar": {
+    "title": "Your photo",
+    "add": "Add a photo",
+    "change": "Change photo",
+    "remove": "Remove photo",
+    "saved": "Photo saved",
+    "removed": "Photo removed",
+    "ready": "Or a ready-made picture",
+    "readyNumber": "Ready-made picture {number}",
+    "masterHint": "People trust a face more. Everyone can see it, but it is optional",
+    "clientHint": "Masters you write to or send requests to will see it, and everyone next to your review",
+    "bothHint": "One photo for both roles. You are also a master, so everyone can see it"
+  },
+  "photo": {
+    "shoot": "Take a photo",
+    "pick": "Choose a photo",
+    "snap": "Take the shot",
+    "opening": "Starting the camera",
+    "otherCamera": "Another camera",
+    "crop": "Crop",
+    "cropHint": "Move the photo so that the face is in the middle",
+    "zoom": "Size",
+    "cameraDenied": "No access to the camera",
+    "cameraDeniedHint": "Allow it in the settings or choose an existing photo",
+    "noCamera": "The camera did not start",
+    "noCameraHint": "Check that no other program is using it, or choose an existing photo",
+    "galleryDenied": "No access to photos",
+    "galleryDeniedHint": "Allow it in the phone settings",
+    "tooBig": "The file is too big",
+    "tooBigHint": "Choose a smaller photo, up to 40 MB",
+    "wrongType": "This photo could not be opened",
+    "wrongTypeHint": "JPEG or PNG will work"
   }
 }

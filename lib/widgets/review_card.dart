@@ -5,6 +5,7 @@ import '../l10n/translations.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
 import '../ui_kit/ui_kit.dart';
+import 'master_avatar.dart';
 
 /// Отзыв: кто, когда, сколько звёзд и что написал.
 class ReviewCard extends StatelessWidget {
@@ -16,7 +17,11 @@ class ReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final at = review.at;
-    final author = review.author ?? t('review.you');
+    final author = switch (review.author) {
+      null => t('review.you'),
+      '' => t('booking.client'),
+      final name => name,
+    };
     return AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -24,15 +29,18 @@ class ReviewCard extends StatelessWidget {
         spacing: AppSpacing.sm,
         children: [
           Row(
+            spacing: AppSpacing.lg,
             children: [
+              MasterAvatar.person(
+                name: author,
+                avatar: review.avatar,
+                size: 44,
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      author.isEmpty ? t('booking.client') : author,
-                      style: context.text.label,
-                    ),
+                    Text(author, style: context.text.label),
                     if (at != null)
                       Text(
                         t.date(toTashkent(at), now: toTashkent(DateTime.now())),

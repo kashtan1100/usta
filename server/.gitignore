@@ -1,2 +1,5 @@
 .dart_tool/
 .env
+
+# Фото людей
+/files/

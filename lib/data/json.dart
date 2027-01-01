@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/call.dart';
 import '../models/account.dart';
+import '../models/avatar.dart';
 import '../models/bill.dart';
 import '../models/booking.dart';
 import '../models/chat.dart';
@@ -27,6 +28,8 @@ import 'schedule.dart';
 /// `estimates.dart`, `work_pay.dart`, `payments.dart`, `reliability.dart` и `earnings.dart`.
 typedef Json = Map<String, dynamic>;
 
+Avatar? _avatar(dynamic json) => Avatar.parse(json as String?);
+
 List<Master> mastersFromJson(dynamic json) => [
   for (final item in json as List) masterFromJson(item as Json),
 ];
@@ -37,6 +40,7 @@ Master masterFromJson(Json json) {
   return Master(
     id: json['id'] as int,
     name: json['name'] as String,
+    avatar: _avatar(json['avatar']),
     trades: _trades(json),
     rating: (json['rating'] as num?)?.toDouble(),
     district: json['districts'] as String,
@@ -113,6 +117,7 @@ Account accountFromJson(Json json) {
     id: json['id'] as int,
     role: UserRole.values.byName(json['role'] as String),
     name: json['name'] as String,
+    avatar: _avatar(json['avatar']),
     logins: {
       for (final login in json['identities'] as List)
         ?providers[login['provider']]: login['display'] as String,
@@ -218,8 +223,10 @@ Booking bookingFromJson(Json json) {
     area: _point(json['area']),
     masterId: json['masterId'] as int,
     masterName: json['masterName'] as String,
+    masterAvatar: _avatar(json['masterAvatar']),
     clientId: json['clientId'] as int,
     clientName: json['clientName'] as String,
+    clientAvatar: _avatar(json['clientAvatar']),
     arrivalCode: json['arrivalCode'] as String?,
     work: work == null ? null : _work(work),
     actions: {
@@ -690,6 +697,7 @@ Review reviewFromJson(Json json, {bool isMine = false}) {
   final tags = ReviewTag.values.asNameMap();
   return Review(
     author: isMine ? null : json['author'] as String,
+    avatar: _avatar(json['authorAvatar']),
     stars: json['stars'] as int,
     text: json['text'] as String,
     tags: [for (final tag in _strings(json['tags'])) ?tags[tag]],
@@ -745,6 +753,7 @@ ChatInfo chatFromJson(Json json) {
       toMe: toMe,
       id: json['${other}Id'] as int,
       name: json['${other}Name'] as String,
+      avatar: _avatar(json['${other}Avatar']),
     ),
     work: work == null ? null : _work(work),
     last: messageFromJson(json['last'] as Json),
@@ -776,6 +785,7 @@ CallInfo callFromJson(Json json) {
       toMe: json['side'] == 'master',
       id: json['peerId'] as int,
       name: json['peerName'] as String,
+      avatar: _avatar(json['peerAvatar']),
     ),
     state: CallState.values.byName(json['state'] as String),
     outgoing: json['outgoing'] as bool,

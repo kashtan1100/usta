@@ -74,7 +74,7 @@ class _Call {
   /// Глазами звонящего.
   final ChatPair pair;
 
-  /// Как зовут клиента и мастера.
+  /// Как зовут клиента и мастера и их аватары.
   final Row names;
 
   late final int id;
@@ -277,7 +277,9 @@ class Calls {
     );
     if (chat == null) await pair.check(_db);
     final names = (await _db.row(
-      'SELECT p.full_name AS master, u.name AS client '
+      'SELECT p.full_name AS master, u.name AS client, '
+      'u.avatar AS "clientAvatar", '
+      '(SELECT avatar FROM users WHERE id = p.id) AS "masterAvatar" '
       'FROM masters p, users u WHERE p.id = @master AND u.id = @client',
       pair.values,
     ))!;
@@ -496,6 +498,7 @@ class Calls {
       'side': toMe ? 'master' : 'client',
       'peerId': call.other(user),
       'peerName': call.names[toMe ? 'client' : 'master'],
+      'peerAvatar': call.names[toMe ? 'clientAvatar' : 'masterAvatar'],
       'ice': status == null ? iceServers(_config, _clock()) : const <Row>[],
     };
   }

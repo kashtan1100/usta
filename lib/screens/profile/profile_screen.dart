@@ -9,6 +9,7 @@ import '../../models/master.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
+import '../../widgets/avatar_field.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
@@ -219,6 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
+          const AvatarField(forMaster: true),
           AppTextField(
             label: t('field.fullName'),
             controller: _name,

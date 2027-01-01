@@ -60,7 +60,9 @@ Future<List<Row>> _loadMasters(
   required bool exact,
 }) => db.rows(
   '''
-  SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
+  SELECT m.id, m.full_name AS name,
+         (SELECT avatar FROM users WHERE id = m.id) AS avatar,
+         m.trades, m.other_trade AS "otherTrade",
          m.experience, m.districts, m.price_from AS "priceFrom", m.about,
          m.hour_price AS "hourPrice",
          m.search_words AS "searchWords",

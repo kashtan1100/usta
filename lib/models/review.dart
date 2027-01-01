@@ -1,3 +1,5 @@
+import 'avatar.dart';
+
 /// Что понравилось, можно отметить несколько.
 enum ReviewTag {
   onTime,
@@ -14,6 +16,7 @@ class Review {
     required this.author,
     required this.stars,
     required this.text,
+    this.avatar,
     this.tags = const [],
     this.photos = const [],
     this.at,
@@ -24,6 +27,9 @@ class Review {
   /// null: отзыв самого пользователя, подпись «Вы».
   /// Пусто: клиент не назвал имя.
   final String? author;
+
+  /// Фото автора. null: нет или отзыв ещё не отправили.
+  final Avatar? avatar;
   final int stars;
 
   /// Может быть пустым: обязательна только оценка.

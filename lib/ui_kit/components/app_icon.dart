@@ -31,6 +31,8 @@ enum AppIcons {
   calendar,
   calendarFilled,
   wallet,
+  camera,
+  picture,
   // Связь
   phone,
   chat,

@@ -48,6 +48,7 @@ import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 import 'package:usta/widgets/master_row.dart';
 
+import 'fake_photos.dart';
 import 'fake_server.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
@@ -783,6 +784,13 @@ void main() {
         await open(find.text('Сохранить'), BookingScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('фото: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn();
+        await checkPhotoScreens(tester, server);
       });
 
       testWidgets('избранное и места: $name, шрифт x$textScale', (

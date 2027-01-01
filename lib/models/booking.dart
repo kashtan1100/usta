@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import 'avatar.dart';
 import 'bill.dart';
 import 'estimate.dart';
 import 'move.dart';
@@ -169,8 +170,10 @@ class Booking {
     required this.address,
     required this.masterId,
     required this.masterName,
+    this.masterAvatar,
     required this.clientId,
     required this.clientName,
+    this.clientAvatar,
     this.point,
     this.area,
     this.photos = const [],
@@ -264,10 +267,12 @@ class Booking {
   final LatLng? area;
   final int masterId;
   final String masterName;
+  final Avatar? masterAvatar;
   final int clientId;
 
   /// Может быть пустым: при входе по номеру имя не спрашиваем.
   final String clientName;
+  final Avatar? clientAvatar;
 
   /// Клиент называет его мастеру на месте. У мастера всегда null.
   final String? arrivalCode;

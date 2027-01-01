@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import 'avatar.dart';
 import 'master_form.dart';
 import 'rating.dart';
 import 'review.dart';
@@ -12,6 +13,7 @@ class Master {
   const Master({
     required this.id,
     required this.name,
+    this.avatar,
     required this.trades,
     required this.rating,
     required this.district,
@@ -38,6 +40,7 @@ class Master {
 
   final int id;
   final String name;
+  final Avatar? avatar;
 
   /// Пусто, если профессии нет в списке («Другое»).
   final List<Trade> trades;
