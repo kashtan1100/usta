@@ -380,6 +380,18 @@ void main() {
       expect((after['items'] as List).first['reason'], 'beforePause');
     });
 
+    test('сколько из 10 клиент снова видит с пяти новых заявок', () async {
+      await many(3, 'done');
+      await many(5, 'declined');
+      expect((await me())['acceptsOf10'], isNull, reason: 'идёт пауза');
+      now = DateTime.parse((await me())['pausedUntil'] as String);
+      await many(4, 'done');
+      expect((await me())['acceptsOf10'], isNull, reason: 'заявок четыре');
+      await past('declined');
+      final after = await me();
+      expect((after['total'], after['acceptsOf10']), (5, 8));
+    });
+
     test('следующие длиннее, а старые забываются', () async {
       for (final days in [3, 7, 14, 14]) {
         await many(5, 'declined');
@@ -478,7 +490,7 @@ void main() {
     expect([for (final item in list) item['paused']], [false, false, true]);
     expect(list.last['freeThisWeek'], false);
     expect(list.first['acceptsOf10'], isNull, reason: 'заявок мало');
-    expect(list.last['acceptsOf10'], 0);
+    expect(list.last['acceptsOf10'], isNull, reason: 'на паузе');
     // Уровень и очки чужим не отдаём.
     expect((list.last as Map).keys, isNot(contains('points')));
   });
