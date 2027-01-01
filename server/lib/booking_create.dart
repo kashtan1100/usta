@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 
 import 'account.dart';
+import 'blocks.dart';
 import 'booking_times.dart';
 import 'db.dart';
 import 'deadlines.dart';
@@ -48,6 +49,10 @@ Future<int> createBooking(
       );
       // И все заявки к мастеру тоже: пока он меняет расписание, ждём.
       if (!await lockMaster(tx, master)) throw ApiError.notFound;
+      // Блокировка берёт те же строки: либо она уже видна, либо сама закроет
+      // эту заявку.
+      await checkReachable(tx, master, now);
+      await checkReachable(tx, user, now);
       // Отказ мастера берёт ту же строку: либо пауза уже видна, либо эта
       // заявка успела раньше неё.
       final paused = await pausedUntil(tx, master, now);

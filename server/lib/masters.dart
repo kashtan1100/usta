@@ -82,7 +82,9 @@ Future<List<Row>> _loadMasters(
            JOIN bookings b ON b.id = d.booking_id
            WHERE b.master_id = m.id AND d.winner IS NULL) AS "openDisputes",
          q.accepts_of_10 AS "acceptsOf10",
-         q.paused_until IS NOT NULL AS paused,
+         -- Заблокирован: для клиента это та же пауза, сам он видит правду.
+         q.paused_until IS NOT NULL OR NOT @exact::boolean
+           AND current_block(m.id, @now::timestamptz) IS NOT NULL AS paused,
          CASE WHEN q.paused_until IS NOT NULL THEN 2
               WHEN q.level IN ('lowered', 'paused') THEN 1
               ELSE 0 END AS "listGroup",
@@ -104,6 +106,7 @@ Future<List<Row>> _loadMasters(
     ) latest
   ) v ON true
   WHERE CASE WHEN @id::bigint IS NULL THEN w.items IS NOT NULL
+               AND current_block(m.id, @now::timestamptz) IS NULL
              ELSE m.id = @id::bigint END
   ORDER BY "listGroup", r.rating DESC NULLS LAST, m.id
   ''',

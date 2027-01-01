@@ -9,6 +9,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'blocks.dart';
 import 'chats.dart';
 import 'config.dart';
 import 'db.dart';
@@ -64,6 +65,9 @@ class _Device {
 
   /// Приложение предупредило, что закрывается.
   bool isLeaving = false;
+
+  /// Сервер уже закрывает соединение: второе закрытие стёрло бы код причины.
+  bool isDropped = false;
 
   void send(Row message) => channel.sink.add(jsonEncode(message));
 }
@@ -193,7 +197,7 @@ class Calls {
       }
     } finally {
       silence.cancel();
-      unawaited(channel.sink.close());
+      if (!(device?.isDropped ?? false)) unawaited(channel.sink.close());
       // 1001: окно закрыли или страницу обновили, ждать некого. Браузер
       // говорит это не всегда, поэтому приложение предупреждает и само.
       if (device != null) {
@@ -292,6 +296,7 @@ class Calls {
       pair.values,
     );
     if (chat == null) await pair.check(_db);
+    await checkReachable(_db, pair.other, now);
     final names = (await _db.row(
       'SELECT p.full_name AS master, u.name AS client, '
       'u.avatar AS "clientAvatar", '
@@ -404,6 +409,17 @@ class Calls {
       );
     _tell(call);
     return _view(call, user);
+  }
+
+  /// Человека заблокировали: разговор кончается, соединения закрываются.
+  Future<void> drop(int user) async {
+    final call = _busy[user];
+    if (call != null) await _hangUp(call, user, isLost: false);
+    final devices = [...?_devices.remove(user)?.values];
+    for (final device in devices) {
+      device.isDropped = true;
+      unawaited(device.channel.sink.close(4401, 'blocked'));
+    }
   }
 
   /// Повтор не ошибка: звонок мог закончиться сам.

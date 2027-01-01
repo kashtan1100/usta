@@ -146,7 +146,7 @@ void addStaffRoutes(Router router, Pool<void> db, Clock clock) {
     final body = await readJson(request);
     await setStaff(
       db,
-      _id(id),
+      pathId(id),
       StaffRole.values.byName(
         body.oneOf('role', StaffRole.values.asNameMap().keys.toSet()),
       ),
@@ -165,7 +165,7 @@ void addStaffRoutes(Router router, Pool<void> db, Clock clock) {
     final staff = await requireStaff(request, db, admin: true);
     await removeStaff(
       db,
-      _id(id),
+      pathId(id),
       by: staff,
       reason: readReason(await readJson(request)),
       now: clock(),
@@ -174,7 +174,19 @@ void addStaffRoutes(Router router, Pool<void> db, Clock clock) {
   });
 }
 
-int _id(String text) => int.tryParse(text) ?? (throw ApiError.notFound);
+/// Номер из адреса. Слишком длинный: такого нет.
+int pathId(String text) => int.tryParse(text) ?? (throw ApiError.notFound);
+
+/// Действия одного сотрудника идут по очереди, иначе предел за сутки
+/// не удержать. Роль читаем заново: пока ждали, её могли снять. Замок брать
+/// первым, раньше людей, мастеров и записей.
+Future<Staff> lockStaff(Session tx, Staff staff) async {
+  await tx.rows(
+    'SELECT 1 AS yes FROM staff WHERE user_id = @id FOR NO KEY UPDATE',
+    {'id': staff.id},
+  );
+  return await findStaff(tx, staff.id) ?? (throw _staffOnly);
+}
 
 /// Страница журнала. [where] это условие запроса: в него ничего из запроса
 /// человека не вклеивать, только имена из [values].

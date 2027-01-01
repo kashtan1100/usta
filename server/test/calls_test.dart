@@ -9,6 +9,7 @@ import 'package:usta_server/calls.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/server.dart';
+import 'package:usta_server/staff.dart';
 
 import 'helpers.dart';
 
@@ -416,5 +417,23 @@ void main() {
       overrides: {'STUN_URLS': '', 'TURN_URLS': '', 'TURN_SECRET': ''},
     );
     expect(iceServers(empty, DateTime.utc(2027)), isEmpty);
+  });
+
+  test('заблокировали посреди разговора: он кончается', () async {
+    final admin = TestClient(client.handler);
+    final adminId = (await admin.signIn('901234569'))['id'] as int;
+    await addStaff(db, adminId, StaffRole.admin);
+    final a = await Phone.open(server.port, client, 'a');
+    final b = await Phone.open(server.port, master, 'b');
+    phones.addAll([a, b]);
+    final call = await a.call('master', masterId);
+    await b.accept(call['id']);
+    await admin.ok('POST', '/staff/users/$masterId/block', {
+      'days': 3,
+      'reason': 'Грубость',
+    });
+    await a.state('ended');
+    await b.socket.done.timeout(const Duration(seconds: 5));
+    expect(b.socket.closeCode, 4401);
   });
 }

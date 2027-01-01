@@ -2,6 +2,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'blocks.dart';
 import 'db.dart';
 import 'http.dart';
 import 'moves.dart';
@@ -253,7 +254,10 @@ Future<Row> slotsJson(
   int master,
   DateTime now, {
   DateTime? paused,
+  bool isClosed = false,
 }) async {
+  // Мастера заблокировали: окон нет, а почему, клиенту не говорим.
+  isClosed = isClosed || paused != null;
   final settings = await Settings.load(db);
   final time = await MasterTime.load(db, master, now);
   final (:free, :busy) = time.windows(now, settings);
@@ -264,7 +268,7 @@ Future<Row> slotsJson(
     {'id': master, 'now': now},
   );
   List<Row> list(Windows windows) => [
-    if (paused == null)
+    if (!isClosed)
       for (final MapEntry(key: day, value: hours) in windows.entries)
         {'day': dayText(day), 'hours': hours},
   ];
@@ -278,7 +282,7 @@ Future<Row> slotsJson(
     'days': list(free),
     'busy': list(busy),
     'wanted': [
-      if (paused == null)
+      if (!isClosed)
         for (final row in wanted)
           if (row['starts_at'] case final DateTime start
               when free[dayOf(start)]?.contains(hourOf(start)) ?? false)
@@ -317,7 +321,15 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
     final now = clock();
     // На паузе заявок нет ни на какой день, поэтому и окон тоже.
     final paused = await pausedUntil(db, master, now);
-    return json(await slotsJson(db, master, now, paused: paused));
+    return json(
+      await slotsJson(
+        db,
+        master,
+        now,
+        paused: paused,
+        isClosed: await isBlocked(db, master, now),
+      ),
+    );
   });
 
   router.get('/me/schedule', (Request request) async {

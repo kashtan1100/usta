@@ -6,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'avatars.dart';
+import 'blocks.dart';
 import 'bookings.dart';
 import 'calls.dart';
 import 'chats.dart';
@@ -59,13 +60,15 @@ Handler createHandler(
   addReliabilityRoutes(router, db, clock);
   addEarningsRoutes(router, db, clock);
   addChatRoutes(router, db, clock);
-  addCallRoutes(router, db, calls ?? Calls(db, config, clock: clock));
+  calls ??= Calls(db, config, clock: clock);
+  addCallRoutes(router, db, calls);
   addAccountRoutes(router, db, clock);
   files ??= Files(db, config, clock: clock);
   addFileRoutes(router, files);
   addAvatarRoutes(router, db, files, clock);
   addPlaceRoutes(router, db);
   addStaffRoutes(router, db, clock);
+  addBlockRoutes(router, db, payments, calls, clock);
   addFavoriteRoutes(router, db);
   addMapRoutes(router, config, client: mapClient);
   addAuthRoutes(

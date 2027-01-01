@@ -3,6 +3,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'account.dart';
+import 'blocks.dart';
 import 'db.dart';
 import 'http.dart';
 import 'masters.dart';
@@ -228,6 +229,9 @@ Future<Row> _send(
     var message = chat == null ? null : await sent();
     if (message == null) {
       if (chat == null) await pair.check(tx);
+      await checkReachable(tx, pair.other, now);
+      // И себя ещё раз: могли заблокировать, пока ждали свою строку.
+      await checkReachable(tx, pair.user, now);
       if (work != null) {
         final own = await tx.row(
           'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master',
