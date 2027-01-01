@@ -93,15 +93,19 @@ Future<List<Row>> _loadMasters(
   LEFT JOIN master_ratings r ON r.master_id = m.id
   JOIN master_reliability(@now::timestamptz, @id::bigint) q ON q.master_id = m.id
   LEFT JOIN LATERAL (
-    SELECT jsonb_agg($workJson ORDER BY created_at DESC, id DESC) AS items
+    -- Спрятанную сотрудником работу видит только сам мастер.
+    SELECT jsonb_agg($workJson || CASE WHEN @exact::boolean
+        THEN jsonb_build_object('hidden', hidden_at IS NOT NULL)
+        ELSE '{}' END ORDER BY created_at DESC, id DESC) AS items
     FROM works WHERE master_id = m.id
+      AND (@exact::boolean OR hidden_at IS NULL)
   ) w ON true
   LEFT JOIN LATERAL (
     SELECT jsonb_agg(item) AS items FROM (
       SELECT $reviewJson AS item
       FROM reviews r
       JOIN bookings b ON b.id = r.booking_id
-      WHERE b.master_id = m.id
+      WHERE b.master_id = m.id AND r.hidden_at IS NULL
       ORDER BY (r.text <> '') DESC, r.created_at DESC LIMIT 20
     ) latest
   ) v ON true

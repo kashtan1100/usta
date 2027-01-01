@@ -120,7 +120,8 @@ const _select =
     (SELECT avatar FROM users WHERE id = c.master_id) AS "masterAvatar",
     c.client_id AS "clientId", u.name AS "clientName",
     u.avatar AS "clientAvatar",
-    (SELECT $workJson FROM works WHERE id = c.work_id) AS work,
+    (SELECT $workJson FROM works WHERE id = c.work_id
+      AND (hidden_at IS NULL OR s.side = 'master')) AS work,
     (SELECT $_messageJson FROM messages m WHERE m.id = c.last_id) AS last,
     (SELECT count(*)::int FROM messages m
       WHERE m.chat_id = c.id AND m.id > s.read AND NOT m.silent
@@ -265,7 +266,8 @@ Future<Row> _send(
       await checkReachable(tx, pair.user, now);
       if (work != null) {
         final own = await tx.row(
-          'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master',
+          'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master '
+          'AND hidden_at IS NULL',
           {'id': work, 'master': pair.values['master']},
         );
         if (own == null) throw ApiError.badRequest;

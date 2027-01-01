@@ -51,12 +51,15 @@ final _select =
       SELECT i.display FROM identities i WHERE i.provider = 'phone'
         AND i.user_id = CASE WHEN s.side = 'client'
           THEN b.master_id ELSE b.client_id END) END AS phone,
-    (SELECT $workJson FROM works WHERE id = b.work_id) AS work,
+    (SELECT $workJson FROM works WHERE id = b.work_id
+      AND (hidden_at IS NULL OR s.side = 'master')) AS work,
     (SELECT kind FROM rating_events WHERE booking_id = b.id
       AND kind IN ('on_time', 'late')) AS arrival,
     (SELECT jsonb_build_object('reason', reason, 'winner', winner)
       FROM disputes WHERE booking_id = b.id) AS dispute,
-    (SELECT $reviewJson FROM reviews r WHERE r.booking_id = b.id) AS review,
+    -- Спрятанный сотрудником отзыв видит только тот, кто его оставил.
+    (SELECT $reviewJson FROM reviews r WHERE r.booking_id = b.id
+      AND (r.hidden_at IS NULL OR s.side = 'client')) AS review,
     $visitColumns
   FROM bookings b
   JOIN masters m ON m.id = b.master_id

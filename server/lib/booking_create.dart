@@ -69,7 +69,8 @@ Future<int> createBooking(
       }
       if (work != null) {
         final own = await tx.row(
-          'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master',
+          'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master '
+          'AND hidden_at IS NULL',
           {'id': work, 'master': master},
         );
         if (own == null) throw ApiError.badRequest;

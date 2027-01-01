@@ -199,6 +199,7 @@ void main() {
       await addStaff(w.db, w.clientId, StaffRole.moderator);
       final row = (await w.client.ok('GET', '/staff/bookings'))['items'][0];
       expect((row['own'], row['task']), (true, ''));
+      expect(row['issues'], isEmpty);
       for (final name in ['address', 'messages', 'reliability']) {
         expect(
           await w.client.fail('POST', '/staff/bookings/$id/$name', {

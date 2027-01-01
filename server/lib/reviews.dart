@@ -26,14 +26,14 @@ void addReviewRoutes(Router router, Pool<void> db) {
     final counts = await db.rows(
       'SELECT stars, count(*)::int AS count FROM reviews r '
       'JOIN bookings b ON b.id = r.booking_id '
-      'WHERE b.master_id = @id GROUP BY stars',
+      'WHERE b.master_id = @id AND r.hidden_at IS NULL GROUP BY stars',
       {'id': master},
     );
     final rows = await db.rows(
       '''
       SELECT r.booking_id AS id, $reviewJson AS review
       FROM reviews r JOIN bookings b ON b.id = r.booking_id
-      WHERE b.master_id = @id
+      WHERE b.master_id = @id AND r.hidden_at IS NULL
         AND (@stars::int IS NULL OR r.stars = @stars::int)
         AND (@before::bigint IS NULL OR (r.created_at, r.booking_id) <
           (SELECT created_at, booking_id FROM reviews
@@ -59,7 +59,7 @@ void addReviewRoutes(Router router, Pool<void> db) {
   /// `delta`: на сколько рейтинг из-за этого выше или ниже, чем был бы без.
   /// null, если событие не считается или оно пока единственное.
   /// `multiplier`: во сколько раз отзыв весит больше или меньше обычного,
-  /// у остальных событий null.
+  /// у остальных событий null. `voided`: сотрудник решил не считать.
   router.get('/me/rating', (Request request) async {
     final user = await requireUser(request, db);
     final before = request.url.queryParameters['before'];
@@ -76,7 +76,7 @@ void addReviewRoutes(Router router, Pool<void> db) {
         FROM mine WHERE counted
       )
       SELECT v.booking_id AS "bookingId", v.kind, v.stars::float8 AS stars,
-        v.at, v.counted,
+        v.at, v.counted, v.voided,
         CASE WHEN v.kind = 'review' THEN v.multiplier::float8 END AS multiplier, v.about, b.starts_at AS "startsAt",
         c.name AS "clientName", d.booking_id IS NOT NULL AS disputed,
         d.winner,

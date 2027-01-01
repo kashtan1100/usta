@@ -232,7 +232,7 @@ Future<Row> _search(
       b.starts_at AS "startsAt", o.own,
       CASE WHEN o.own THEN '' ELSE b.task END AS task,
       ${personJson('client_id')} AS client, ${personJson('master_id')} AS master,
-      (SELECT jsonb_agg(name) FROM (VALUES
+      (SELECT coalesce(jsonb_agg(name), '[]') FROM (VALUES
         ${[
       for (final MapEntry(:key, :value) in bookingIssues.entries) "('$key', $value)", //
     ].join(', ')}) i (name, found) WHERE found) AS issues

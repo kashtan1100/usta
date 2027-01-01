@@ -12,13 +12,13 @@ import 'schedule.dart';
 const roles = {'client', 'master'};
 
 /// Те же имена, что в приложении: `Trade` и `Experience`.
-const _trades = {
+const tradeNames = {
   'plumber', 'electrician', 'finishing', 'tiling', //
   'furniture', 'climate', 'welding',
 };
 
 /// Стаж мастера.
-const _experience = {'under1', 'from1to3', 'from4to8', 'over9'};
+const experienceNames = {'under1', 'from1to3', 'from4to8', 'over9'};
 
 /// Пока фото это рисунки из приложения, чужих имён быть не может.
 /// Когда появится загрузка фото, проверять здесь, что файл загрузил сам мастер.
@@ -65,7 +65,7 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
     final name = body.text('fullName', max: 80);
     final trades = body.texts('trades').toSet();
     final other = body['otherTrade'] == true;
-    if (!_trades.containsAll(trades) || (trades.isEmpty && !other)) {
+    if (!tradeNames.containsAll(trades) || (trades.isEmpty && !other)) {
       throw ApiError.badRequest;
     }
     final hourPrice = body['hourPrice'] == null
@@ -80,7 +80,7 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
       'name': name,
       'trades': textArray(trades),
       'other': other,
-      'experience': body.oneOf('experience', _experience),
+      'experience': body.oneOf('experience', experienceNames),
       'districts': body.text('districts'),
       'price': body.integer('priceFrom', min: 1),
       'lat': point?.lat,
