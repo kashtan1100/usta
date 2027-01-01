@@ -781,7 +781,7 @@ void main() {
       expect(paymentsFrom(config('true')), isA<TestPayments>());
       expect(paymentsFrom(config('false')), isNull);
       final test = TestPayments();
-      const charge = (key: 'a', bookingId: 1, amount: 50013);
+      const charge = (key: 'a', bookingId: 1, estimateId: null, amount: 50013);
       expect(await test.charge(charge), ChargeResult.failed);
       expect(await test.charge(charge), ChargeResult.paid);
     });

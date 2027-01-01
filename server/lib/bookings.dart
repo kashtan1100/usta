@@ -8,6 +8,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'account.dart';
 import 'db.dart';
+import 'estimates.dart';
 import 'http.dart';
 import 'masters.dart';
 import 'moves.dart';
@@ -89,6 +90,57 @@ void addBookingRoutes(
     return json(await slotsJson(db, booking['master_id'] as int, now));
   });
 
+  /// Черновик сметы или дополнения: считает и проверяет время, но ничего
+  /// не сохраняет. Тело как у `estimate`, `works` может не быть.
+  router.post('/bookings/<id|[0-9]+>/estimate-draft', (
+    Request request,
+    String id,
+  ) async {
+    final user = await requireUser(request, db);
+    final now = clock();
+    final body = await readJson(request);
+    await closeOverdue(db, now);
+    final row = await db.row(
+      "SELECT $visitColumns, 'master' AS side, b.master_id "
+      'FROM bookings b WHERE b.id = @id AND b.master_id = @user',
+      {'id': _id(id), 'user': user},
+    );
+    if (row == null) throw ApiError.notFound;
+    final settings = await Settings.load(db);
+    final time = await MasterTime.load(db, user, now);
+    final visit = Visit(row, settings, canPay: payments.isOn);
+    visit.estimates.addOpenTime(time, now);
+    final refusal = visit.refusal(
+      visit.estimates.main == null
+          ? BookingAction.estimate
+          : BookingAction.extra,
+      now,
+    );
+    if (refusal != null) throw refusal;
+    final draft = await _readDraft(db, visit, body, settings, isPreview: true);
+    final plan = _planDraft(visit, draft, time, now);
+    final fee =
+        (await db.row('SELECT service_fee(@labor::int) AS fee', {
+              'labor': draft.labor,
+            }))!['fee']
+            as int;
+    return json({
+      'labor': draft.labor,
+      'materials': draft.materials,
+      'total': draft.total,
+      'fee': fee,
+      'payout': draft.total - fee,
+      'hourPrice': draft.hourPrice,
+      'times': timesJson(plan.times),
+      'endsAt': plan.times.lastOrNull?.end,
+      // false: на пути принятая запись. Подойдут окна из suggested.
+      'timeOk': plan.isOk && plan.missing == 0,
+      // Скольких минут не хватает в окнах, которые выбрал мастер.
+      'missingMinutes': plan.missing,
+      'suggested': plan.isOk ? null : plan.suggestedJson,
+    });
+  });
+
   router.post('/bookings', (Request request) async {
     final user = await requireUser(request, db);
     final now = clock();
@@ -114,7 +166,13 @@ void addBookingRoutes(
         BookingAction.workOffer ||
         BookingAction.workAccept ||
         BookingAction.workPay ||
+        BookingAction.workOwn ||
         BookingAction.workProblem ||
+        BookingAction.estimate ||
+        BookingAction.extra ||
+        BookingAction.estimateAccept ||
+        BookingAction.estimateChange ||
+        BookingAction.estimateDecline ||
         BookingAction.review => await readJson(request),
         // Тело есть, если принимают цену или мастер меняет часы.
         BookingAction.accept => await readJson(request, optional: true),
@@ -136,8 +194,8 @@ void addBookingRoutes(
 /// - Договаривались о проезде, и кто-то промолчал: `expired`, без событий.
 /// - Не предложили или не выбрали другое время: [closeMoves].
 /// - Время прошло, а что было, никто не сказал: `closed`, на рейтинг не влияет.
-/// - Мастер пришёл, но работу никто не закрыл: `done`, и деньги за работу,
-///   если клиент заплатил заранее, теперь мастера.
+/// - Мастер пришёл, но ни сметы, ни конца работы нет: `done`. Если клиент уже
+///   заплатил, сроки другие: [closeEstimates].
 /// - Неявку никто не оспорил: плату за проезд пора вернуть.
 ///
 /// Каждый срок это один запрос или одна транзакция: статус, журнал и событие рейтинга появляются
@@ -149,6 +207,7 @@ void addBookingRoutes(
 Future<int> closeOverdue(Pool<void> db, DateTime now) async {
   final answered = await acceptSilent(db, now);
   final moves = await closeMoves(db, now);
+  final estimates = await closeEstimates(db, now);
   // Пока идёт списание, срок ответа ни при чём: согласились вовремя.
   // Но после начала окна заявка закрывается в любом случае, а деньги,
   // если их всё-таки спишут, вернёт `Payments`.
@@ -207,10 +266,14 @@ Future<int> closeOverdue(Pool<void> db, DateTime now) async {
   final finished = await db.rows(
     '''
     WITH due AS MATERIALIZED (
-      SELECT id FROM bookings
+      SELECT id FROM bookings b
       WHERE status = 'working' AND arrived_at + make_interval(days =>
         (SELECT value FROM settings WHERE key = 'auto_done_days'))
         <= @now::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM payments WHERE booking_id = b.id
+          AND kind = 'work' AND status <> 'failed')
+        AND NOT EXISTS (SELECT 1 FROM estimates WHERE booking_id = b.id
+          AND status IN ('offered', 'change', 'approved'))
       ORDER BY id FOR UPDATE
     ), old AS (
       UPDATE bookings b SET status = 'done', finished_at = arrived_at
@@ -221,15 +284,6 @@ Future<int> closeOverdue(Pool<void> db, DateTime now) async {
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
       SELECT id, 'auto_done', 'system', finished_at FROM old
-    ), release AS (
-      UPDATE payments p SET status = 'released', tried_at = NULL,
-        settled_at = old.finished_at
-      FROM old WHERE p.booking_id = old.id AND p.kind = 'work'
-        AND p.status = 'paid'
-      RETURNING old.id, old.finished_at
-    ), release_journal AS (
-      INSERT INTO booking_events (booking_id, kind, actor, at)
-      SELECT id, 'work_released', 'system', finished_at FROM release
     )
     SELECT id FROM old
     ''',
@@ -264,6 +318,7 @@ Future<int> closeOverdue(Pool<void> db, DateTime now) async {
   );
   return answered +
       moves +
+      estimates +
       silent.length +
       forgotten.length +
       finished.length +
@@ -507,7 +562,7 @@ Future<ApiError?> _changeIn(
   await lockMaster(tx, master, booking: id);
   final row = await tx.row(
     '''
-      SELECT $visitColumns, b.arrival_code, b.code_attempts,
+      SELECT $visitColumns, b.master_id, b.arrival_code, b.code_attempts,
         CASE WHEN b.client_id = @user THEN 'client' ELSE 'master' END AS side
       FROM bookings b
       WHERE b.id = @id AND (b.client_id = @user OR b.master_id = @user)
@@ -522,7 +577,9 @@ Future<ApiError?> _changeIn(
   final visit = Visit(row, settings, canPay: payments.isOn);
   final deal = visit.deal;
   final bill = visit.bill;
+  final estimates = visit.estimates..addOpenTime(time, now);
   if (!visit.isMine(action)) throw ApiError.notFound;
+  if (await _isEstimateRepeat(tx, visit, action, body, settings)) return null;
   if (action == BookingAction.workOffer &&
       !bill.isTaken &&
       bill.offeredBy == visit.side &&
@@ -567,17 +624,30 @@ Future<ApiError?> _changeIn(
     return price;
   }
 
-  Future<void> nameWorkPrice(int price, {bool accepted = false}) => tx.rows(
-    'INSERT INTO work_offers (booking_id, side, price, accepted, at) '
-    'VALUES (@id, @side, @price, @accepted, @now::timestamptz)',
+  /// Материалы из сметы остаются материалами, какой бы ни стала сумма.
+  int materialsOf(int price) => min(bill.materials, price);
+
+  Future<void> nameWorkPrice(
+    int price, {
+    bool accepted = false,
+    int? materials,
+    String? side,
+  }) => tx.rows(
+    'INSERT INTO work_offers (booking_id, side, price, accepted, materials, '
+    'at) VALUES (@id, @side, @price, @accepted, @materials, '
+    '@now::timestamptz)',
     {
       'id': id,
-      'side': visit.side,
+      'side': side ?? visit.side,
+      'materials': materials ?? materialsOf(price),
       'price': price,
       'accepted': accepted,
       'now': now,
     },
   );
+
+  DateTime answerToEstimateBy() =>
+      dayDeadline(now, settings['estimate_answer_hours'], settings);
 
   /// Время, которое сейчас станет занятым, ещё свободно.
   void checkTime(TimeRange range) {
@@ -843,9 +913,127 @@ Future<ApiError?> _changeIn(
       });
       await log('done');
       // Клиент закрыл работу без кода: значит, мастер приезжал.
-      for (final kind in PaymentKind.values) {
-        await movePayment(tx, id, 'released', now, kind: kind);
+      await movePayment(tx, id, 'released', now);
+      final open = estimates.open;
+      if (open != null && open.isMain) {
+        // Смету не согласовали, а работа сделана: дальше это обычный счёт.
+        await tx.rows("UPDATE estimates SET status = 'billed' WHERE id = @id", {
+          'id': open.id,
+        });
+        await nameWorkPrice(
+          open.total,
+          materials: open.materials,
+          side: 'master',
+        );
+      } else {
+        await cancelOpen(tx, id);
       }
+      if (bill.payment == 'paid') {
+        if (visit.side == 'client') {
+          await acceptWork(tx, id, 'client', now);
+        } else {
+          // Мастер мог закончить сразу после оплаты: ждём не меньше, чем
+          // до конца времени по смете.
+          final end = estimates.endsAt;
+          await update('accept_by = @by::timestamptz', {
+            'by': dayDeadline(
+              end != null && end.isAfter(now) ? end : now,
+              settings['accept_hours'],
+              settings,
+            ),
+          });
+        }
+      }
+    case BookingAction.acceptWork:
+      await acceptWork(tx, id, 'client', now);
+    case BookingAction.estimate || BookingAction.extra:
+      final draft = await _readDraft(tx, visit, body, settings);
+      final plan = _planDraft(visit, draft, time, now);
+      if (plan.missing > 0) {
+        throw ApiError(409, 'timeShort', {'minutes': plan.missing});
+      }
+      if (!plan.isOk) {
+        throw ApiError(409, 'timeBusy', {'suggested': plan.suggestedJson});
+      }
+      final (number, version) = (estimates.nextNumber, estimates.nextVersion);
+      await tx.rows(
+        "UPDATE estimates SET status = 'replaced' "
+        "WHERE booking_id = @id AND status IN ('offered', 'change')",
+        {'id': id},
+      );
+      await tx.rows(
+        '''
+        INSERT INTO estimates (booking_id, number, version, pricing, minutes,
+          hour_price, labor, materials, works, note, chosen, at, answer_by)
+        VALUES (@id, @number, @version, @pricing, @minutes, @hourPrice::int,
+          @labor, @materials, @works, @note, @chosen, @now::timestamptz,
+          @answer::timestamptz)
+        ''',
+        {
+          'id': id,
+          'number': number,
+          'version': version,
+          'pricing': draft.pricing,
+          'minutes': draft.minutes,
+          'hourPrice': draft.hourPrice,
+          'labor': draft.labor,
+          'materials': draft.materials,
+          'works': textArray(draft.works),
+          'note': draft.note,
+          'chosen': draft.chosen == null ? null : textArray(draft.chosen!),
+          'now': now,
+          'answer': answerToEstimateBy(),
+        },
+      );
+      await log(number == 0 ? 'estimate' : 'extra');
+    case BookingAction.estimateAccept:
+      final open = estimates.open!;
+      // Спишем ровно то, что человек видел на экране.
+      if (body['total'] != open.total) {
+        throw ApiError(409, 'priceChanged', {'price': open.total});
+      }
+      if (body['agreeToPay'] != true) {
+        throw const ApiError(409, 'agreeToPayWork');
+      }
+      await log('estimate_agreed');
+      // Держим время и начинаем списание одним шагом.
+      await holdWork(tx, id, master, open.id, estimates.openTime!.times);
+      await payments.begin(
+        tx,
+        id,
+        open.total,
+        now,
+        kind: PaymentKind.work,
+        materials: open.materials,
+        estimate: open.id,
+      );
+    case BookingAction.estimateChange:
+      await tx.rows(
+        "UPDATE estimates SET status = 'change', answer = @text, "
+        'answered_at = @now::timestamptz, answer_by = @answer::timestamptz '
+        'WHERE id = @id',
+        {
+          'id': estimates.open!.id,
+          'text': body.text('comment', max: 500),
+          'now': now,
+          'answer': answerToEstimateBy(),
+        },
+      );
+      await log('estimate_change');
+    case BookingAction.estimateDecline:
+      final open = estimates.open!;
+      await tx.rows(
+        "UPDATE estimates SET status = 'declined', answer = @text, "
+        'answered_at = @now::timestamptz WHERE id = @id',
+        {
+          'id': open.id,
+          'text': body.text('comment', max: 500, required: false),
+          'now': now,
+        },
+      );
+      await log(open.isMain ? 'estimate_declined' : 'extra_declined');
+      // Мастер приехал, но работы не будет. Дополнение: работаем по прежней.
+      if (open.isMain) await closeVisit(tx, id, 'estimateDeclined');
     case BookingAction.noShow:
       await update("status = 'no_show', no_show_at = @now::timestamptz", {
         'now': now,
@@ -881,7 +1069,11 @@ Future<ApiError?> _changeIn(
         throw const ApiError(409, 'disputeClosed');
       }
     case BookingAction.workOffer:
-      await nameWorkPrice(workPrice());
+      final price = workPrice();
+      final materials = visit.side == 'client' || body['materials'] == null
+          ? null
+          : body.integer('materials', max: price);
+      await nameWorkPrice(price, materials: materials);
       await log('work_offer');
     case BookingAction.workAccept:
       final price = bill.price!;
@@ -891,27 +1083,108 @@ Future<ApiError?> _changeIn(
       // Клиент согласился на списание, когда называл эту сумму.
       await nameWorkPrice(price, accepted: true);
       await log('work_agreed');
-      await payments.begin(tx, id, price, now, kind: PaymentKind.work);
-    case BookingAction.workPay:
+      await payments.begin(
+        tx,
+        id,
+        price,
+        now,
+        kind: PaymentKind.work,
+        materials: materialsOf(price),
+      );
+    case BookingAction.workPay || BookingAction.workOwn:
       final price = workPrice();
       if (bill.price case final named? when named != price) {
         throw ApiError(409, 'priceChanged', {'price': named});
       }
       await log('work_pay');
-      await payments.begin(tx, id, price, now, kind: PaymentKind.work);
-    case BookingAction.workProblem:
-      await tx.rows(
-        'INSERT INTO work_problems (booking_id, reason, created_at) '
-        'VALUES (@id, @reason, @now::timestamptz)',
-        {'id': id, 'reason': body.text('reason', max: 1000), 'now': now},
+      await payments.begin(
+        tx,
+        id,
+        price,
+        now,
+        kind: PaymentKind.work,
+        materials: materialsOf(price),
       );
-      await log('work_problem');
-      await movePayment(tx, id, 'disputed', now, kind: PaymentKind.work);
+    case BookingAction.workProblem:
+      await openProblem(
+        tx,
+        id,
+        reason: body.text('reason', max: 1000),
+        by: 'client',
+        at: now,
+      );
     case BookingAction.review:
       await saveReview(tx, id, body, now);
       await log('reviewed');
   }
   return null;
+}
+
+/// Читает смету из запроса. Цена за час по умолчанию из анкеты мастера.
+Future<Draft> _readDraft(
+  Session db,
+  Visit visit,
+  Map<String, dynamic> body,
+  Settings settings, {
+  bool isPreview = false,
+}) async {
+  final master = await db.row('SELECT hour_price FROM masters WHERE id = @id', {
+    'id': visit.row['master_id'],
+  });
+  return Draft.read(
+    body,
+    visit.estimates,
+    settings,
+    profilePrice: master!['hour_price'] as int?,
+    isPreview: isPreview,
+  );
+}
+
+WorkTime _planDraft(Visit visit, Draft draft, MasterTime time, DateTime now) =>
+    planWork(
+      time,
+      visit.row,
+      from: visit.estimates.startFrom(now),
+      minutes: draft.minutes,
+      chosen: draft.chosen,
+    );
+
+/// Повторили после обрыва связи или нажали дважды: эта смета уже сохранена,
+/// на эту версию уже ответили. Отвечают не на ту версию: `estimateChanged`.
+Future<bool> _isEstimateRepeat(
+  Session tx,
+  Visit visit,
+  BookingAction action,
+  Map<String, dynamic> body,
+  Settings settings,
+) async {
+  final estimates = visit.estimates;
+  final open = estimates.open;
+  switch (action) {
+    case BookingAction.estimate || BookingAction.extra:
+      return open?.status == 'offered' &&
+          open!.isMain == (action == BookingAction.estimate) &&
+          open.isSame(await _readDraft(tx, visit, body, settings));
+    case BookingAction.estimateAccept ||
+        BookingAction.estimateChange ||
+        BookingAction.estimateDecline:
+      final id = body.integer('estimateId', min: 1);
+      final answered = estimates.all.where((item) => item.id == id).firstOrNull;
+      if (answered == null) throw ApiError.badRequest;
+      final isCharging = visit.bill.isCharging && open?.id == id;
+      final isRepeat = switch (action) {
+        BookingAction.estimateAccept => answered.isApproved || isCharging,
+        BookingAction.estimateChange => answered.status == 'change',
+        _ => answered.status == 'declined',
+      };
+      if (isRepeat) return true;
+      if (open != null && open.id != id) {
+        throw ApiError(409, 'estimateChanged', {'estimateId': open.id});
+      }
+      return false;
+    default:
+      return false;
+  }
 }
 
 /// Отмечает, какие варианты мастера ещё свободны, и читает их время.
@@ -1015,7 +1288,8 @@ final _select =
     b.arrive_at AS "arriveAt",
     b.respond_by AS "respondBy", b.created_at AS "createdAt",
     b.arrived_at AS "arrivedAt", b.finished_at AS "finishedAt",
-    b.task, b.photos,
+    b.task, b.photos, b.closed_reason AS "closedReason",
+    CASE WHEN s.side = 'master' THEN m.hour_price END AS master_hour_price,
     CASE WHEN s.side = 'client' OR s.is_mine THEN b.address ELSE '' END AS address,
     CASE WHEN (s.side = 'client' OR s.is_mine) AND b.lat IS NOT NULL
       THEN jsonb_build_object('lat', b.lat, 'lng', b.lng) END AS point,
@@ -1078,6 +1352,13 @@ Row _json(
     'move': visit.moveJson(suggested),
     'travel': visit.travel,
     'bill': visit.bill.toJson(visit.side, now),
+    'estimate': visit.estimates.toJson(
+      visit.side,
+      now,
+      payments: visit.bill.payments,
+      canStart: actions.contains(BookingAction.estimate.path),
+    ),
+    'acceptance': visit.acceptance,
     // Сколько баллов прибавит отказ, какой станет уровень и сколько дней
     // продлится пауза, если дойдёт до неё.
     'declineCost': decline?.cost,
@@ -1118,11 +1399,15 @@ Future<List<Row>> _query(
   );
   final times = await MasterTime.loadAll(db, {
     for (final row in rows)
-      if (row['status'] == 'moving') row['masterId'] as int,
+      if (row['status'] == 'moving' ||
+          row['status'] == 'working' && row['work_estimates'] != null)
+        row['masterId'] as int,
   }, now);
   for (final row in rows) {
     final time = times[row['masterId']];
-    if (time != null) _markOptions(row, time, settings, now);
+    if (time == null) continue;
+    _markOptions(row, time, settings, now);
+    Estimates(row, settings).addOpenTime(time, now);
   }
   // Мастер здесь всегда вошедший: чужие варианты не нужны.
   final suggested = times.containsKey(user)
@@ -1186,6 +1471,11 @@ Future<List<Row>> _loadBookings(
     ),
 ];
 
+/// Время по согласованной смете, `t`.
+const _workTimes =
+    "LEFT JOIN estimates e ON e.booking_id = b.id AND e.status = 'approved' "
+    'LEFT JOIN estimate_times t ON t.estimate_id = e.id';
+
 Future<Row> _loadMonth(
   Session db,
   Payments payments,
@@ -1195,8 +1485,9 @@ Future<Row> _loadMonth(
   DateTime now,
 ) async {
   final edges = await db.row(
-    'SELECT min(starts_at) AS first, max(starts_at) AS last '
-    'FROM bookings WHERE ${side}_id = @user',
+    'SELECT min(b.starts_at) AS first, '
+    'greatest(max(b.starts_at), max(t.starts_at)) AS last '
+    'FROM bookings b $_workTimes WHERE b.${side}_id = @user',
     {'user': user},
   );
   final first = edges!['first'] as DateTime?;
@@ -1210,7 +1501,11 @@ Future<Row> _loadMonth(
       user,
       now,
       'AND b.${side}_id = @user::bigint '
-      'AND b.starts_at >= @from::timestamptz AND b.starts_at < @to::timestamptz '
+      // Работа по смете могла перейти на следующий месяц.
+      'AND (b.starts_at >= @from::timestamptz AND b.starts_at < @to::timestamptz '
+      'OR b.id IN (SELECT b.id FROM bookings b $_workTimes '
+      'WHERE b.${side}_id = @user::bigint AND t.starts_at < @to::timestamptz '
+      'AND t.ends_at > @from::timestamptz)) '
       'ORDER BY b.starts_at, b.id',
       {
         'from': timeAt(month, 0),

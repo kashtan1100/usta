@@ -126,7 +126,7 @@ void main() {
       expect(booking['status'], 'working');
       expect(booking['arrival'], 'on_time');
       expect(DateTime.parse(booking['arrivedAt'] as String), now);
-      expect(booking['actions'], ['finish', 'work-offer']);
+      expect(booking['actions'], ['finish', 'estimate']);
     });
 
     test('вовремя до конца окна и ещё 15 минут, потом опоздание', () async {
@@ -237,7 +237,7 @@ void main() {
       final id = await book();
       now = at(5, 10);
       await arrive(id);
-      expect(await actions(client, id), ['finish', 'work-pay']);
+      expect(await actions(client, id), ['finish']);
       expect(
         (await client.ok('POST', '/bookings/$id/finish'))['status'],
         'done',
@@ -251,7 +251,7 @@ void main() {
       now = at(5, 12);
       final done = await client.ok('POST', '/bookings/$id/finish');
       expect((done['status'], done['arrival']), ('done', null));
-      expect(done['actions'], ['work-pay']);
+      expect(done['actions'], ['work-pay', 'work-own']);
       expect((await pay(id))['actions'], ['review']);
       expect(await events('rating_events', id), isEmpty);
     });
@@ -295,7 +295,7 @@ void main() {
           at(20, 10),
           reason: 'время срока, а не проверки',
         );
-        expect(done['actions'], ['work-pay']);
+        expect(done['actions'], ['work-pay', 'work-own']);
       },
     );
   });

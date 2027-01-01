@@ -111,7 +111,13 @@ class MasterTime {
   /// null: работает всегда.
   final Set<(int, int)>? _hours;
   final Set<String> _off;
-  final List<({DateTime start, DateTime end, bool held})> _busy;
+  final List<({int booking, DateTime start, DateTime end, bool held})> _busy;
+
+  /// То же время, но без записи [booking]: самой себе она не мешает.
+  MasterTime without(int booking) => MasterTime._(_hours, _off, [
+    for (final busy in _busy)
+      if (busy.booking != booking) busy,
+  ]);
 
   static Future<Map<int, MasterTime>> loadAll(
     Session db,
@@ -138,13 +144,15 @@ class MasterTime {
     )) {
       (off[row['master_id'] as int] ??= {}).add(row['day'] as String);
     }
-    final busy = <int, List<({DateTime start, DateTime end, bool held})>>{};
+    final busy =
+        <int, List<({int booking, DateTime start, DateTime end, bool held})>>{};
     for (final row in await db.rows(
-      'SELECT master_id, starts_at, ends_at, held FROM busy_times '
+      'SELECT booking_id, master_id, starts_at, ends_at, held FROM busy_times '
       'WHERE master_id = ANY(@ids) AND ends_at > @now::timestamptz',
       {'ids': ids, 'now': now},
     )) {
       (busy[row['master_id'] as int] ??= []).add((
+        booking: row['booking_id'] as int,
         start: row['starts_at'] as DateTime,
         end: row['ends_at'] as DateTime,
         held: row['held'] as bool,

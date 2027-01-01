@@ -141,7 +141,7 @@ class TestClient {
 /// Провайдер, который помнит, что списал, и умеет ломаться.
 class Bank implements PaymentProvider {
   final charged = <String, int>{};
-  final refunded = <String>{};
+  final refunded = <String, int>{};
   int calls = 0;
   ChargeResult answer = ChargeResult.paid;
 
@@ -162,15 +162,14 @@ class Bank implements PaymentProvider {
   }
 
   @override
-  Future<void> refund(Charge charge) async {
+  Future<void> refund(Charge charge, Refund refund) async {
     if (refundsBroken) throw StateError('возврат не прошёл');
     if (!charged.containsKey(charge.key)) throw StateError('не списывали');
-    refunded.add(charge.key);
+    refunded[refund.key] = refund.amount;
   }
 
   /// Сколько денег сейчас снято с клиентов.
-  int get balance => [
-    for (final MapEntry(:key, :value) in charged.entries)
-      if (!refunded.contains(key)) value,
-  ].fold(0, (sum, amount) => sum + amount);
+  int get balance =>
+      charged.values.fold(0, (sum, amount) => sum + amount) -
+      refunded.values.fold(0, (sum, amount) => sum + amount);
 }

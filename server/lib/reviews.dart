@@ -104,22 +104,17 @@ void addReviewRoutes(Router router, Pool<void> db) {
 }
 
 /// Отзыв в том виде, в каком его ждёт приложение. Для запроса из `reviews r`.
-/// Видят его все, поэтому вместо суммы только `paid` и `large`.
-const reviewJson =
-    '''
+/// Видят его все, поэтому вместо суммы только `paid` и `large`. Сумма та же,
+/// по которой считает вес `rating_votes`.
+const reviewJson = '''
   jsonb_build_object(
       'author', (SELECT u.name FROM bookings own JOIN users u
         ON u.id = own.client_id WHERE own.id = r.booking_id),
       'stars', r.stars, 'text', r.text, 'tags', r.tags,
       'photos', r.photos, 'at', r.created_at,
-      'paid', coalesce((SELECT true $_reviewPayment), false),
-      'large', coalesce((SELECT p.amount >= setting('review_large_from')
-        $_reviewPayment), false))''';
-
-/// Тот же платёж, по которому считает вес `rating_votes`.
-const _reviewPayment = '''
-  FROM payments p WHERE p.booking_id = r.booking_id AND p.kind = 'work'
-    AND p.status IN ('paid', 'released') AND p.paid_at <= r.created_at''';
+      'paid', paid_labor(r.booking_id, r.created_at) IS NOT NULL,
+      'large', coalesce(paid_labor(r.booking_id, r.created_at)
+        >= setting('review_large_from'), false))''';
 
 Future<bool> isSameReview(
   Session tx,

@@ -39,11 +39,17 @@ class Bill {
     return left < 0 ? 0 : left;
   }
 
-  Row? get _payment => row['work_payment'] as Row?;
+  /// Все попытки: за смету, за дополнения или за работу без сметы.
+  late final payments = (row['work_payments'] as List? ?? const []).cast<Row>();
+  late final Row? _payment = sumPayments(payments);
+
+  /// Сколько в названной сумме материалов.
+  int get materials => _last?['materials'] as int? ?? 0;
 
   /// Состояние последней попытки, как в таблице `payments`.
   String? get payment => _payment?['status'] as String?;
-  bool get isCharging => payment == 'charging';
+  bool get isCharging =>
+      payments.any((payment) => payment['status'] == 'charging');
 
   /// Вторую попытку начать нельзя: списали, списываем или уже вернули.
   bool get isTaken => payment != null && payment != 'failed';
@@ -77,13 +83,15 @@ class Bill {
 
   /// От какого времени считать срок отзыва. null, пока не оплачено.
   DateTime? get reviewFrom {
-    if (!isPaid) return null;
+    // Деньги ещё ждут приёмки.
+    if (payment != 'released') return null;
     DateTime? latest;
     for (final at in [
       _finishedAt,
       DateTime.tryParse('${_payment!['paidAt']}'),
       // Пока решали, что с деньгами, отзыв оставить было нельзя.
       DateTime.tryParse('${problem?['resolvedAt']}'),
+      row['work_accepted_at'] as DateTime?,
     ]) {
       if (at != null && (latest == null || at.isAfter(latest))) latest = at;
     }
@@ -101,7 +109,14 @@ class Bill {
       'turn': !isWaiting || _last == null
           ? null
           : (offeredBy == 'client' ? 'master' : 'client'),
-      'offers': offers,
+      'materials': materials,
+      'offers': [
+        for (final offer in offers)
+          {
+            for (final MapEntry(:key, :value) in offer.entries)
+              if (key != 'materials') key: value,
+          },
+      ],
       'offersLeft': isWaiting ? offersLeft : 0,
       'minPrice': isWaiting ? _settings['work_price_min'] : null,
       'maxPrice': isWaiting ? _settings['work_price_max'] : null,
@@ -112,7 +127,12 @@ class Bill {
       'payment': paymentJson(_payment, side),
       'problem': problem == null
           ? null
-          : {'reason': problem!['reason'], 'winner': problem!['winner']},
+          : {
+              'reason': problem!['reason'],
+              'winner': problem!['winner'],
+              // client или system: мастер не закончил, остановил сервер.
+              'openedBy': problem!['openedBy'],
+            },
     };
   }
 }
@@ -149,9 +169,9 @@ Future<int?> unpaidBill(
 final billColumns =
     '''
   (SELECT jsonb_agg(jsonb_build_object('side', side, 'price', price,
-    'accepted', accepted, 'at', at) ORDER BY id)
+    'accepted', accepted, 'materials', materials, 'at', at) ORDER BY id)
     FROM work_offers WHERE booking_id = b.id) AS work_offers,
-  ${lastPayment(PaymentKind.work)} AS work_payment,
+  $workPayments,
   (SELECT jsonb_build_object('reason', reason, 'winner', winner,
-    'resolvedAt', resolved_at) FROM work_problems WHERE booking_id = b.id)
+    'openedBy', opened_by, 'resolvedAt', resolved_at) FROM work_problems WHERE booking_id = b.id)
     AS work_problem''';

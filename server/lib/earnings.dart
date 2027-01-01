@@ -20,8 +20,14 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
     final sums = {
       for (final row in await db.rows(
         '''
-        SELECT p.status = 'released' AS earned, sum(p.amount)::bigint AS amount,
-          sum(p.fee)::bigint AS fee
+        SELECT p.status = 'released' AS earned,
+          sum(p.amount - p.back_labor - p.back_materials)::bigint AS amount,
+          coalesce(sum(p.amount - p.materials - p.back_labor)
+            FILTER (WHERE p.kind = 'work'), 0)::bigint AS labor,
+          sum(p.materials - p.back_materials)::bigint AS materials,
+          coalesce(sum(p.amount) FILTER (WHERE p.kind = 'travel'), 0)::bigint
+            AS travel,
+          sum(p.kept_fee)::bigint AS fee
         FROM payments p JOIN bookings b ON b.id = p.booking_id
         WHERE b.master_id = @id AND p.status IN ('paid', 'disputed', 'released')
         GROUP BY 1
@@ -31,9 +37,16 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
         row['earned'] as bool: row,
     };
     Row sum(bool earned) {
-      final amount = sums[earned]?['amount'] as int? ?? 0;
-      final fee = sums[earned]?['fee'] as int? ?? 0;
-      return {'amount': amount, 'fee': fee, 'payout': amount - fee};
+      int of(String key) => sums[earned]?[key] as int? ?? 0;
+      return {
+        // Заплатили клиенты, возвращённое уже вычтено.
+        'amount': of('amount'),
+        'labor': of('labor'),
+        'materials': of('materials'),
+        'travel': of('travel'),
+        'fee': of('fee'),
+        'payout': of('amount') - of('fee'),
+      };
     }
 
     final rows = await db.rows(
@@ -41,7 +54,10 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
       SELECT b.id AS "bookingId", b.status, b.starts_at AS "startsAt", b.task,
         c.name AS "clientName",
         ${lastPayment(PaymentKind.travel)} AS travel,
-        ${lastPayment(PaymentKind.work)} AS work
+        $workPayments, b.accept_by, b.ends_at,
+        (SELECT max(t.ends_at) FROM estimates e
+          JOIN estimate_times t ON t.estimate_id = e.id
+          WHERE e.booking_id = b.id AND e.status = 'approved') AS work_ends_at
       FROM bookings b JOIN users c ON c.id = b.client_id
       WHERE b.master_id = @id AND EXISTS (SELECT 1 FROM payments
           WHERE booking_id = b.id AND paid_at IS NOT NULL)
@@ -60,18 +76,44 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
       ...page([
         for (final row in rows)
           {
-            ...row,
-            for (final kind in PaymentKind.values)
-              kind.name: switch (row[kind.name]) {
-                // Ещё не списали или не прошло: это не заработок.
-                final Row payment when payment['paidAt'] != null => paymentJson(
-                  payment,
-                  'master',
-                ),
-                _ => null,
-              },
+            for (final MapEntry(:key, :value) in row.entries)
+              if (!key.contains('_')) key: value,
+            'travel': _paid(row['travel'] as Row?),
+            'work': _paid(_work(row)),
+            'waiting': _waiting(row),
           },
       ], (row) => row['bookingId'] as int),
     });
   });
+}
+
+Row? _work(Row row) =>
+    sumPayments((row['work_payments'] as List? ?? const []).cast<Row>());
+
+/// Ещё не списали или не прошло: это не заработок.
+Row? _paid(Row? payment) =>
+    payment?['paidAt'] == null ? null : paymentJson(payment, 'master');
+
+/// Почему деньги за эту запись ещё не у мастера и до какого времени. null:
+/// ждать нечего.
+///
+/// - `visit`: мастер ещё не приехал. `dispute`: спор о неявке.
+/// - `working`: работа идёт, `until` это конец времени по смете.
+/// - `acceptance`: клиент принимает, молчит: примется само в `until`.
+/// - `problem`: клиент сообщил о проблеме или мастер не закончил, решают.
+Row? _waiting(Row row) {
+  final work = _work(row)?['status'];
+  final travel = (row['travel'] as Row?)?['status'];
+  final (reason, until) = switch ((work, travel)) {
+    ('disputed', _) => ('problem', null),
+    ('paid', _) when row['accept_by'] != null => (
+      'acceptance',
+      row['accept_by'],
+    ),
+    ('paid', _) => ('working', row['work_ends_at'] ?? row['ends_at']),
+    (_, 'disputed') => ('dispute', null),
+    (_, 'paid') => ('visit', row['startsAt']),
+    _ => (null, null),
+  };
+  return reason == null ? null : {'reason': reason, 'until': until};
 }

@@ -1,4 +1,5 @@
 import 'db.dart';
+import 'estimates.dart';
 import 'http.dart';
 import 'schedule.dart';
 import 'travel.dart';
@@ -41,16 +42,35 @@ enum BookingAction {
   /// Мастер не согласен с неявкой.
   dispute({'master'}),
 
-  /// Назвать цену работы. Клиент так возражает на цену мастера.
+  /// Мастер на месте: смета или её новая версия.
+  estimate({'master'}),
+
+  /// Дополнение к согласованной смете: ещё часы, работа или материалы.
+  extra({'master'}),
+
+  /// Клиент согласен на смету или дополнение, и деньги сразу спишутся.
+  estimateAccept({'client'}, 'estimate-accept'),
+  estimateChange({'client'}, 'estimate-change'),
+  estimateDecline({'client'}, 'estimate-decline'),
+
+  /// Клиент принимает законченную работу: деньги уходят мастеру.
+  acceptWork({'client'}, 'accept-work'),
+
+  /// Работа закончена без сметы. Назвать её цену. Клиент так возражает
+  /// на цену мастера.
   workOffer(sides, 'work-offer'),
 
   /// Мастер согласен на сумму клиента.
   workAccept({'master'}, 'work-accept'),
 
-  /// Клиент платит за работу: названную цену или сам вводит сумму.
+  /// Клиент платит за работу: названную цену или, если её нет, свою сумму.
   workPay({'client'}, 'work-pay'),
 
-  /// Клиент заплатил заранее, а с работой что-то не так.
+  /// Мастер цену не назвал: клиент вводит сумму сам. То же, что [workPay],
+  /// но есть, только когда своя сумма возможна.
+  workOwn({'client'}, 'work-own'),
+
+  /// Клиент заплатил, а с работой что-то не так.
   workProblem({'client'}, 'work-problem'),
   review({'client'});
 
@@ -78,6 +98,12 @@ class Visit {
 
   /// Счёт за работу.
   late final bill = Bill(row, _settings);
+
+  /// Смета и дополнения.
+  late final estimates = Estimates(row, _settings);
+
+  DateTime? get acceptBy => row['accept_by'] as DateTime?;
+  DateTime? get _acceptedAt => row['work_accepted_at'] as DateTime?;
 
   String get side => row['side'] as String;
   String get status => row['status'] as String;
@@ -178,7 +204,15 @@ class Visit {
     // её проверяет `bookings.dart`.
     BookingAction.workOffer => false,
     BookingAction.workAccept => bill.isTaken || bill.isAccepted,
-    BookingAction.workPay => bill.isCharging || bill.isPaid,
+    BookingAction.workPay ||
+    BookingAction.workOwn => bill.isCharging || bill.isPaid,
+    // Повтор здесь это та же версия: смотрит `bookings.dart`.
+    BookingAction.estimate ||
+    BookingAction.extra ||
+    BookingAction.estimateAccept ||
+    BookingAction.estimateChange ||
+    BookingAction.estimateDecline => false,
+    BookingAction.acceptWork => _acceptedAt != null,
     BookingAction.workProblem => bill.problem != null,
     BookingAction.review => hasReview,
   };
@@ -214,7 +248,8 @@ class Visit {
             ? ApiError(429, 'codeLocked', {'wait': _seconds(now, locked)})
             : null;
       case BookingAction.finish:
-        if (status == 'working') return null;
+        // Не знаем, заплатил ли клиент: закончить можно через минуту.
+        if (status == 'working') return bill.isCharging ? _paymentBusy : null;
         if (status != 'accepted') return changed;
         // Мастер кода не ввёл. Без него закрыть работу может только клиент
         // и только после окна: иначе опоздавший просто не вводил бы код,
@@ -254,16 +289,29 @@ class Visit {
         return isRefunded || now.isAfter(disputeBy!)
             ? const ApiError(409, 'disputeClosed')
             : null;
+      case BookingAction.estimate ||
+          BookingAction.extra ||
+          BookingAction.estimateAccept ||
+          BookingAction.estimateChange ||
+          BookingAction.estimateDecline:
+        return status == 'working' ? _estimateRefusal(action) : changed;
+      case BookingAction.acceptWork:
+        return status == 'done' && acceptBy != null && _acceptedAt == null
+            ? null
+            : changed;
       case BookingAction.workOffer ||
           BookingAction.workAccept ||
-          BookingAction.workPay:
+          BookingAction.workPay ||
+          BookingAction.workOwn:
         return bill.isOpen ? _billRefusal(action, now) : changed;
       case BookingAction.workProblem:
-        // Деньги у мастера или уже решаем, что с ними делать.
+        if (bill.isCharging) return _paymentBusy;
+        if (_acceptedAt != null) return const ApiError(409, 'acceptClosed');
         return bill.payment == 'paid' ? null : changed;
       case BookingAction.review:
         if (hasReview) return const ApiError(409, 'reviewExists');
         if (status != 'done') return const ApiError(409, 'notDone');
+        if (bill.payment == 'paid') return const ApiError(409, 'acceptFirst');
         final until = reviewBy;
         if (until == null) return const ApiError(409, 'reviewUnpaid');
         return now.isAfter(until) ? const ApiError(409, 'reviewClosed') : null;
@@ -289,6 +337,63 @@ class Visit {
           ],
         };
 
+  /// `acceptance` для приложения: приняли ли работу и до какого времени ждём.
+  Row? get acceptance {
+    final state = switch (bill.payment) {
+      'disputed' => 'problem',
+      _ when row['work_accepted_by'] == 'service' => 'resolved',
+      _ when _acceptedAt != null => 'accepted',
+      'paid' when acceptBy != null => 'waiting',
+      _ => null,
+    };
+    return state == null
+        ? null
+        : {
+            'state': state,
+            // Проблема срок останавливает: тогда null.
+            'acceptBy': state == 'waiting' ? acceptBy : null,
+            'at': _acceptedAt,
+            'by': row['work_accepted_by'],
+          };
+  }
+
+  /// Смета: одно обсуждают за раз, и пока идёт списание, ничего не меняем.
+  ApiError? _estimateRefusal(BookingAction action) {
+    const changed = ApiError(409, 'bookingChanged');
+    if (bill.isCharging) return _paymentBusy;
+    final open = estimates.open;
+    final isLimit = estimates.versionsLeft == 0 && !estimates.isTimeLost;
+    const limit = ApiError(409, 'estimatesLimit');
+    switch (action) {
+      case BookingAction.estimate:
+        // За работу уже платят по-старому: цену назвали до этих правил.
+        if (estimates.main != null || bill.price != null || bill.isTaken) {
+          return changed;
+        }
+        if (!canPay) return _paymentOff;
+        return isLimit ? limit : null;
+      case BookingAction.extra:
+        if (estimates.main == null || bill.problem != null) return changed;
+        if (!canPay) return _paymentOff;
+        if (open == null) {
+          return estimates.extrasLeft > 0
+              ? null
+              : const ApiError(409, 'extrasLimit');
+        }
+        return isLimit ? limit : null;
+      case BookingAction.estimateAccept:
+        if (open == null) return changed;
+        if (!canPay) return _paymentOff;
+        return estimates.isTimeLost ? const ApiError(409, 'timeBusy') : null;
+      case BookingAction.estimateChange:
+        if (open?.status != 'offered') return changed;
+        // Новую версию мастер уже не пришлёт.
+        return isLimit ? limit : null;
+      default:
+        return open == null ? changed : null;
+    }
+  }
+
   /// Счёт за работу: кто и когда называет сумму, соглашается и платит.
   ApiError? _billRefusal(BookingAction action, DateTime now) {
     if (bill.isCharging) return _paymentBusy;
@@ -296,6 +401,13 @@ class Visit {
     if (!canPay) return _paymentOff;
     const notYourTurn = ApiError(409, 'notYourTurn');
     final by = bill.offeredBy;
+    // Пока мастер на месте, цену называет смета.
+    if (by == null && status == 'working') {
+      return const ApiError(409, 'estimateFirst');
+    }
+    if (by != null && action == BookingAction.workOwn) {
+      return const ApiError(409, 'bookingChanged');
+    }
     if (by == null && bill.isLate(now)) {
       return const ApiError(409, 'workClosed');
     }
@@ -358,6 +470,8 @@ final visitColumns =
     '''
   $dealColumns,
   $billColumns,
+  $estimateColumns,
+  b.id, b.accept_by, b.work_accepted_at, b.work_accepted_by,
   b.status, b.auto_accepted, b.starts_at, b.ends_at, b.code_locked_until,
   b.no_show_at, b.finished_at, b.move_reason, b.move_round, b.move_silent_at,
   (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'startsAt', o.starts_at,

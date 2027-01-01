@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
-import 'package:usta_server/bookings.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/payments.dart';
@@ -128,6 +127,7 @@ void main() {
       final offered = await offer(id, 300000);
       expect(offered['bill'], {
         'price': 300000,
+        'materials': 0,
         'accepted': false,
         'turn': 'client',
         'offers': [
@@ -339,7 +339,7 @@ void main() {
       final booking = await pay(id, 200000);
       expect(booking['bill']['payment']['status'], 'failed');
       expect(booking['bill']['price'], isNull);
-      expect(booking['actions'], ['work-pay']);
+      expect(booking['actions'], ['work-pay', 'work-own']);
       expect(await refuse(client, id, 'review', {'stars': 5}), 'reviewUnpaid');
       // Мастер согласился на сумму клиента, а списание не прошло.
       await offer(id, 300000);
@@ -378,25 +378,19 @@ void main() {
       now = at(5, 9);
       final code = (await see(client, id))['arrivalCode'];
       await act(master, id, 'arrive', {'code': code});
+      await act(master, id, 'finish');
       await pay(id, 200000);
-      var seen = await see(master, id);
+      final seen = await see(master, id);
       // 50 050 · 1% = 500,5: половина вверх.
       expect(seen['travel']['payment'], containsPair('fee', 501));
       expect(seen['travel']['payment'], containsPair('status', 'released'));
-      expect(seen['bill']['payment'], containsPair('status', 'paid'));
-      var money = await master.ok('GET', '/me/earnings');
-      expect(money['earned'], {'amount': 50050, 'fee': 501, 'payout': 49549});
-      expect(money['waiting'], {
-        'amount': 200000,
-        'fee': 2000,
-        'payout': 198000,
-      });
-      await act(master, id, 'finish');
-      seen = await see(master, id);
       expect(seen['bill']['payment'], containsPair('status', 'released'));
-      money = await master.ok('GET', '/me/earnings');
+      final money = await master.ok('GET', '/me/earnings');
       expect(money['earned'], {
         'amount': 250050,
+        'labor': 200000,
+        'materials': 0,
+        'travel': 50050,
         'fee': 2501,
         'payout': 247549,
       });
@@ -407,38 +401,40 @@ void main() {
   });
 
   group('деньги заранее', () {
-    test('ждут конца работы, потом мастеру', () async {
+    /// Клиент согласился на смету и заплатил.
+    Future<void> prepay(int id, int price) async {
+      final seen = await act(master, id, 'estimate', {
+        'pricing': 'fixed',
+        'labor': price,
+        'minutes': 120,
+        'works': ['Поменять кран'],
+      });
+      await act(client, id, 'estimate-accept', {
+        'estimateId': seen['estimate']['openId'],
+        'total': price,
+        'agreeToPay': true,
+      });
+    }
+
+    test('ждут приёмки, потом мастеру', () async {
       final id = await working();
-      await pay(id, 200000);
+      await prepay(id, 200000);
       expect(await statuses(id), ['paid']);
       final seen = await see(client, id);
       expect(seen['actions'], ['finish', 'work-problem']);
       await act(master, id, 'finish');
+      expect(await statuses(id), ['paid']);
+      await act(client, id, 'accept-work');
       expect(await statuses(id), ['released']);
       expect(
         await refuse(client, id, 'work-problem', {'reason': 'Течёт'}),
-        'bookingChanged',
-      );
-    });
-
-    test('никто не закрыл: через 14 дней тоже мастеру', () async {
-      final id = await working();
-      await pay(id, 200000);
-      now = at(25, 10);
-      await closeOverdue(db, now);
-      expect(await statuses(id), ['released']);
-      final row = await db.row('SELECT settled_at FROM payments');
-      expect(row!['settled_at'], at(19, 10));
-      // Отзыв считается от конца работы, а не от оплаты.
-      expect(
-        DateTime.parse((await see(client, id))['reviewBy'] as String),
-        at(33, 10),
+        'acceptClosed',
       );
     });
 
     Future<int> problem() async {
       final id = await working();
-      await pay(id, 200000);
+      await prepay(id, 200000);
       expect(
         await refuse(client, id, 'work-problem', {'reason': ' '}),
         'badRequest',
@@ -451,6 +447,7 @@ void main() {
       expect((await see(master, id))['bill']['problem'], {
         'reason': 'Ушёл и не вернулся',
         'winner': null,
+        'openedBy': 'client',
       });
       final open = await db.rows('SELECT * FROM open_work_problems');
       expect(open.single['amount'], 200000);
@@ -466,9 +463,9 @@ void main() {
       expect(await payment(id), containsPair('fee', 0));
       expect(await payment(id), containsPair('payout', 0));
       final money = await master.ok('GET', '/me/earnings');
-      const zero = {'amount': 0, 'fee': 0, 'payout': 0};
-      expect(money['earned'], zero);
-      expect(money['waiting'], zero);
+      for (final key in ['earned', 'waiting']) {
+        expect((money[key] as Map).values, everyElement(0));
+      }
       expect(await refuse(client, id, 'work-pay', sum(200000)), 'workPaid');
       await expectLater(
         db.execute("SELECT resolve_work_problem($id, 'master')"),
@@ -611,8 +608,8 @@ void main() {
       if (amount != null) {
         await db.rows(
           'INSERT INTO payments (booking_id, kind, provider, amount, fee, '
-          "status, created_at, paid_at) VALUES (@id, 'work', 'bank', @amount, "
-          "0, 'released', @at::timestamptz, @at::timestamptz)",
+          "fee_bps, status, created_at, paid_at) VALUES (@id, 'work', 'bank', @amount, "
+          "0, 0, 'released', @at::timestamptz, @at::timestamptz)",
           {'id': id, 'amount': amount, 'at': when ?? now},
         );
       }
@@ -680,8 +677,8 @@ void main() {
       final id = await review(5);
       await db.rows(
         'INSERT INTO payments (booking_id, kind, provider, amount, fee, '
-        "status, created_at, paid_at) VALUES (@id, 'work', 'bank', 9000000, "
-        "0, 'released', @at::timestamptz, @at::timestamptz)",
+        "fee_bps, status, created_at, paid_at) VALUES (@id, 'work', 'bank', 9000000, "
+        "0, 0, 'released', @at::timestamptz, @at::timestamptz)",
         {'id': id, 'at': now.add(const Duration(days: 1))},
       );
       expect(await multiplier(id), 1);
@@ -713,8 +710,8 @@ void main() {
       );
       await db.rows(
         'INSERT INTO payments (booking_id, kind, provider, amount, fee, '
-        "status, created_at, paid_at) VALUES (@id, 'work', 'bank', 100000, "
-        "1000, 'released', @at::timestamptz, @at::timestamptz)",
+        "fee_bps, status, created_at, paid_at) VALUES (@id, 'work', 'bank', 100000, "
+        "1000, 100, 'released', @at::timestamptz, @at::timestamptz)",
         {'id': id, 'at': now},
       );
     }
@@ -731,7 +728,7 @@ void main() {
   test('тестовая оплата: сумма на 13 не проходит один раз', () async {
     final test = TestPayments();
     Future<ChargeResult> charge(int amount) =>
-        test.charge((key: 'a', bookingId: 1, amount: amount));
+        test.charge((key: 'a', bookingId: 1, estimateId: null, amount: amount));
     expect(await charge(50013), ChargeResult.failed);
     expect(await charge(50013), ChargeResult.paid);
     expect(await charge(300013), ChargeResult.failed);

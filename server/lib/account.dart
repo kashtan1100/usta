@@ -3,6 +3,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'db.dart';
+import 'estimates.dart';
 import 'http.dart';
 import 'masters.dart';
 import 'schedule.dart';
@@ -59,8 +60,14 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
     if (!_trades.containsAll(trades) || (trades.isEmpty && !other)) {
       throw ApiError.badRequest;
     }
+    final hourPrice = body['hourPrice'] == null
+        ? null
+        : body.integer('hourPrice');
+    if (hourPrice != null) checkHourPrice(hourPrice, await Settings.load(db));
     final point = body.point();
     final values = {
+      'hourPrice': hourPrice,
+      'hasHourPrice': body.containsKey('hourPrice'),
       'id': user,
       'name': name,
       'trades': textArray(trades),
@@ -75,13 +82,16 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
     await db.runTx((tx) async {
       await tx.rows('''
         INSERT INTO masters (id, full_name, trades, other_trade, experience,
-          districts, price_from, lat, lng)
+          districts, price_from, hour_price, lat, lng)
         VALUES (@id, @name, @trades, @other, @experience, @districts, @price,
-          @lat::float8, @lng::float8)
+          @hourPrice::int, @lat::float8, @lng::float8)
         ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name,
           trades = excluded.trades, other_trade = excluded.other_trade,
           experience = excluded.experience, districts = excluded.districts,
           price_from = excluded.price_from,
+          -- Старое приложение о цене за час не знает.
+          hour_price = CASE WHEN @hasHourPrice THEN excluded.hour_price
+            ELSE masters.hour_price END,
           -- Приложение без карты точку не присылает, стирать её нельзя.
           lat = CASE WHEN @hasPoint THEN excluded.lat ELSE masters.lat END,
           lng = CASE WHEN @hasPoint THEN excluded.lng ELSE masters.lng END

@@ -62,6 +62,7 @@ Future<List<Row>> _loadMasters(
   '''
   SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
          m.experience, m.districts, m.price_from AS "priceFrom", m.about,
+         m.hour_price AS "hourPrice",
          m.search_words AS "searchWords",
          CASE WHEN m.lat IS NULL THEN NULL
               WHEN @exact::boolean THEN jsonb_build_object('lat', m.lat, 'lng', m.lng)
