@@ -134,15 +134,16 @@ PostgreSQL распакован в `C:\workUniver\postgres\pgsql`, данные 
 До пяти кругов (`zones_max`) с радиусом «езжу» и один на всех пояс «чуть дальше», может быть 0. Километры с точностью до 0,1.
 
 ```
-GET /me/zones, PUT /me/zones {"zones": [{"lat": 41.2756, "lng": 69.2034, "radiusKm": 5}], "nearKm": 3}
-→ {"zones": [{"lat": 41.28, "lng": 69.2, "radiusKm": 5}], "nearKm": 3,
+GET /me/zones, PUT /me/zones {"zones": [{"lat": 41.2756, "lng": 69.2034, "radiusKm": 5}], "nearKm": 3, "onlyZone": false}
+→ {"zones": [{"lat": 41.28, "lng": 69.2, "radiusKm": 5}], "nearKm": 3, "onlyZone": false,
    "limits": {"zones": 5, "minKm": 1, "maxKm": 100, "nearMaxKm": 50}}
 ```
 
 - `PUT` заменяет зону целиком. Пустой `zones`: зоны нет, всё работает как до неё.
 - Центр сервер округляет до 0,01 градуса и хранит только таким, круг сдвигается не больше чем на 700 м. Поэтому круг на карте мастера, у клиента и в расчёте один и тот же, а точного места в базе нет. На экране округлять сразу, пока круг двигают: `(x * 100).round() / 100`.
 - Ошибки: `tooManyZones` (`max`), `zoneSize` (`min`, `max`), `noMaster`, `badRequest`.
-- У каждого мастера в `/masters` и `/me` есть `zones` и `nearKm`: по ним приложение само показывает круги и отбирает мастеров. Расстояние считать так же, как сервер: `const Distance(calculator: Haversine(), roundResult: false)`.
+- `onlyZone`: «только мой район». За пределы круга мастер не едет и не договаривается, пояса тогда нет (`nearKm` станет 0). Заявка дальше: `outOfZone`, адрес без точки: `zoneNeedsPoint`. Поля в `PUT` нет: остаётся прежнее. Уже отправленные дальние заявки живут по своим правилам. Без кругов всегда false.
+- У каждого мастера в `/masters` и `/me` есть `zones`, `nearKm` и `onlyZone`: по ним приложение само показывает круги и отбирает мастеров. Расстояние считать так же, как сервер: `const Distance(calculator: Haversine(), roundResult: false)`.
 
 Уровень точки, лучший по всем кругам:
 
@@ -159,11 +160,12 @@ GET /me/zones, PUT /me/zones {"zones": [{"lat": 41.2756, "lng": 69.2034, "radius
 ```
 GET /masters/9/travel?lat=41.45&lng=69.2      (без lat и lng: unknown)
 → {"level": "outside", "negotiable": true, "distanceKm": 19, "beyondKm": 11,
-   "suggestedPrice": 65000, "canPay": true}
+   "suggestedPrice": 65000, "canPay": true, "onlyZone": false}
 ```
 
 - `distanceKm`: до центра ближайшего круга. `beyondKm`: сколько из этого дальше пояса, вверх до целого. Целые нарочно: точного адреса по ним не узнать.
 - `suggestedPrice`: `travel_base` + `travel_per_km` × `beyondKm`, вверх до `travel_step`, от `travel_min` до `travel_max`. Только у `outside`, иначе null.
+- `onlyZone` true: при `outside` и `unknown` заявку не принять, `negotiable` тогда false, а цены нет.
 - `canPay` false: оплата не подключена, мастер сможет только принять без доплаты или отказать.
 
 ### Договор о проезде

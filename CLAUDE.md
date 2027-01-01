@@ -67,6 +67,7 @@
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `travel_offer_form.dart`: назвать свою цену
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
+- `zone_note.dart`: «Работает только в своём районе» под мастером
 - `city_button.dart`: кнопка «Город» поверх карты
 - `call_host.dart`: показывает звонок поверх любого экрана и полосу свёрнутого разговора
 - `comes_to_me.dart`: просит место с точкой для «Выезжает ко мне»
