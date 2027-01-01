@@ -14,7 +14,7 @@ class ApiError implements Exception {
   final String code;
 
   /// Что ещё нужно приложению: сколько секунд ждать.
-  final Map<String, Object> details;
+  final Map<String, Object?> details;
 
   static const unauthorized = ApiError(401, 'unauthorized');
   static const notFound = ApiError(404, 'notFound');
@@ -24,9 +24,12 @@ class ApiError implements Exception {
 /// Ответ в JSON. Время пишем в UTC.
 Response json(Object? body, {int status = 200}) => Response(
   status,
-  body: jsonEncode(body, toEncodable: _encode),
+  body: jsonText(body),
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
+
+/// Текст JSON, время в нём такое же, как в ответах.
+String jsonText(Object? body) => jsonEncode(body, toEncodable: _encode);
 
 /// Время уходит в UTC, приложение само переводит в местное.
 Object? _encode(Object? value) =>
@@ -140,29 +143,68 @@ String? _tokenHash(Request request) {
   return hashToken(header.substring(7));
 }
 
-/// Кто прислал запрос. null, если не вошли.
-Future<int?> userOf(Request request, Session db) async {
-  final hash = _tokenHash(request);
-  return hash == null ? null : _userByHash(hash, db);
-}
+/// За что и до какого времени человек заблокирован. [until] null: бессрочно.
+typedef Block = ({DateTime? until, String reason});
 
-/// То же по самому ключу: в соединении звонков заголовка нет.
-Future<int?> userByToken(String token, Session db) =>
-    _userByHash(hashToken(token), db);
+/// Кто вошёл по ключу и не заблокирован ли он.
+typedef SignedIn = ({int id, Block? block});
 
-/// Чей это ключ. null: вышли или ключ чужой.
-Future<int?> _userByHash(String hash, Session db) async {
+/// Кто вошёл по этому ключу. null: вышли или ключ чужой. Блокировку проверяет
+/// тот, кто спросил: обычно это [requireUser].
+Future<SignedIn?> userByToken(String token, Session db, DateTime now) =>
+    _userByHash(hashToken(token), db, now);
+
+Future<SignedIn?> _userByHash(String hash, Session db, DateTime now) async {
   final row = await db.row(
     'UPDATE sessions SET seen_at = now() WHERE token_hash = @hash '
-    'RETURNING user_id',
-    {'hash': hash},
+    'RETURNING user_id, current_block(user_id, @now::timestamptz) AS block',
+    {'hash': hash, 'now': now},
   );
-  return row?['user_id'] as int?;
+  return row == null
+      ? null
+      : (id: row['user_id'] as int, block: readBlock(row['block']));
 }
 
-/// То же, но без входа отвечает 401.
-Future<int> requireUser(Request request, Session db) async =>
-    await userOf(request, db) ?? (throw ApiError.unauthorized);
+/// Читает ответ функции `current_block`.
+Block? readBlock(Object? value) => switch (value) {
+  {'until': final String? until, 'reason': final String reason} => (
+    until: until == null ? null : DateTime.parse(until),
+    reason: reason,
+  ),
+  _ => null,
+};
+
+/// Кто прислал запрос. Не вошёл: 401. Заблокирован: 403 `blocked`.
+///
+/// [allowBlocked] только для того, что открыто и заблокированному: свой
+/// аккаунт на чтение и поддержка.
+Future<int> requireUser(
+  Request request,
+  Session db, {
+  bool allowBlocked = false,
+}) async {
+  final hash = _tokenHash(request);
+  final user = hash == null
+      ? null
+      : await _userByHash(hash, db, _nowOf(request));
+  if (user == null) throw ApiError.unauthorized;
+  final block = user.block;
+  if (block != null && !allowBlocked) {
+    throw ApiError(403, 'blocked', {
+      'until': block.until,
+      'reason': block.reason,
+    });
+  }
+  return user.id;
+}
+
+/// Часы сервера из [apiMiddleware]: в тестах они свои.
+DateTime _nowOf(Request request) => switch (request.context[_clockKey]) {
+  final DateTime Function() clock => clock(),
+  _ => DateTime.now(),
+};
+
+const _clockKey = 'usta.clock';
 
 /// Этот ключ больше не действует. Остальные устройства остаются в аккаунте.
 Future<void> signOut(Request request, Session db) => db.rows(
@@ -180,8 +222,9 @@ bool isForeign(Request request) {
 final _local = RegExp(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$');
 
 /// Ошибки в JSON и доступ из браузера: приложение в Chrome открыто
-/// на другом порту. Чужие сайты не пускаем.
-Middleware apiMiddleware() =>
+/// на другом порту. Чужие сайты не пускаем. По [clock] решаем, не кончилась
+/// ли блокировка.
+Middleware apiMiddleware({DateTime Function() clock = DateTime.now}) =>
     (inner) => (request) async {
       final origin = request.headers['origin'];
       final cors = <String, String>{
@@ -196,7 +239,7 @@ Middleware apiMiddleware() =>
 
       Response response;
       try {
-        response = await inner(request);
+        response = await inner(request.change(context: {_clockKey: clock}));
       } on HijackException {
         // Соединение звонков: дальше им занимается `calls.dart`.
         rethrow;

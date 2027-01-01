@@ -33,8 +33,13 @@ const images = {
 void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
   router.get(
     '/me',
-    (Request request) async =>
-        json(await loadMe(db, await requireUser(request, db), clock())),
+    (Request request) async => json(
+      await loadMe(
+        db,
+        await requireUser(request, db, allowBlocked: true),
+        clock(),
+      ),
+    ),
   );
 
   // Роль, имя или и то и другое.
@@ -137,18 +142,31 @@ void addAccountRoutes(Router router, Pool<void> db, Clock clock) {
 }
 
 /// Кто вошёл: роль, имя, способы входа и анкета с работами, если она есть.
+///
+/// `staff`: сотрудник ли он, `blocked`: до какого времени и за что
+/// заблокирован. По `staff` только показываем вход в панель, права проверяет
+/// `requireStaff`.
 Future<Row> loadMe(Session db, int user, DateTime now) async {
   final row = await db.row(
     '''
     SELECT u.id, u.role, u.name, u.avatar, coalesce((
       SELECT jsonb_agg(jsonb_build_object(
         'provider', provider, 'display', display) ORDER BY provider)
-      FROM identities WHERE user_id = u.id), '[]') AS identities
+      FROM identities WHERE user_id = u.id), '[]') AS identities,
+      (SELECT role FROM active_staff WHERE id = u.id) AS staff,
+      current_block(u.id, @now::timestamptz) AS blocked
     FROM users u WHERE u.id = @id
     ''',
-    {'id': user},
+    {'id': user, 'now': now},
   );
   if (row == null) throw ApiError.unauthorized;
+  final block = readBlock(row['blocked']);
   final master = await loadMasters(db, now, id: user, exact: true);
-  return {...row, 'master': master.firstOrNull};
+  return {
+    ...row,
+    'blocked': block == null
+        ? null
+        : {'until': block.until, 'reason': block.reason},
+    'master': master.firstOrNull,
+  };
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -8,6 +10,7 @@ import 'http.dart';
 import 'logins.dart';
 import 'schedule.dart';
 import 'sms.dart';
+import 'staff.dart';
 import 'telegram.dart';
 
 /// Номер без +998: девять цифр.
@@ -58,10 +61,17 @@ void addAuthRoutes(
     if (provider == 'phone') {
       final phone = body.text('phone');
       if (!_phone.hasMatch(phone)) throw ApiError.badRequest;
+      // Сервер открыт в сеть: код сотрудника в ответе отдал бы панель любому,
+      // кто в ней и знает номер. Поэтому он виден только в окне сервера.
+      final isHidden =
+          config.isDev &&
+          config.isOpenToNetwork &&
+          await isStaffPhone(db, phone);
       final (:id, :code) = await logins.startPhone(
         phone,
-        dailyLimit: !config.isDev,
+        dailyLimit: !config.isDev || isHidden,
       );
+      if (isHidden) stdout.writeln('Код сотрудника $phone: $code');
       if (!config.isDev) {
         try {
           await sms!(phone, 'Код для входа в Usta: $code');
@@ -74,7 +84,7 @@ void addAuthRoutes(
         'loginId': id,
         'wait': Logins.resendSeconds,
         // Только в тестовом режиме, иначе войти можно за кого угодно.
-        if (config.isDev) 'devCode': code,
+        if (config.isDev && !isHidden) 'devCode': code,
       });
     }
 

@@ -24,6 +24,7 @@ import 'reliability.dart';
 import 'reviews.dart';
 import 'schedule.dart';
 import 'sms.dart';
+import 'staff.dart';
 import 'telegram.dart';
 import 'zones.dart';
 
@@ -64,6 +65,7 @@ Handler createHandler(
   addFileRoutes(router, files);
   addAvatarRoutes(router, db, files, clock);
   addPlaceRoutes(router, db);
+  addStaffRoutes(router, db, clock);
   addFavoriteRoutes(router, db);
   addMapRoutes(router, config, client: mapClient);
   addAuthRoutes(
@@ -76,6 +78,6 @@ Handler createHandler(
     clock: clock,
   );
   return const Pipeline()
-      .addMiddleware(apiMiddleware())
+      .addMiddleware(apiMiddleware(clock: clock))
       .addHandler(router.call);
 }

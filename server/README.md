@@ -33,6 +33,7 @@ dart run bin/server.dart
 | `dart run bin/db.dart init` | создать базу и пароль, один раз |
 | `dart run bin/db.dart seed` | добавить тестовых мастеров в пустую базу |
 | `dart run bin/db.dart start`, `stop`, `status` | запустить, остановить, проверить базу |
+| `dart run bin/staff.dart` | сотрудники: `list`, `add <номер> admin <имя>`, `remove <номер>` |
 | `dart test` | тесты, работают в отдельной базе `usta_test` |
 
 Все тесты идут по очереди в одной базе. Чтобы запустить файлы одновременно, дать каждому свою: переменная `TEST_DB`, имя начинается с `usta_test`. Базу с этим именем тесты стирают.
@@ -73,6 +74,7 @@ Copy-Item C:\workUniver\usta\server\files C:\backup\files -Recurse
 - `lib/visits.dart`: кто, что и когда может сделать с записью. `lib/bookings.dart`: адреса записей. `lib/booking_create.dart`: новая заявка. `lib/booking_actions.dart`: меняет базу, на каждое действие свой метод. `lib/booking_times.dart`: свободно ли время. `lib/booking_view.dart`: что о записи видит приложение. `lib/deadlines.dart`: закрывает всё, у чего вышел срок. `lib/moves.dart`: кому достаётся время, которое хотят несколько клиентов, и замок мастера.
 - `lib/zones.dart`: зона мастера, уровень точки и подсказка цены. `lib/travel.dart`: договор о проезде в одной записи. `lib/estimates.dart`: смета, дополнения, их время и приёмка. `lib/work_pay.dart`: счёт за работу без сметы. `lib/payments.dart`: платежи и провайдер. `lib/earnings.dart`: заработок.
 - `lib/reliability.dart`: отказы мастера, уровни и паузы.
+- `lib/staff.dart`: сотрудники, проверка роли и журнал их действий.
 - `lib/favorites.dart`, `lib/places.dart`: избранное и места.
 - `lib/chats.dart`: переписки, одна на пару клиент и мастер.
 - `lib/files.dart`: приём, хранение и раздача фото. `lib/photo.dart`: проверка и пересборка одного фото. `lib/avatars.dart`: аватар человека.
@@ -128,6 +130,14 @@ Copy-Item C:\workUniver\usta\server\files C:\backup\files -Recurse
 | `POST /calls` | позвонить |
 | `POST /calls/<id>/accept`, `/calls/<id>/end` | ответить, закончить или отклонить |
 
+Сотрудникам, см. «Сотрудники и блокировка»:
+
+| Адрес | Что делает |
+|---|---|
+| `GET /staff/me` | моя роль и имя |
+| `GET /staff/log` | журнал действий, по страницам |
+| `GET /staff/team`, `PUT /staff/team/<id>`, `POST /staff/team/<id>/remove` | состав, только админу |
+
 Действия мастера: `accept`, `decline`, `propose`, `shift`, `arrive`, `dispute`, `estimate`, `extra`, `work-accept`. Клиента: `cancel`, `take`, `choose`, `spare`, `no-show`, `review`, `pay`, `estimate-accept`, `estimate-change`, `estimate-decline`, `accept-work`, `work-pay`, `work-own`, `work-problem`. Обоих: `finish`, `offer`, `work-offer`. Договариваясь о проезде, `accept` нажимает и клиент. Повтор того же действия не ошибка.
 
 ## Правила сервиса
@@ -150,6 +160,39 @@ Copy-Item C:\workUniver\usta\server\files C:\backup\files -Recurse
 Просроченное закрывает `closeOverdue`: по таймеру и перед ответом о записях. Сервер был выключен: закроет при запуске, время событий останется верным.
 
 Все сроки лежат в таблице `settings`, там же пояснения. Менять можно прямо в базе.
+
+## Сотрудники и блокировка
+
+Роли две: `moderator` и `admin`, таблица `staff`. Они не связаны с `users.role`: сотрудник может и сам заказывать, и работать мастером. Первого админа назначает команда на этом компьютере, остальных он сам. Человек сначала должен войти в приложение:
+
+```powershell
+dart run bin/staff.dart add 901234567 admin Азиз
+```
+
+- Права проверяет `requireStaff` на каждом запросе, с `admin: true` пускает только админов. Роль каждый раз читается из базы. `staff` в `/me` только для того, чтобы показать вход в панель.
+- Ошибки: `staffOnly`, `adminOnly`, `reasonRequired` (нет причины, от 3 букв), `lastAdmin` (последнего админа не снять и не понизить), `personBlocked`.
+- Своими заказами и жалобами на себя сотрудник не занимается: `checkNotOwn`, ошибка `ownCase`.
+- Имя в `staff` видят люди, оно не из профиля. Кто работает сейчас: `active_staff`.
+- В тестовом режиме код входа приходит в приложение. Если сервер открыт в сеть (`.\server-phone`), код для номера сотрудника виден только в окне сервера.
+
+```
+PUT /staff/team/31 {"role": "moderator", "name": "Азиз", "reason": "Новый сотрудник"}
+→ {"items": [{"id": 31, "name": "Азиз", "role": "moderator", "since": "…"}]}
+
+GET /staff/log?staffId=&action=&target=&targetId=&before=      (модератору только свои действия)
+→ {"items": [{"id": 7, "by": {"id": 5, "name": "Бахром", "role": "admin"},   // null: команда на компьютере
+     "action": "team.set", "target": "staff", "targetId": 31, "bookingId": null, "userId": 31,
+     "before": null, "after": {"role": "moderator", "name": "Азиз"}, "reason": "…", "at": "…"}],
+   "next": null}
+```
+
+**Журнал** `staff_log` только дописывается, изменить и стереть строки не даст база. Каждое изменение сотрудника пишет сюда `logStaff`, в той же транзакции. Телефонов, адресов и текста переписки в нём быть не должно.
+
+**Блокировка** это строка в `user_blocks`, `ends_at` пустой значит бессрочно. Действующая у человека одна, прошлые остаются.
+
+- `requireUser` отвечает заблокированному 403 `{"error": "blocked", "until": "…" или null, "reason": "…"}`. Соединение для звонков закрывается с кодом 4401.
+- Войти, открыть `GET /me` и выйти он может: иначе не написать в поддержку. Такие адреса зовут `requireUser(request, db, allowBlocked: true)`.
+- В `/me` поле `blocked`: `{"until", "reason"}` или null. `note` видят только сотрудники.
 
 ## Одно время хотят несколько
 

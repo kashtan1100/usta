@@ -7,6 +7,7 @@ import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/payments.dart';
 import 'package:usta_server/postgres_process.dart';
+import 'package:usta_server/staff.dart';
 
 /// Чистая база `usta_test`. Рабочую базу `usta` тесты не трогают.
 /// Каждый файл тестов вызывает это в setUpAll.
@@ -173,3 +174,23 @@ class Bank implements PaymentProvider {
       charged.values.fold(0, (sum, amount) => sum + amount) -
       refunded.values.fold(0, (sum, amount) => sum + amount);
 }
+
+/// Делает человека сотрудником, как команда `bin/staff.dart`.
+Future<void> addStaff(Session db, int user, StaffRole role) => db.rows(
+  'INSERT INTO staff (user_id, role, name, created_at) '
+  "VALUES (@id, @role, 'Сотрудник', now())",
+  {'id': user, 'role': role.name},
+);
+
+/// Блокирует человека. Без [until] бессрочно.
+Future<void> addBlock(
+  Session db,
+  int user, {
+  required DateTime from,
+  DateTime? until,
+  String reason = 'Грубость',
+}) => db.rows(
+  'INSERT INTO user_blocks (user_id, starts_at, ends_at, reason, note) '
+  "VALUES (@id, @from::timestamptz, @until::timestamptz, @reason, 'заметка')",
+  {'id': user, 'from': from, 'until': until, 'reason': reason},
+);

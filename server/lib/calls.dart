@@ -167,13 +167,17 @@ class Calls {
         final message = jsonDecode(data) as Map<String, dynamic>;
         if (device == null) {
           // Ключ первым сообщением: адреса попадают в журналы.
-          final user = await userByToken(message.text('token'), _db);
-          if (user == null) {
-            await channel.sink.close(4401, 'unauthorized');
+          final user = await userByToken(message.text('token'), _db, _clock());
+          // 4401: приложение не будет подключаться снова и снова.
+          if (user == null || user.block != null) {
+            await channel.sink.close(
+              4401,
+              user == null ? 'unauthorized' : 'blocked',
+            );
             return;
           }
           silence.cancel();
-          device = _Device(user, message.text('device', max: 64), channel);
+          device = _Device(user.id, message.text('device', max: 64), channel);
           _join(device);
         } else if (message['type'] == 'leave') {
           device.isLeaving = true;
