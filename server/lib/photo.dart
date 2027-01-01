@@ -13,12 +13,22 @@ enum PhotoKind {
   avatar(small: 192, large: 512),
 
   /// Фото целиком, размер по длинной стороне.
-  photo(small: 480, large: 1600);
+  photo(small: 480, large: 1600),
 
-  const PhotoKind({required this.small, required this.large});
+  /// То же для поддержки: чеки и документы открываются только со входом.
+  support(small: 480, large: 1600, isPrivate: true);
+
+  const PhotoKind({
+    required this.small,
+    required this.large,
+    this.isPrivate = false,
+  });
 
   final int small;
   final int large;
+
+  /// Лежит отдельно, `/files/<имя>` его не отдаёт.
+  final bool isPrivate;
 }
 
 /// Проверяет, что это правда фото, и пересобирает его заново в двух размерах.

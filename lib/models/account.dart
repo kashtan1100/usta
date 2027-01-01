@@ -27,6 +27,7 @@ class Account {
     this.avatar,
     this.master,
     this.masterForm,
+    this.block,
   });
 
   final int id;
@@ -46,4 +47,10 @@ class Account {
 
   /// Анкета. Есть вместе с [master].
   final MasterForm? masterForm;
+
+  /// Служба закрыла ему доступ. null, если всё хорошо.
+  final AccountBlock? block;
 }
+
+/// За что и до какого времени закрыт доступ. [until] null: бессрочно.
+typedef AccountBlock = ({DateTime? until, String reason});

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/chats.dart';
 import '../../data/session.dart';
+import '../../data/support.dart';
 import '../../l10n/chat_labels.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
@@ -10,6 +11,7 @@ import '../../models/chat.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
+import '../../widgets/support_card.dart';
 import '../chat/chat_screen.dart';
 import '../chat/chat_view.dart';
 import '../login/phone_screen.dart';
@@ -49,7 +51,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([chats, session]),
+    listenable: Listenable.merge([chats, session, support]),
     builder: (context, _) {
       final isMaster = session.ownMaster != null;
       final toMe = isMaster && (_toMe ?? session.role == UserRole.master);
@@ -107,6 +109,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
               header: true,
               child: Text(t('nav.chats'), style: context.text.display),
             ),
+            // Ответы поддержки ищут здесь же. Обращений нет: не мешаем.
+            if (support.list.isNotEmpty) const SupportCard(isLive: false),
             if (isMaster)
               AppSegmented(
                 labels: [

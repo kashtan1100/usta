@@ -6,7 +6,9 @@ import '../../data/bookings.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
+import '../../models/support.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/support_card.dart';
 
 /// Мастер не согласен с неявкой и рассказывает, как было, или клиент
 /// ([DisputeScreen.work]), что не так с работой. Макета нет.
@@ -86,6 +88,11 @@ class _DisputeScreenState extends State<DisputeScreen> {
           onChanged: (_) => setState(() => _showError = false),
         ),
         Text(t('$_texts.warning'), style: context.text.caption),
+        AskSupportCard(
+          topic: widget.isWork ? SupportTopic.work : SupportTopic.noShow,
+          toMe: widget.booking.toMe,
+          booking: widget.booking,
+        ),
       ],
     );
   }

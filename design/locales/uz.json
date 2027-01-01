@@ -246,7 +246,11 @@
     "shiftLate": "Yozuvgaça oz vaqt qoldi, endi köçirib bölmaydi",
     "notPhoto": "Bu rasmga öxşamaydi. JPEG yoki PNG mos keladi",
     "photoTooBig": "Rasm juda katta. Kiçikroğini tanlang",
-    "tooManyPhotos": "Ketma-ket juda köp rasm yuborildi. {time} dan keyin urinib köring"
+    "tooManyPhotos": "Ketma-ket juda köp rasm yuborildi. {time} dan keyin urinib köring",
+    "blocked": "Xizmatga kiriş yopilgan. Yordam xizmatiga yozing",
+    "personBlocked": "Bu odam bilan hozir boğlanib bölmaydi",
+    "tooManyTickets": "Bugun murojaatlar köp böldi. Ulardan biriga yozing",
+    "tooManyOpenTickets": "Oçiq murojaatlaringiz köp. Ulardan biriga yozing yoki hal bölganlarini yoping"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -1213,6 +1217,48 @@
     "tooBig": "Fayl juda katta",
     "tooBigHint": "Kiçikroq rasm tanlang, 40 megabaytgaça",
     "wrongType": "Bu rasmni oçib bölmadi",
-    "wrongTypeHint": "JPEG yoki PNG mos keladi"
+    "wrongTypeHint": "JPEG yoki PNG mos keladi",
+    "notLoaded": "Rasm yuklanmadi"
+  },
+  "support": {
+    "title": "Yordam xizmati",
+    "hint": "Muammo bölsa, bizga yozing",
+    "write": "Yordam xizmatiga yoziş",
+    "writeHint": "Nima qilişni aytamiz va yordam beramiz",
+    "aboutBooking": "Qaysi buyurtma haqida ekanini köramiz",
+    "unread": "{count, plural, other {# ta yangi javob}}",
+    "empty": "Hozirça murojaatlar yöq",
+    "emptyHint": "Savolingizni yozing, şu yerda javob beramiz",
+    "new": "Yangi murojaat",
+    "topicTitle": "Savol nima haqida",
+    "topic": {
+      "booking": "Buyurtma",
+      "payment": "Tölov va qaytariş",
+      "noShow": "Kelmadi yoki keçikdi",
+      "work": "Iş sifati",
+      "account": "Akkaunt",
+      "app": "Ilovadagi xato",
+      "other": "Boşqa"
+    },
+    "text": "Nima böldi",
+    "textError": "Nima bölganini yozing",
+    "photosHint": "Çek, yozişma yoki iş rasmi. Faqat siz va yordam xizmati köradi",
+    "sent": "Yuborildi. Javob şu yerga va «Çatlar»ga keladi",
+    "exists": "Bu buyurtma böyiça murojaat bor",
+    "state": {
+      "support": "Yordam javobi kutilmoqda",
+      "user": "Sizni kutmoqda",
+      "closed": "Yopilgan"
+    },
+    "solved": "Masala hal böldi",
+    "closedNote": "Murojaat yopilgan. Savol qolgan bölsa, şu yerga yozing, u yana oçiladi",
+    "guestHint": "Kirganingizdan keyin murojaatlaringiz va javoblarimiz şu yerda böladi"
+  },
+  "blocked": {
+    "title": "Kiriş yopilgan",
+    "until": "{time}gaça",
+    "forever": "Muddatsiz",
+    "reason": "Sababi",
+    "hint": "Buyurtmalar, çatlar va qönğiroqlar hozir işlamaydi. Bu xato bölsa, yordam xizmatiga yozing"
   }
 }

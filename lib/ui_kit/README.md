@@ -65,6 +65,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
 | Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, `AppZoneMap`, `AppZoneMark` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
+| Настоящее фото с сервера или с устройства | `AppPhoto` |
 | Подвинуть и обрезать фото под квадрат | `AppPhotoCrop`, выбранное место в `AppCrop` |
 | Несколько фото, которые листают | `AppGallery` |
 | Шаги анкеты | `AppSteps` |

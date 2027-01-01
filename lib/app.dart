@@ -5,6 +5,7 @@ import 'data/appearance.dart';
 import 'data/language.dart';
 import 'data/session.dart';
 import 'l10n/translations.dart';
+import 'screens/blocked/blocked_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/language/language_screen.dart';
 import 'screens/role/role_screen.dart';
@@ -40,7 +41,9 @@ class UstaApp extends StatelessWidget {
           // а в самый первый раз с языка.
           home: ListenableBuilder(
             listenable: Listenable.merge([session, language]),
-            builder: (_, _) => session.role != null
+            builder: (_, _) => session.block != null
+                ? const BlockedScreen()
+                : session.role != null
                 ? const HomeScreen()
                 : language.asking
                 ? const LanguageScreen()

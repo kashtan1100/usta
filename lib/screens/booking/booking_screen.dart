@@ -19,6 +19,7 @@ import '../../widgets/master_avatar.dart';
 import '../../widgets/request_button.dart';
 import '../../widgets/review_card.dart';
 import '../../widgets/spare_times.dart';
+import '../../widgets/support_card.dart';
 import '../../widgets/work_row.dart';
 import '../call/call_screen.dart';
 import '../chat/chat_screen.dart';
@@ -241,6 +242,7 @@ class _BookingPageState extends State<_BookingPage> {
               arrow: master != null,
             ),
           ),
+        AskSupportCard.booking(_booking),
       ],
     );
   }

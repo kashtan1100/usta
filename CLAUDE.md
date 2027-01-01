@@ -35,7 +35,7 @@
 - Пароли и ключи только в `server/.env`. В код, git и переписку не писать.
 - Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`, за камеру и фото `test/fake_photos.dart`. Новый адрес добавлять и туда.
 - Одно время могут просить несколько клиентов, занимает его только принятая запись. Решать, свободно ли оно, только под `lockMaster` (`server/lib/moves.dart`).
-- Фото людей лежат в `server/files`, не в git. Правила показа фото клиента: «Фото и аватары» в `server/README.md`.
+- Фото людей лежат в `server/files`, не в git. Фото для поддержки закрытые, `server/files/private`: показывать через `supportImage`. Правила показа фото клиента: «Фото и аватары» в `server/README.md`.
 - Запись на сервере: адреса в `bookings.dart`, новая заявка в `booking_create.dart`, каждое действие отдельным методом в `booking_actions.dart`, ответ приложению в `booking_view.dart`, сроки в `deadlines.dart`.
 - Какие кнопки показать у записи, говорит сервер (`server/lib/visits.dart`). Сроки и условия в экранах не повторять.
 
@@ -46,7 +46,7 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа, `support_labels.dart`: обращение словами
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах), `avatars/`: готовые аватары, имена должны совпадать с `server/lib/avatars.dart`
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -59,6 +59,8 @@
 - `money.dart`: надёжность и заработок вошедшего мастера. После ответа на заявку звать `reliability.load()`
 - `zones.dart`: зона вошедшего мастера и сколько стоит проезд до адреса клиента. Зоны остальных приходят с каталогом: `master.zone`
 - `places.dart`: места клиента
+- `conversation.dart`: общее у чатов и поддержки: загрузка, «прочитано», черновик, отправка и повтор
+- `support.dart`: обращения в поддержку, работают и у заблокированного (`session.block`)
 - `chats.dart`: переписки обеих ролей, отправка и повтор. Открыть чат: `ChatScreen(ChatPeer.master(master))` или `ChatPeer.booking(booking)`. Черновики и неотправленное пока только в памяти
 
 `lib/data/`, остальное:
@@ -73,6 +75,9 @@
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
+- `conversation_view.dart`: переписка целиком, для чата и поддержки, `message_bubble.dart`: одно сообщение
+- `support_card.dart`: вход в поддержку с числом ответов `SupportCard` и «Написать в поддержку» о записи или теме `AskSupportCard`
+- `device_photo.dart`: снять или выбрать настоящее фото: `chooseDevicePhoto(context)`
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
 - `booking_form.dart`: форма о записи в панели снизу: отправка, ошибка, закрытие. Новую такую форму делать через неё
 - `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
@@ -123,6 +128,11 @@
 |---|---|
 | Выбор языка | `language/language_screen.dart` |
 | Профиль клиента | `account/account_screen.dart` |
+| Поддержка | `support/support_screen.dart` |
+| Новое обращение | `support/new_ticket_screen.dart` |
+| Обращение | `support/ticket_screen.dart` |
+| Доступ закрыт | `blocked/blocked_screen.dart` |
+| Фото крупно | `photo/photo_screen.dart` |
 | Кадр для аватара | `photo/crop_screen.dart` |
 | Снять на камеру (компьютер) | `photo/camera_screen.dart` |
 | Записи, с календарём | `bookings/bookings_screen.dart` |

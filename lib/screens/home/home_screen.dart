@@ -8,6 +8,7 @@ import '../../data/chats.dart';
 import '../../data/favorites.dart';
 import '../../data/places.dart';
 import '../../data/session.dart';
+import '../../data/support.dart';
 import '../../l10n/translations.dart';
 import '../../models/nearby.dart';
 import '../../models/search.dart';
@@ -74,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // На компьютере меню слева, на телефоне и планшете внизу.
     final sideMenu = AppLayout.of(context).isDesktop;
     final menu = ListenableBuilder(
-      listenable: Listenable.merge([bookings, chats, session]),
+      listenable: Listenable.merge([bookings, chats, support, session]),
       builder: (_, _) => _menu(vertical: sideMenu),
     );
     // Разделы остаются в памяти: не теряются прокрутка и открытый чат.
@@ -110,34 +111,38 @@ class _HomeScreenState extends State<HomeScreen> {
         child: LiveData(
           every: const Duration(seconds: 5),
           load: chats.load,
-          child: AnnotatedRegion(
-            value: showHeader
-                ? AppSystemBars.header(context)
-                : AppSystemBars.of(context),
-            child: Scaffold(
-              body: Column(
-                children: [
-                  if (showHeader)
-                    HomeHeader(
-                      onSearch: () =>
-                          _open(const SearchScreen(autofocus: true)),
+          child: LiveData(
+            every: const Duration(seconds: 10),
+            load: support.load,
+            child: AnnotatedRegion(
+              value: showHeader
+                  ? AppSystemBars.header(context)
+                  : AppSystemBars.of(context),
+              child: Scaffold(
+                body: Column(
+                  children: [
+                    if (showHeader)
+                      HomeHeader(
+                        onSearch: () =>
+                            _open(const SearchScreen(autofocus: true)),
+                      ),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (sideMenu) menu,
+                          // С ключом содержимое переживает смену раскладки.
+                          Expanded(
+                            key: const ValueKey('content'),
+                            child: content,
+                          ),
+                        ],
+                      ),
                     ),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (sideMenu) menu,
-                        // С ключом содержимое переживает смену раскладки.
-                        Expanded(
-                          key: const ValueKey('content'),
-                          child: content,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+                bottomNavigationBar: sideMenu ? null : menu,
               ),
-              bottomNavigationBar: sideMenu ? null : menu,
             ),
           ),
         ),
@@ -157,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     vertical: vertical,
     current: _tab,
     newBookings: bookings.newCount,
-    unread: chats.unreadCount,
+    unread: chats.unreadCount + support.unreadCount,
     onSelected: (item) => switch (item) {
       HomeMenuItem.home => _showCatalog(),
       HomeMenuItem.favorites => _showFavorites(),

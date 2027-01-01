@@ -246,7 +246,11 @@
     "shiftLate": "It is too close to the booking to move it",
     "notPhoto": "This does not look like a photo. JPEG or PNG will work",
     "photoTooBig": "The photo is too big. Choose a smaller one",
-    "tooManyPhotos": "Too many photos in a row. Try again in {time}"
+    "tooManyPhotos": "Too many photos in a row. Try again in {time}",
+    "blocked": "Your access is closed. Contact support",
+    "personBlocked": "This person cannot be reached right now",
+    "tooManyTickets": "That is a lot of requests for today. Write in one of them",
+    "tooManyOpenTickets": "You have many open requests. Write in one of them or close the solved ones"
   },
   "newWork": {
     "title": "New project",
@@ -1213,6 +1217,48 @@
     "tooBig": "The file is too big",
     "tooBigHint": "Choose a smaller photo, up to 40 MB",
     "wrongType": "This photo could not be opened",
-    "wrongTypeHint": "JPEG or PNG will work"
+    "wrongTypeHint": "JPEG or PNG will work",
+    "notLoaded": "The photo did not load"
+  },
+  "support": {
+    "title": "Support",
+    "hint": "Write to us if something is wrong",
+    "write": "Contact support",
+    "writeHint": "We will tell you what to do and help sort it out",
+    "aboutBooking": "We will see which booking this is about",
+    "unread": "{count, plural, one {# new reply} other {# new replies}}",
+    "empty": "No requests yet",
+    "emptyHint": "Describe your question and we will reply here",
+    "new": "New request",
+    "topicTitle": "What is it about",
+    "topic": {
+      "booking": "Booking",
+      "payment": "Payment or refund",
+      "noShow": "No-show or delay",
+      "work": "Quality of work",
+      "account": "Account",
+      "app": "App problem",
+      "other": "Other"
+    },
+    "text": "What happened",
+    "textError": "Describe what happened",
+    "photosHint": "A receipt, a chat or a photo of the work. Only you and support will see it",
+    "sent": "Sent. The reply will appear here and in Chats",
+    "exists": "You already have a request about this booking",
+    "state": {
+      "support": "Waiting for support",
+      "user": "Waiting for you",
+      "closed": "Closed"
+    },
+    "solved": "Problem solved",
+    "closedNote": "This request is closed. Still have a question? Write here and it will reopen",
+    "guestHint": "Sign in to see your requests and our replies here"
+  },
+  "blocked": {
+    "title": "Access closed",
+    "until": "Until {time}",
+    "forever": "No end date",
+    "reason": "Reason",
+    "hint": "Bookings, chats and calls are unavailable for now. If this is a mistake, contact support"
   }
 }

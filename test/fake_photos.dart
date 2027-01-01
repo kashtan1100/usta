@@ -39,7 +39,7 @@ class FakePhotos implements PhotoSource {
   Future<Uint8List?> pick() => _take();
 
   @override
-  Future<Uint8List?> shoot() => _take();
+  Future<Uint8List?> shoot({bool isSelfie = true}) => _take();
 
   @override
   Future<Uint8List?> lost() async {
@@ -53,6 +53,7 @@ class FakePhotos implements PhotoSource {
     final photos = photoSource = FakePhotos();
     createCamera = () => FakeCamera(photos);
     photoImage = (file, {isLarge = false}) => MemoryImage(_dot);
+    supportImage = photoImage;
     return photos;
   }
 }
