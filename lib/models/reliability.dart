@@ -13,19 +13,19 @@ enum ReliabilityLevel {
   paused,
 }
 
-/// Чем кончится отказ от заявки: сколько баллов прибавит и какой станет
-/// уровень. [pauseDays]: на сколько дней пауза, если отказ доведёт до неё.
-class DeclineResult {
-  const DeclineResult({
-    required this.cost,
-    required this.level,
-    this.pauseDays,
-  });
+/// Чем кончится отказ от заявки или молчание: сколько баллов прибавит и какой
+/// станет уровень. [pauseDays]: на сколько дней пауза, если дойдёт до неё.
+class AnswerCost {
+  const AnswerCost({required this.cost, required this.level, this.pauseDays});
 
   final double cost;
   final ReliabilityLevel level;
   final int? pauseDays;
 }
+
+/// Что будет, если мастер промолчит до конца срока. [accepts]: заявка
+/// закрепится за ним сама, иначе закроется.
+typedef Silence = ({bool accepts, AnswerCost cost});
 
 class Reliability {
   const Reliability({

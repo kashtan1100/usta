@@ -278,6 +278,13 @@ void main() {
         final json = await see(id);
         expect((json['declineCost'], json['declineLevel']), (1, 'lowered'));
         expect(json['declinePauseDays'], isNull);
+        // В зоне молчание это согласие: два отказа из пяти.
+        expect(json['silence'], {
+          'result': 'accepted',
+          'cost': 0,
+          'level': 'warning',
+          'pauseDays': null,
+        });
       }
       await master.ok('POST', '/bookings/${first['id']}/decline');
       expect((await me())['level'], 'lowered');
@@ -286,7 +293,38 @@ void main() {
       await master.ok('POST', '/bookings/${second['id']}/decline');
       final json = await me();
       expect((json['points'], json['level']), (3, 'lowered'));
-      expect((await see(second['id']))['declineCost'], isNull);
+      final closed = await see(second['id']);
+      expect((closed['declineCost'], closed['silence']), (null, null));
+    });
+
+    test('чем кончится молчание далеко от зоны', () async {
+      await many(4, 'declined');
+      final (_, booking) = await book(client);
+      await db.execute(
+        "UPDATE bookings SET travel_level = 'outside' "
+        "WHERE id = ${booking['id']}",
+      );
+      Future<Map<String, dynamic>> see() =>
+          master.ok('GET', '/bookings/${booking['id']}');
+      final seen = await see();
+      expect((seen['declineCost'], seen['declineLevel']), (0.5, 'lowered'));
+      final silence = {
+        'result': 'expired',
+        'cost': 1,
+        'level': 'paused',
+        'pauseDays': 3,
+      };
+      expect(seen['silence'], silence);
+      // Ждём клиента: молчит не мастер.
+      await db.execute("UPDATE bookings SET turn = 'client'");
+      final waiting = await see();
+      expect((waiting['silence'], waiting['declineCost']), (null, 0.5));
+      // Так и выходит.
+      await db.execute("UPDATE bookings SET turn = 'master'");
+      now = DateTime.parse(seen['respondBy'] as String);
+      final json = await me();
+      expect((json['level'], json['points']), ('paused', 5));
+      expect((await see())['silence'], isNull);
     });
 
     test('промолчал за пределами зоны: очко, пока его очередь', () async {

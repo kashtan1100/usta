@@ -192,6 +192,7 @@ Booking bookingFromJson(Json json) {
   final review = json['review'] as Json?;
   final travel = json['travel'] as Json?;
   final bill = json['bill'] as Json?;
+  final silence = json['silence'] as Json?;
   final toMe = json['side'] == 'master';
   return Booking(
     id: json['id'] as int,
@@ -239,10 +240,20 @@ Booking bookingFromJson(Json json) {
     bill: bill == null ? null : _bill(bill),
     decline: json['declineCost'] == null
         ? null
-        : DeclineResult(
+        : AnswerCost(
             cost: (json['declineCost'] as num).toDouble(),
             level: _level(json['declineLevel']),
             pauseDays: json['declinePauseDays'] as int?,
+          ),
+    silence: silence == null
+        ? null
+        : (
+            accepts: silence['result'] == 'accepted',
+            cost: AnswerCost(
+              cost: (silence['cost'] as num).toDouble(),
+              level: _level(silence['level']),
+              pauseDays: silence['pauseDays'] as int?,
+            ),
           ),
   );
 }

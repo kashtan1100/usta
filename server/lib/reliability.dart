@@ -39,22 +39,31 @@ Future<DateTime?> pausedUntil(Session db, int master, DateTime now) async {
   return row!['until'] as DateTime?;
 }
 
-/// Чем для мастера кончится отказ от каждой из его заявок без ответа.
-typedef DeclineResult = ({double cost, String level, int? pauseDays});
+/// Сколько баллов прибавит ответ, какой станет уровень и на сколько дней
+/// пауза, если дойдёт до неё.
+typedef AnswerCost = ({double cost, String level, int? pauseDays});
 
-/// Считает теми же правилами, что и сам отказ: второй отказ одному клиенту
-/// ничего не добавит, а во время паузы счёта нет.
-Future<Map<int, DeclineResult>> declineResults(
+/// Чем для мастера кончится отказ от заявки и чем молчание до конца срока.
+/// [silenceAccepts]: заявка закрепится за ним сама, иначе закроется.
+typedef Answers = ({
+  AnswerCost decline,
+  AnswerCost silence,
+  bool silenceAccepts,
+});
+
+/// Все заявки мастера без ответа. Считает теми же правилами, что и сами
+/// ответы: второй отказ одному клиенту ничего не добавит, а во время паузы
+/// счёта нет.
+Future<Map<int, Answers>> answerResults(
   Session db,
   int master,
   DateTime now,
-) async => {
-  for (final row in await db.rows(
+) async {
+  final rows = await db.rows(
     '''
     WITH waiting AS (
-      SELECT id, client_id, setting(CASE
-        WHEN travel_level IN ('outside', 'unknown') THEN 'decline_far_points'
-        ELSE 'decline_points' END) AS cost
+      SELECT id, client_id,
+        coalesce(travel_level IN ('outside', 'unknown'), false) AS is_far
       FROM bookings WHERE master_id = @master AND status = 'pending'
     ), before AS (
       SELECT client_id, max(points) AS points
@@ -62,29 +71,46 @@ Future<Map<int, DeclineResult>> declineResults(
       WHERE counted AND kind IN ('declined', 'declined_far', 'silent')
       GROUP BY client_id
     )
-    SELECT w.id, x.cost, CASE WHEN r.paused_until IS NULL
+    SELECT w.id, a.answer, w.is_far, x.cost, CASE WHEN r.paused_until IS NULL
         THEN reliability_level(r.points + x.cost, r.total + x.added)
         ELSE 'paused' END AS level,
       r.paused_until IS NULL AS counts,
       next_pause_days(@master, @now::timestamptz) AS days
     FROM waiting w
+    -- Молчание у своей зоны это согласие, оно ничего не стоит.
+    CROSS JOIN LATERAL (VALUES
+      ('decline', setting(CASE WHEN w.is_far THEN 'decline_far_points'
+        ELSE 'decline_points' END)),
+      ('silence', CASE WHEN w.is_far THEN setting('silent_points') ELSE 0 END)
+    ) a (answer, cost)
     CROSS JOIN master_reliability(@now::timestamptz, @master) r
     LEFT JOIN before b ON b.client_id = w.client_id
     CROSS JOIN LATERAL (SELECT
       CASE WHEN r.paused_until IS NULL
-        THEN greatest(w.cost - coalesce(b.points, 0), 0) ELSE 0 END AS cost,
-      CASE WHEN b.client_id IS NULL THEN 1 ELSE 0 END AS added) x
+        THEN greatest(a.cost - coalesce(b.points, 0), 0) ELSE 0 END AS cost,
+      CASE WHEN b.client_id IS NULL OR a.cost = 0 THEN 1 ELSE 0 END AS added) x
     ''',
     {'master': master, 'now': now},
-  ))
-    row['id'] as int: (
-      cost: _points(row['cost']),
-      level: row['level'] as String,
-      pauseDays: row['counts'] as bool && row['level'] == 'paused'
-          ? row['days'] as int
-          : null,
-    ),
-};
+  );
+  final costs = {
+    for (final row in rows)
+      (row['id'], row['answer']): (
+        cost: _points(row['cost']),
+        level: row['level'] as String,
+        pauseDays: row['counts'] as bool && row['level'] == 'paused'
+            ? row['days'] as int
+            : null,
+      ),
+  };
+  return {
+    for (final row in rows)
+      row['id'] as int: (
+        decline: costs[(row['id'], 'decline')]!,
+        silence: costs[(row['id'], 'silence')]!,
+        silenceAccepts: !(row['is_far'] as bool),
+      ),
+  };
+}
 
 /// В базе сотые балла, наружу баллы.
 double _points(Object? hundredths) => (hundredths as int) / 100;

@@ -116,6 +116,7 @@ class Booking {
     this.travel,
     this.bill,
     this.decline,
+    this.silence,
   });
 
   final int id;
@@ -188,7 +189,10 @@ class Booking {
   final Bill? bill;
 
   /// Чем для мастера кончится отказ. null, если отказать нельзя.
-  final DeclineResult? decline;
+  final AnswerCost? decline;
+
+  /// Чем для мастера кончится молчание. null, если ждём не его.
+  final Silence? silence;
 
   DateTime get day => dayOf(starts);
   String get window => windowLabel(toTashkent(starts).hour);

@@ -224,6 +224,9 @@ class FakeServer {
       'declineCost': toMe && status == 'pending' ? 1 : null,
       'declineLevel': toMe && status == 'pending' ? 'ok' : null,
       'declinePauseDays': null,
+      'silence': toMe && status == 'pending'
+          ? {'result': 'accepted', 'cost': 0, 'level': 'ok', 'pauseDays': null}
+          : null,
       ...body,
     };
     bookings.add(booking);
@@ -948,6 +951,7 @@ class FakeServer {
           'declineCost': null,
           'declineLevel': null,
           'declinePauseDays': null,
+          'silence': null,
         });
         switch (action) {
           case 'arrive':

@@ -755,18 +755,19 @@ final _select =
 ''';
 
 /// Запись для приложения: вместо служебных колонок сроки и список того,
-/// что сейчас можно сделать. [decline]: чем для мастера кончится отказ.
+/// что сейчас можно сделать. [answers]: чем для мастера кончится его ответ.
 Row _json(
   Row row,
   Settings settings,
   DateTime now, {
   required bool canPay,
-  DeclineResult? decline,
+  Answers? answers,
 }) {
   final visit = Visit(row, settings, canPay: canPay);
   final isAccepted = visit.status == 'accepted';
   final actions = visit.actions(now);
-  if (!actions.contains(BookingAction.decline.path)) decline = null;
+  if (!actions.contains(BookingAction.decline.path)) answers = null;
+  final decline = answers?.decline;
   return {
     for (final MapEntry(:key, :value) in row.entries)
       if (key == 'status' || !key.contains('_')) key: value,
@@ -780,6 +781,15 @@ Row _json(
     'declineCost': decline?.cost,
     'declineLevel': decline?.level,
     'declinePauseDays': decline?.pauseDays,
+    // То же про молчание, пока ждём именно мастера.
+    'silence': answers == null || visit.deal.turn != 'master'
+        ? null
+        : {
+            'result': answers.silenceAccepts ? 'accepted' : 'expired',
+            'cost': answers.silence.cost,
+            'level': answers.silence.level,
+            'pauseDays': answers.silence.pauseDays,
+          },
     // Сроки только те, что сейчас важны, остальные null.
     'arriveFrom': isAccepted ? visit.arriveFrom : null,
     'onTimeUntil': isAccepted ? visit.onTimeUntil : null,
@@ -802,9 +812,9 @@ Future<List<Row>> _query(
   final isAsked = rows.any(
     (row) => row['side'] == 'master' && row['status'] == 'pending',
   );
-  final declines = isAsked
-      ? await declineResults(db, user, now)
-      : const <int, DeclineResult>{};
+  final answers = isAsked
+      ? await answerResults(db, user, now)
+      : const <int, Answers>{};
   return [
     for (final row in rows)
       _json(
@@ -812,7 +822,7 @@ Future<List<Row>> _query(
         settings,
         now,
         canPay: payments.isOn,
-        decline: declines[row['id']],
+        answers: answers[row['id']],
       ),
   ];
 }

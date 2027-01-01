@@ -99,12 +99,21 @@ void main() {
           'declineCost': 0.5,
           'declineLevel': 'paused',
           'declinePauseDays': 7,
+          'silence': {
+            'result': 'expired',
+            'cost': 1,
+            'level': 'paused',
+            'pauseDays': 7,
+          },
         },
       ),
     );
     expect(waiting.decline!.cost, 0.5);
     expect(waiting.decline!.level, ReliabilityLevel.paused);
     expect(waiting.decline!.pauseDays, 7);
+    expect(waiting.silence!.accepts, false);
+    expect(waiting.silence!.cost.cost, 1);
+    expect(waiting.silence!.cost.pauseDays, 7);
   });
 
   test('незнакомое с нового сервера список не роняет', () async {
@@ -131,8 +140,12 @@ void main() {
     expect(bookings.byId(3)!.decline!.level, ReliabilityLevel.ok);
     // Ответ прежнего сервера, где этих полей ещё не было.
     final old = server.addBooking()
-      ..removeWhere((key, _) => key == 'bill' || key.startsWith('decline'));
+      ..removeWhere(
+        (key, _) =>
+            key == 'bill' || key == 'silence' || key.startsWith('decline'),
+      );
     expect(bookingFromJson(old).bill, isNull);
+    expect(bookingFromJson(old).silence, isNull);
   });
 
   test('надёжность и заработок', () async {
