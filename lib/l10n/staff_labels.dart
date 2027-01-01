@@ -88,7 +88,7 @@ extension StaffLabels on Translations {
 
   /// null: показать нечего.
   String? _logValue(String key, Object? value) => switch (value) {
-    null || '' || [] => null,
+    null || '' || [] || 0 => null,
     final bool isOn => this(isOn ? 'staff.yes' : 'staff.no'),
     final int amount when _sums.contains(key) => sum(amount),
     final String name when key == 'travelTo' => this(
@@ -106,7 +106,9 @@ extension StaffLabels on Translations {
       final time? => staffTime(time),
       null => null,
     },
-    final List<dynamic> items => items.join(', '),
+    // Номера заказов, а не их число.
+    final List<dynamic> items =>
+      items.map((item) => item is int ? '№$item' : '$item').join(', '),
     _ => '$value',
   };
 

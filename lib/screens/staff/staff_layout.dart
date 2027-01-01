@@ -146,6 +146,11 @@ class StaffScreen extends StatelessWidget {
                 bottom: AppSpacing.sm,
               ),
               child: AppContent(
+                // Ровно над карточкой: она такой же ширины.
+                maxWidth:
+                    MediaQuery.sizeOf(context).width < StaffColumns.twoColumns
+                    ? AppWidth.form
+                    : AppWidth.page,
                 child: Row(
                   spacing: AppSpacing.lg,
                   children: [
@@ -178,7 +183,8 @@ class StaffColumns extends StatelessWidget {
   /// Подробности и история.
   final List<Widget> side;
 
-  static const _twoColumns = 860.0;
+  /// Уже этого колонка одна.
+  static const twoColumns = 860.0;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +197,7 @@ class StaffColumns extends StatelessWidget {
       builder: (context, constraints) => SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.page),
-        child: constraints.maxWidth < _twoColumns
+        child: constraints.maxWidth < twoColumns
             ? AppContent(
                 maxWidth: AppWidth.form,
                 child: column([...main, ...side]),

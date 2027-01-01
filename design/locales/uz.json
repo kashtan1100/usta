@@ -1465,7 +1465,7 @@
       "confirmBack": "{price} qaytarilsinmi?",
       "confirmMaster": "Pul ustaga berilsinmi?",
       "toClient": "Mijoz {name} {price} oladi.",
-      "toMaster": "Usta {name}da {price} qoladi.",
+      "toMaster": "Usta {name} uçun {price} qoladi.",
       "final": "Buni keyin bekor qilib bölmaydi."
     },
     "noShow": {
@@ -1473,7 +1473,9 @@
       "client": "Usta kelmagan",
       "clientEffect": "Yöl haqi mijozga qaytadi, kelmagani usta reytingida qoladi.",
       "master": "Usta kelgan",
-      "masterEffect": "Yöl haqi ustaga qoladi, reytingi tuşmaydi."
+      "masterEffect": "Yöl haqi ustaga qoladi, reytingi tuşmaydi.",
+      "clientFree": "Kelmagani usta reytingida qoladi.",
+      "masterFree": "Usta reytingi tuşmaydi."
     },
     "work": {
       "about": "{price} töxtatilgan. Kimga ötişini hal qiling",
@@ -1675,7 +1677,7 @@
       "about": "Murojaat haqida",
       "waiting": "Javob kutmoqda",
       "answered": "Javob berilgan",
-      "waitsSince": "{time}dan beri kutmoqda",
+      "waitsSince": "yozilgan: {time}",
       "take": "Işga oliş",
       "taken": "Işga olindi",
       "takenBy": "Javob beradi: {name}",
@@ -1750,6 +1752,7 @@
       "work_pay": "Mijoz iş haqini tölayapti",
       "work_accepted": "Iş qabul qilindi",
       "work_problem": "Iş puli töxtatildi"
-    }
+    },
+    "noTextStaff": "Odam bloklangan, pul qaror kutmoqda"
   }
 }

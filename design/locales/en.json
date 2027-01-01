@@ -1473,7 +1473,9 @@
       "client": "The pro didn’t come",
       "clientEffect": "Travel goes back to the client, and the no-show stays in the pro’s rating.",
       "master": "The pro came",
-      "masterEffect": "The pro keeps travel, and the rating isn’t affected."
+      "masterEffect": "The pro keeps travel, and the rating isn’t affected.",
+      "clientFree": "The no-show stays in the pro’s rating.",
+      "masterFree": "The pro’s rating isn’t affected."
     },
     "work": {
       "about": "{price} is on hold. Decide who gets it",
@@ -1675,7 +1677,7 @@
       "about": "About the request",
       "waiting": "Waiting for us",
       "answered": "Answered",
-      "waitsSince": "waiting since {time}",
+      "waitsSince": "written: {time}",
       "take": "Take it",
       "taken": "Taken",
       "takenBy": "{name} is answering",
@@ -1750,6 +1752,7 @@
       "work_pay": "The client is paying for the job",
       "work_accepted": "The job was accepted",
       "work_problem": "Job money was put on hold"
-    }
+    },
+    "noTextStaff": "The person was blocked, the money awaits a decision"
   }
 }

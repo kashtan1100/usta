@@ -174,7 +174,8 @@ class _TicketState extends State<_Ticket> {
               onPressed: () => showAppSheet<void>(
                 context,
                 title: t('staff.ticket.about'),
-                builder: (_) => _details(),
+                builder: (sheet) =>
+                    _details(onLeave: () => Navigator.of(sheet).pop()),
               ),
             ),
     );
@@ -244,7 +245,9 @@ class _TicketState extends State<_Ticket> {
   }
 
   /// Человек, заказ, что сделать с обращением и его история.
-  Widget _details() => ListenableBuilder(
+  /// [onLeave]: сначала закрыть панель снизу, в которой сведения открыты.
+  /// Иначе ответ на действие останется под ней.
+  Widget _details({VoidCallback? onLeave}) => ListenableBuilder(
     listenable: staffSupport,
     builder: (context, _) {
       final t = context.t;
@@ -269,8 +272,8 @@ class _TicketState extends State<_Ticket> {
               hint: [
                 t.bookingLine(booking.task, booking.startsAt),
                 t.bookingState(booking.status),
-                if (details?.hasDispute ?? false) t('staff.issue.noShow'),
-                if (details?.hasProblem ?? false) t('staff.issue.workProblem'),
+                if (details?.hasDispute ?? false) t('staff.decision.noShow'),
+                if (details?.hasProblem ?? false) t('staff.decision.work'),
               ].join(', '),
               selected:
                   (details?.hasDispute ?? false) ||
@@ -281,14 +284,20 @@ class _TicketState extends State<_Ticket> {
             AppButton(
               label: t('staff.ticket.transfer'),
               kind: AppButtonKind.secondary,
-              onPressed: _transfer,
+              onPressed: () {
+                onLeave?.call();
+                _transfer();
+              },
             ),
           if (_ticket.isMine && !info.isClosed)
             AppButton(
               label: t('staff.ticket.close'),
               kind: AppButtonKind.secondary,
               loading: _isBusy,
-              onPressed: () => _change(() => staffSupport.close(_ticket)),
+              onPressed: () {
+                onLeave?.call();
+                _change(() => staffSupport.close(_ticket));
+              },
             ),
           if (details != null && details.others.isNotEmpty)
             StaffCard(

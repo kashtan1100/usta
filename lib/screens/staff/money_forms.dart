@@ -304,10 +304,10 @@ class _NoShowFormState extends State<NoShowForm> {
             .firstOrNull
             ?.feeBps ??
         0;
-    String effect() => t(
-      isMasterRight!
-          ? 'staff.noShow.masterEffect'
-          : 'staff.noShow.clientEffect',
+    // Платы за проезд не было: о ней и не говорим.
+    String effect({required bool isMaster}) => t(
+      'staff.noShow.${isMaster ? 'master' : 'client'}'
+      '${stake.total > 0 ? 'Effect' : 'Free'}',
     );
     return ReasonForm(
       about: t('staff.noShow.about'),
@@ -334,7 +334,7 @@ class _NoShowFormState extends State<NoShowForm> {
             isMasterRight! ? 'staff.noShow.master' : 'staff.noShow.client',
           ),
           text: [
-            effect(),
+            effect(isMaster: isMasterRight),
             if (stake.total > 0) money.text else t('staff.outcome.final'),
           ].join(' '),
         );
@@ -351,11 +351,7 @@ class _NoShowFormState extends State<NoShowForm> {
         for (final isMaster in const [false, true])
           AppOptionRow(
             title: t(isMaster ? 'staff.noShow.master' : 'staff.noShow.client'),
-            subtitle: t(
-              isMaster
-                  ? 'staff.noShow.masterEffect'
-                  : 'staff.noShow.clientEffect',
-            ),
+            subtitle: effect(isMaster: isMaster),
             selected: isMaster == isMasterRight,
             inCard: false,
             onTap: () => setState(() {

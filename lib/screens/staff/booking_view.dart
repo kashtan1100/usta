@@ -85,7 +85,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
     final t = context.t;
     final winner = dispute.winner;
     return StaffCard(
-      title: t('staff.issue.noShow'),
+      title: t('staff.decision.noShow'),
       label: t(winner?.labelKey ?? 'staff.undecided'),
       tone: winner == null ? AppStatusTone.bad : AppStatusTone.neutral,
       children: [
@@ -103,7 +103,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
             label: t('staff.decide'),
             onPressed: () => showReasonForm(
               context,
-              title: t('staff.issue.noShow'),
+              title: t('staff.decision.noShow'),
               builder: (_) => NoShowForm(booking),
             ),
           ),
@@ -115,13 +115,18 @@ class _StaffBookingViewState extends State<StaffBookingView> {
     final t = context.t;
     final winner = problem.winner;
     return StaffCard(
-      title: t('staff.issue.workProblem'),
+      title: t('staff.decision.work'),
       label: t(winner?.labelKey ?? 'staff.undecided'),
       tone: winner == null ? AppStatusTone.bad : AppStatusTone.neutral,
       children: [
         LabeledText(
           t('staff.openedBy.${problem.openedBy.name}'),
-          problem.reason.isEmpty ? t('staff.noText') : problem.reason,
+          switch (problem.reason) {
+            // Причины нет: остановила блокировка или вышел срок работы.
+            '' when problem.openedBy == Actor.staff => t('staff.noTextStaff'),
+            '' => t('staff.noText'),
+            final text => text,
+          },
         ),
         if (winner == null) ...[
           AppAmountRow(
@@ -140,7 +145,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
             label: t('staff.decide'),
             onPressed: () => showReasonForm(
               context,
-              title: t('staff.issue.workProblem'),
+              title: t('staff.decision.work'),
               builder: (_) => WorkProblemForm(booking),
             ),
           ),

@@ -634,7 +634,15 @@ class FakeStaff {
           'active': true,
           'by': {'id': 999, 'name': 'Олим'},
         };
-        _write('user.block', body, after: {'until': until});
+        _write(
+          'user.block',
+          body,
+          after: {
+            'until': until,
+            'cancelled': [501, 502],
+            'frozen': [503],
+          },
+        );
         return ok(person(id));
       case 'POST users/#/unblock':
         block = null;

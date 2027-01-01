@@ -280,6 +280,7 @@ void main() {
       await tap(tester, sure('Заблокировать'));
       expect(server.staff.lastBody!['days'], 7);
       expect(find.text('Снять блокировку'), findsOneWidget);
+      expect(find.textContaining('№501, №502'), findsOneWidget);
     });
   });
 
