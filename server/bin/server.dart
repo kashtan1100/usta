@@ -23,8 +23,13 @@ Future<void> main() async {
   }
   final HttpServer socket;
   try {
-    // Только этот компьютер. Эмулятор Android ходит сюда по адресу 10.0.2.2.
-    socket = await HttpServer.bind(InternetAddress.loopbackIPv4, config.port);
+    // Обычно только этот компьютер. Эмулятор Android ходит сюда по 10.0.2.2.
+    socket = await HttpServer.bind(
+      config.isOpenToNetwork
+          ? InternetAddress.anyIPv4
+          : InternetAddress.loopbackIPv4,
+      config.port,
+    );
   } on SocketException {
     stderr.writeln(
       'Адрес http://localhost:${config.port} занят. '

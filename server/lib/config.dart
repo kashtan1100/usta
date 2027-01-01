@@ -41,6 +41,10 @@ class Config {
 
   int get port => int.parse(_optional('PORT') ?? '8090');
 
+  /// Пускать телефоны из той же сети. Включает `server-phone.cmd`, в `.env`
+  /// не держать: в тестовом режиме войти сможет любой в этой сети.
+  bool get isOpenToNetwork => _optional('OPEN_TO_NETWORK') == 'true';
+
   /// Тестовый режим: код входа виден прямо в приложении, СМС не отправляется.
   /// На настоящем сервере должно быть false.
   bool get isDev => _optional('DEV') == 'true';

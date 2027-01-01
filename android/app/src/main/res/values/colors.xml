@@ -2,4 +2,5 @@
 <resources>
     <!-- Фон до первого экрана: AppColors.light.background. -->
     <color name="background">#F4F5F1</color>
+    <color name="launcher_background">#35706F</color>
 </resources>
