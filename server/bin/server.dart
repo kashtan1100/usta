@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shelf/shelf_io.dart';
 import 'package:usta_server/bookings.dart';
+import 'package:usta_server/calls.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/logins.dart';
@@ -39,9 +40,18 @@ Future<void> main() async {
   // База отключилась, пока сервер работает: запускаем её снова.
   final payments = Payments(paymentsFrom(config));
   watchOverdue(db, payments: payments, onError: PostgresProcess(config).start);
+  // Сервер выключили посреди разговора: в базе он ещё идёт.
+  final calls = Calls(db, config);
+  await calls.closeForgotten();
   serveRequests(
     socket,
-    createHandler(db, config, telegram: telegram, payments: payments),
+    createHandler(
+      db,
+      config,
+      telegram: telegram,
+      payments: payments,
+      calls: calls,
+    ),
   );
   stdout.writeln('Сервер Usta работает: http://localhost:${socket.port}');
   stdout.writeln('Не закрывайте это окно, пока смотрите приложение.');

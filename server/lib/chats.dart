@@ -32,7 +32,7 @@ void addChatRoutes(Router router, Pool<void> db, Clock clock) {
     /// сначала старые. `next` передать туда же, null: дальше пусто.
     router.get('$path/messages', (Request request, String id) async {
       final user = await requireUser(request, db);
-      final pair = _Pair(user, peer, id);
+      final pair = ChatPair(user, peer, id);
       return json(
         await _loadMessages(
           db,
@@ -45,19 +45,19 @@ void addChatRoutes(Router router, Pool<void> db, Clock clock) {
 
     router.post('$path/messages', (Request request, String id) async {
       final user = await requireUser(request, db);
-      final pair = _Pair(user, peer, id);
+      final pair = ChatPair(user, peer, id);
       return json(await _send(db, pair, await readJson(request), clock()));
     });
 
     /// Прочитано до сообщения `upTo` включительно. Назад не сдвигается.
     router.post('$path/read', (Request request, String id) async {
       final user = await requireUser(request, db);
-      final pair = _Pair(user, peer, id);
+      final pair = ChatPair(user, peer, id);
       final upTo = (await readJson(request)).integer('upTo', max: _maxId);
       final column = '${pair.side}_read';
       final found = await db.row(
         'UPDATE chats SET $column = greatest($column, least(@upTo, last_id)) '
-        'WHERE ${_Pair.where} RETURNING id',
+        'WHERE ${ChatPair.where} RETURNING id',
         {...pair.values, 'upTo': upTo},
       );
       if (found == null) throw ApiError.notFound;
@@ -70,8 +70,8 @@ void addChatRoutes(Router router, Pool<void> db, Clock clock) {
 const _maxId = 9007199254740991;
 
 /// Кто с кем переписывается и с чьей стороны смотрим.
-class _Pair {
-  _Pair(this.user, String peer, String id)
+class ChatPair {
+  ChatPair(this.user, String peer, String id)
     : side = peer == 'master' ? 'client' : 'master',
       other = int.tryParse(id) ?? (throw ApiError.notFound);
 
@@ -106,6 +106,9 @@ const _messageJson = '''
   jsonb_build_object(
     'id', m.id, 'mine', m.sender_id = @user::bigint, 'text', m.text,
     'photo', m.photo, 'at', m.created_at,
+    'call', (SELECT jsonb_build_object('status', l.status, 'seconds',
+      coalesce(extract(epoch FROM l.ended_at - l.connected_at)::int, 0))
+      FROM calls l WHERE l.id = m.call_id),
     'key', CASE WHEN m.sender_id = @user::bigint THEN m.key END)''';
 
 /// Переписка для приложения. Телефона и адреса здесь быть не должно.
@@ -116,7 +119,7 @@ const _select =
     (SELECT $workJson FROM works WHERE id = c.work_id) AS work,
     (SELECT $_messageJson FROM messages m WHERE m.id = c.last_id) AS last,
     (SELECT count(*)::int FROM messages m
-      WHERE m.chat_id = c.id AND m.id > s.read
+      WHERE m.chat_id = c.id AND m.id > s.read AND NOT m.silent
         AND m.sender_id <> @user::bigint) AS unread
   FROM chats c
   JOIN masters p ON p.id = c.master_id
@@ -143,7 +146,7 @@ Future<Row> _loadChats(Session db, int user, int limit) async {
     final total = await db.row(
       'SELECT count(*)::int AS count FROM chats c '
       'JOIN messages m ON m.chat_id = c.id AND m.id > c.${side}_read '
-      'WHERE c.${side}_id = @user AND m.sender_id <> @user',
+      'WHERE c.${side}_id = @user AND m.sender_id <> @user AND NOT m.silent',
       {'user': user},
     );
     unread[side] = total!['count'] as int;
@@ -151,14 +154,14 @@ Future<Row> _loadChats(Session db, int user, int limit) async {
   return {'items': items, 'more': more, 'unread': unread};
 }
 
-Future<Row?> _loadChat(Session db, _Pair pair) => db.row(
+Future<Row?> _loadChat(Session db, ChatPair pair) => db.row(
   '$_select WHERE c.client_id = @client AND c.master_id = @master',
   {...pair.values, 'user': pair.user},
 );
 
 Future<Row> _loadMessages(
   Session db,
-  _Pair pair, {
+  ChatPair pair, {
   required int? before,
   required int? after,
 }) async {
@@ -189,7 +192,7 @@ Future<Row> _loadMessages(
 /// отвечает тем, что уже записано.
 Future<Row> _send(
   Pool<void> db,
-  _Pair pair,
+  ChatPair pair,
   Map<String, dynamic> body,
   DateTime now,
 ) async {
@@ -207,7 +210,7 @@ Future<Row> _send(
       {'id': pair.user},
     );
     var chat = await tx.row(
-      'SELECT id FROM chats WHERE ${_Pair.where} FOR NO KEY UPDATE',
+      'SELECT id FROM chats WHERE ${ChatPair.where} FOR NO KEY UPDATE',
       pair.values,
     );
     Future<Row?> sent() => tx.row(
@@ -226,7 +229,8 @@ Future<Row> _send(
         );
         if (own == null) throw ApiError.badRequest;
       }
-      await _checkLimits(tx, pair.user, now, isNew: chat == null);
+      await _checkMessages(tx, pair.user, now);
+      if (chat == null) await checkNewChats(tx, pair.user, now);
       // Оба могли написать друг другу первыми в одну секунду.
       chat = await tx.row(
         'INSERT INTO chats (client_id, master_id, work_id, created_by, '
@@ -264,22 +268,55 @@ Future<Row> _send(
   });
 }
 
-Future<void> _checkLimits(
+/// Строка о закончившемся звонке [call]. Переписки ещё не было: начинает её.
+/// [silent]: второй о звонке знает, непрочитанным не считать.
+Future<void> addCallMessage(
   Session db,
-  int user,
+  ChatPair pair,
+  int call,
   DateTime now, {
-  required bool isNew,
+  required bool silent,
 }) async {
+  // Строка переписки занята до конца транзакции: номера идут по порядку.
+  final chat = await db.row(
+    'INSERT INTO chats (client_id, master_id, created_by, created_at) '
+    'VALUES (@client, @master, @user, @now::timestamptz) '
+    'ON CONFLICT (client_id, master_id) DO UPDATE '
+    'SET work_id = chats.work_id RETURNING id',
+    {...pair.values, 'user': pair.user, 'now': now},
+  );
+  await db.rows(
+    'WITH added AS (INSERT INTO messages '
+    '(chat_id, sender_id, key, call_id, silent, created_at) '
+    'VALUES (@chat, @user, @key, @call, @silent, @now::timestamptz) '
+    'RETURNING id) '
+    'UPDATE chats SET last_id = added.id FROM added WHERE chats.id = @chat',
+    {
+      'chat': chat!['id'],
+      'user': pair.user,
+      'key': 'call-$call',
+      'call': call,
+      'silent': silent,
+      'now': now,
+    },
+  );
+}
+
+Future<void> _checkMessages(Session db, int user, DateTime now) async {
   final settings = await Settings.load(db);
   final sent = await db.row(
-    'SELECT count(*)::int AS count FROM messages '
-    'WHERE sender_id = @user AND created_at > @since::timestamptz',
+    'SELECT count(*)::int AS count FROM messages WHERE sender_id = @user '
+    'AND call_id IS NULL AND created_at > @since::timestamptz',
     {'user': user, 'since': now.subtract(const Duration(minutes: 1))},
   );
   if (sent!['count'] as int >= settings['messages_per_minute']) {
     throw const ApiError(429, 'tooManyMessages');
   }
-  if (!isNew) return;
+}
+
+/// Скольким новым людям можно написать или позвонить за сутки.
+Future<void> checkNewChats(Session db, int user, DateTime now) async {
+  final settings = await Settings.load(db);
   final started = await db.row(
     'SELECT count(*)::int AS count FROM chats '
     'WHERE created_by = @user AND created_at > @since::timestamptz',

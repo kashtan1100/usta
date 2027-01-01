@@ -135,7 +135,14 @@ String? _tokenHash(Request request) {
 /// Кто прислал запрос. null, если не вошли.
 Future<int?> userOf(Request request, Session db) async {
   final hash = _tokenHash(request);
-  if (hash == null) return null;
+  return hash == null ? null : _userByHash(hash, db);
+}
+
+/// То же по самому ключу: в соединении звонков заголовка нет.
+Future<int?> userByToken(String token, Session db) =>
+    _userByHash(hashToken(token), db);
+
+Future<int?> _userByHash(String hash, Session db) async {
   final row = await db.row(
     'UPDATE sessions SET seen_at = now() WHERE token_hash = @hash '
     'RETURNING user_id',
@@ -153,6 +160,12 @@ Future<void> signOut(Request request, Session db) => db.rows(
   'DELETE FROM sessions WHERE token_hash = @hash',
   {'hash': _tokenHash(request)},
 );
+
+/// Запрос со страницы чужого сайта. Приложение на телефоне origin не шлёт.
+bool isForeign(Request request) {
+  final origin = request.headers['origin'];
+  return origin != null && !_local.hasMatch(origin);
+}
 
 final _local = RegExp(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$');
 
@@ -174,6 +187,9 @@ Middleware apiMiddleware() =>
       Response response;
       try {
         response = await inner(request);
+      } on HijackException {
+        // Соединение звонков: дальше им занимается `calls.dart`.
+        rethrow;
       } on ApiError catch (error) {
         response = json({
           'error': error.code,

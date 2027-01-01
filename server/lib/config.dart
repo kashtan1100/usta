@@ -54,4 +54,17 @@ class Config {
   /// Вход через Google, ключи из Google Cloud Console.
   String? get googleClientId => _optional('GOOGLE_CLIENT_ID');
   String? get googleClientSecret => _optional('GOOGLE_CLIENT_SECRET');
+
+  /// Звонки. STUN подсказывает приложению его адрес в интернете, TURN
+  /// передаёт голос, когда напрямую не соединиться. Адреса через запятую.
+  List<String> get stunUrls => _list('STUN_URLS');
+  List<String> get turnUrls => _list('TURN_URLS');
+
+  /// Общий с TURN секрет (`static-auth-secret` в coturn).
+  String? get turnSecret => _optional('TURN_SECRET');
+
+  List<String> _list(String key) => [
+    for (final item in (_optional(key) ?? '').split(','))
+      if (item.trim().isNotEmpty) item.trim(),
+  ];
 }

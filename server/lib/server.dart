@@ -6,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'bookings.dart';
+import 'calls.dart';
 import 'chats.dart';
 import 'config.dart';
 import 'favorites.dart';
@@ -27,7 +28,7 @@ import 'zones.dart';
 /// Все адреса сервера. Новый раздел: свой файл в `lib` и строка здесь.
 ///
 /// [telegram] запускает тот, кто его создал. [payments] общие с таймером
-/// `watchOverdue`. [sms], [google], [mapClient] и [clock] нужны тестам.
+/// `watchOverdue`. [calls]: идущие звонки. [sms], [google], [mapClient] и [clock] нужны тестам.
 Handler createHandler(
   Pool<void> db,
   Config config, {
@@ -36,6 +37,7 @@ Handler createHandler(
   GoogleLogin? google,
   http.Client? mapClient,
   Payments? payments,
+  Calls? calls,
   Clock clock = DateTime.now,
 }) {
   final logins = Logins(db);
@@ -53,6 +55,7 @@ Handler createHandler(
   addReliabilityRoutes(router, db, clock);
   addEarningsRoutes(router, db, clock);
   addChatRoutes(router, db, clock);
+  addCallRoutes(router, db, calls ?? Calls(db, config, clock: clock));
   addAccountRoutes(router, db, clock);
   addPlaceRoutes(router, db);
   addFavoriteRoutes(router, db);
