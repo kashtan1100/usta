@@ -12,6 +12,8 @@ class AppLinkButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    // Иначе диктор читает ссылку вместе с текстом рядом.
+    container: true,
     button: true,
     child: InkWell(
       onTap: onTap,

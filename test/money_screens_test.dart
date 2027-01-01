@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/json.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/models/booking.dart';
 import 'package:usta/models/master_form.dart';
@@ -595,5 +596,30 @@ void main() {
     expect(asked.needsMe(now), true);
     expect(waits.needsMe(now), false);
     expect(empty.needsMe(now), true);
+  });
+
+  testWidgets('о цене старой записи с отзывом не напоминаем', (tester) async {
+    await start(tester);
+    Booking done(Map<String, dynamic>? review) => bookingFromJson(
+      server.addBooking(
+        toMe: true,
+        status: 'done',
+        actions: ['work-offer'],
+        body: {'review': review},
+      ),
+    );
+
+    final now = DateTime.now();
+    expect(done(null).needsMe(now), true);
+    final old = done({
+      'stars': 5,
+      'text': '',
+      'tags': <String>[],
+      'photos': <String>[],
+      'author': 'Нигора',
+      'at': now.toUtc().toIso8601String(),
+    });
+    expect(old.needsMe(now), false);
+    expect(old.can(BookingAction.workOffer), true);
   });
 }

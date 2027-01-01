@@ -480,17 +480,17 @@ class _BookingPageState extends State<_BookingPage> {
             semanticsLabel: code.split('').join(' '),
             style: context.text.code,
           ),
-          Text(
-            t('booking.codeWhy'),
-            textAlign: TextAlign.center,
-            style: context.text.body,
-          ),
-          const SizedBox(height: AppSpacing.sm),
           AppNotice(
             title: t('booking.codeWarn'),
             text: held == null
                 ? t('booking.codeWarnFree')
                 : t('booking.codeWarnPaid', {'price': t.sum(held)}),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            t('booking.codeWhy'),
+            textAlign: TextAlign.center,
+            style: context.text.body,
           ),
         ],
       ),

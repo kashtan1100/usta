@@ -38,8 +38,8 @@ class AppAmountRow extends StatelessWidget {
               ],
             ),
           ),
-          // Крупный шрифт на узком экране: сумма переносится, а не режется.
-          Flexible(
+          // Не уже половины: крупный шрифт переносится, а не режется.
+          Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,

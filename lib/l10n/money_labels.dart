@@ -105,8 +105,7 @@ extension MoneyLabels on Translations {
         'money.notePay',
         {'price': sum(price)},
       ),
-      _ when toMe && price == null && booking.can(BookingAction.workOffer) =>
-        this('money.noPriceToMe'),
+      _ when booking.needsPrice => this('money.noPriceToMe'),
       _ when bill?.masterTurn != null => this(
         toMe ? 'money.waitPay' : 'travel.turnMaster',
       ),
@@ -182,13 +181,10 @@ extension MoneyLabels on Translations {
         hints.addAll([?solved(), this('travel.refunded$side')]);
       case PaymentStatus.failed || null:
         if (isFailed) {
-          hints.add(
-            '${this('travel.failed')}. '
-            '${this('travel.failed$side')}',
-          );
+          hints.addAll([this('travel.failed$side'), _billTitle(booking)]);
           isBad = true;
         }
-        title = _billTitle(booking);
+        title = isFailed ? this('travel.failed') : _billTitle(booking);
         hints.addAll(_billHints(booking));
     }
     if (isDone && !toMe && booking.review == null) {

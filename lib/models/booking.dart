@@ -384,6 +384,15 @@ class Booking {
       bill?.price == null &&
       bill?.payment == null;
 
+  /// Закончил, а цену не назвал. Отзыв уже есть: это запись до оплаты через
+  /// приложение, напоминать о ней незачем.
+  bool get needsPrice =>
+      toMe &&
+      isDone &&
+      bill?.price == null &&
+      review == null &&
+      can(BookingAction.workOffer);
+
   /// О деньгах за работу ждут меня: ответить на смету, принять работу,
   /// заплатить или назвать цену. Своя сумма клиента не в счёт: цену должен
   /// был назвать мастер.
@@ -391,7 +400,7 @@ class Booking {
     final isMasterTurn = estimates?.masterTurn;
     return toMe
         ? can(BookingAction.workAccept) ||
-              isDone && bill?.price == null && can(BookingAction.workOffer) ||
+              needsPrice ||
               isMasterTurn == true ||
               isBeforeEstimate && can(BookingAction.estimate)
         : can(BookingAction.estimateAccept) && isMasterTurn == false ||
