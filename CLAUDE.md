@@ -46,7 +46,7 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа, `support_labels.dart`: обращение словами
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа, `support_labels.dart`: обращение словами, `staff_labels.dart`: журнал, роли и действия сотрудников словами
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах), `avatars/`: готовые аватары, имена должны совпадать с `server/lib/avatars.dart`
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -69,6 +69,16 @@
 - `calls.dart`: звонок голосом, мой и ко мне. `call_socket.dart`: соединение с сервером, `call_voice.dart`: сам голос (WebRTC), `call_sounds.dart`: гудок и мелодия, `page_closing.dart`: окно браузера закрывают. Позвонить: `openCall(context, ChatPeer...)`
 - `photos.dart`: камера и галерея устройства, загруженное фото, `camera.dart`: своя камера для компьютера
 - `test_data.dart`: тестовые мастера для тестов
+
+Панель админа, `lib/data/staff/`, `lib/models/staff/`, `lib/screens/staff/`:
+
+- Открывается из профиля строкой `StaffEntryCard`, она видна, только если в `/me` есть `staff`. Права проверяет сервер, кнопки у заказа приходят в `actions`. Пределы модератора и роли в экранах не повторять
+- `staff_gate.dart`: каждый экран панели стоит внутри `StaffGate`: роль сняли, панель закрывается с объяснением
+- `staff_layout.dart`: на широком экране список слева и карточка справа. `staff_rows.dart`: строки списков и журнал
+- `reason_form.dart`: любое изменение с причиной и подтверждением, только через `showReasonForm`
+- `money_forms.dart`: возврат, споры и отмена. Ключ возврата один на попытку, при повторе тот же. `refundChanged`: показать новую сумму, самим не отправлять
+- Телефон, адрес и чужую переписку не запрашивать заранее: только по кнопке и с причиной
+- В тестах: `test/fake_staff.dart` отвечает за сервер, `test/staff_states.dart`: готовые состояния, `test/staff_test.dart`: деньги, права и повтор
 
 `lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода.
 
@@ -155,5 +165,13 @@
 | Место | `place/place_screen.dart` |
 | Точка на карте | `place/point_screen.dart` |
 | Мастера на карте | `search/masters_map.dart` |
+| Панель админа | `staff/staff_screen.dart` |
+| Обращения людей | `staff/tickets_screen.dart`, `staff/ticket_view.dart` |
+| Заказы в панели | `staff/bookings_screen.dart`, `staff/booking_view.dart` |
+| Споры | `staff/disputes_screen.dart` |
+| Люди | `staff/people_screen.dart`, `staff/person_view.dart` |
+| Переписка клиента и мастера | `staff/pair_messages_screen.dart` |
+| Сотрудники | `staff/team_screen.dart` |
+| Журнал | `staff/log_screen.dart` |
 
 `Style.html` и `Logo.html` это справка по стилю и логотипу, экранов для них не нужно.
