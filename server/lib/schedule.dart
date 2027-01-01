@@ -232,6 +232,7 @@ int hourOf(DateTime time) => time.toUtc().add(_tashkent).hour;
 /// Окна мастера для тех, кто выбирает время: форма заявки и перенос.
 ///
 /// - `days`: свободные. `busy`: занятые, без подробностей.
+/// - `spareMax`: сколько запасных времён можно отметить.
 /// - `wanted`: сколько клиентов уже просят свободное окно и ждут ответа.
 ///
 /// С [paused] нет ни тех, ни других: заявок мастер сейчас не берёт.
@@ -261,6 +262,7 @@ Future<Row> slotsJson(
     'to': dayText(settings.lastDay(now)),
     // Если окно начнётся раньше, ответ будет до его начала.
     'answerBy': settings.answerBy(now),
+    'spareMax': settings['spare_times_max'],
     'days': list(free),
     'busy': list(busy),
     'wanted': [

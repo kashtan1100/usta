@@ -441,7 +441,7 @@ void main() {
         'chargeOnAccept': false,
         'payment': null,
       });
-      expect((await see(client, id))['actions'], ['cancel']);
+      expect((await see(client, id))['actions'], ['cancel', 'spare']);
       final accepted = await accept(master, id);
       expect(accepted['status'], 'accepted');
       expect(accepted['address'], isNotEmpty);
@@ -457,7 +457,7 @@ void main() {
       expect(offered['actions'], ['decline']);
       expect(DateTime.parse(offered['respondBy'] as String), at(4, 11, 30));
       final mine = await see(client, id);
-      expect(mine['actions'], ['accept', 'offer', 'cancel']);
+      expect(mine['actions'], ['accept', 'offer', 'cancel', 'spare']);
       expect(mine['travel']['price'], 50000);
       expect(mine['travel']['offers'][0], containsPair('side', 'master'));
       // Согласие на другую цену не согласие.

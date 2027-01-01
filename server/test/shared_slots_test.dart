@@ -312,7 +312,7 @@ void main() {
       final (_, second) = await moving();
       var mine = await see(bek, second);
       expect((mine['status'], mine['turn']), ('moving', 'master'));
-      expect(mine['actions'], ['cancel', 'choose']);
+      expect(mine['actions'], ['cancel', 'choose', 'spare']);
       expect(mine['move']['reason'], 'taken');
       expect(mine['move']['suggested'], isEmpty, reason: 'подсказка мастеру');
 
@@ -348,7 +348,7 @@ void main() {
       );
 
       mine = await see(bek, second);
-      expect(mine['actions'], ['cancel', 'take', 'choose']);
+      expect(mine['actions'], ['cancel', 'take', 'choose', 'spare']);
       expect(mine['move']['options'], hasLength(2));
       final take = {'optionId': optionId(mine)};
       mine = await act(bek, second, 'take', take);
@@ -506,7 +506,7 @@ void main() {
       }
       final seen = await see(bek, second);
       expect((seen['turn'], seen['move']['roundsLeft']), ('client', 0));
-      expect(seen['actions'], ['cancel', 'choose']);
+      expect(seen['actions'], ['cancel', 'choose', 'spare']);
       expect(
         await fail(bek, second, 'take', {'optionId': optionId(seen)}),
         'optionTaken',
@@ -562,7 +562,7 @@ void main() {
       await closeOverdue(db, now);
       var seen = await see(bek, second);
       expect((seen['turn'], seen['move']['silent']), ('client', true));
-      expect(seen['actions'], ['cancel', 'choose']);
+      expect(seen['actions'], ['cancel', 'choose', 'spare']);
       expect(await points(), 1);
       final items =
           (await master.ok('GET', '/me/reliability'))['items'] as List;

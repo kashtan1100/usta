@@ -32,6 +32,13 @@ enum BookingAction {
   /// Клиент выбирает другое свободное время сам.
   choose({'client'}),
 
+  /// Клиент меняет список запасных времён.
+  spare({'client'}),
+
+  /// Мастер ставит запись на запасное время: вместо занятого или один раз
+  /// переносит уже принятую.
+  shift({'master'}),
+
   /// Мастер ввёл код клиента.
   arrive({'master'}),
 
@@ -131,6 +138,20 @@ class Visit {
 
   /// Варианты мастера. Свободен ли каждый ещё, добавляет `bookings.dart`.
   late final options = (row['move_options'] as List? ?? const []).cast<Row>();
+
+  /// Когда ещё клиенту удобно. Свободно ли, отмечает `markSpares`.
+  late final spares = (row['spare_times'] as List? ?? const []).cast<Row>();
+  bool get _hasFreeSpare => spares.any((spare) => spare['free'] as bool);
+  bool isSpare(DateTime start) => spares.any(
+    (spare) => (spare['startsAt'] as DateTime).isAtSameMomentAs(start),
+  );
+
+  /// Мастер уже переносил эту запись после того, как принял.
+  bool get isShifted => row['moved_at'] != null;
+
+  /// До какого времени принятую запись можно перенести.
+  DateTime get shiftUntil =>
+      starts.subtract(Duration(hours: _settings['shift_hours']));
   DateTime? get lockedUntil => row['code_locked_until'] as DateTime?;
   DateTime? get _noShowAt => row['no_show_at'] as DateTime?;
 
@@ -149,8 +170,10 @@ class Visit {
   DateTime? get reviewBy =>
       bill.reviewFrom?.add(Duration(days: _settings['review_days']));
 
+  /// Мастер перенёс запись сам: отказаться без последствий можно до самого
+  /// начала.
   DateTime get _lateCancelFrom =>
-      starts.subtract(_minutes('late_cancel_minutes'));
+      isShifted ? starts : starts.subtract(_minutes('late_cancel_minutes'));
 
   /// Отмена, из-за которой мастер уже не успеет найти другую работу.
   /// Плата за проезд тогда остаётся ему.
@@ -195,7 +218,9 @@ class Visit {
     // Повтор здесь это только те же время и варианты: смотрит `bookings.dart`.
     BookingAction.propose ||
     BookingAction.take ||
-    BookingAction.choose => false,
+    BookingAction.choose ||
+    BookingAction.spare ||
+    BookingAction.shift => false,
     BookingAction.arrive => status == 'working',
     BookingAction.finish => status == 'done',
     BookingAction.noShow => status == 'no_show',
@@ -274,6 +299,23 @@ class Visit {
           _ when moveTurn != 'master' => const ApiError(409, 'notYourTurn'),
           _ => roundsLeft > 0 ? null : const ApiError(409, 'movesLimit'),
         };
+      case BookingAction.spare:
+        if (status == 'expired') return const ApiError(409, 'requestExpired');
+        if (isMoving) return null;
+        if (status != 'pending') return changed;
+        if (deal.isCharging) return _paymentBusy;
+        return deal.agreed == null ? null : changed;
+      case BookingAction.shift:
+        if (status == 'expired') return const ApiError(409, 'requestExpired');
+        if (!isMoving) {
+          // Работе назначены и другие часы: одним визитом её не перенести.
+          if (status != 'accepted' || row['has_work_time'] as bool) {
+            return changed;
+          }
+          if (isShifted) return const ApiError(409, 'shiftUsed');
+          if (now.isAfter(shiftUntil)) return const ApiError(409, 'shiftLate');
+        }
+        return _hasFreeSpare ? null : const ApiError(409, 'spareGone');
       case BookingAction.noShow:
         if (status == 'working' || status == 'done') {
           return const ApiError(409, 'masterCame');
@@ -473,10 +515,18 @@ final visitColumns =
   $estimateColumns,
   b.id, b.accept_by, b.work_accepted_at, b.work_accepted_by,
   b.status, b.auto_accepted, b.starts_at, b.ends_at, b.code_locked_until,
-  b.no_show_at, b.finished_at, b.move_reason, b.move_round, b.move_silent_at,
+  b.moved_at, b.no_show_at, b.finished_at, b.move_reason, b.move_round, b.move_silent_at,
   (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'startsAt', o.starts_at,
       'endsAt', o.ends_at, 'arriveAt', o.arrive_at) ORDER BY o.starts_at)
     FROM move_options o WHERE o.booking_id = b.id AND o.round = b.move_round)
     AS move_options,
+  -- Без тех, на которые этот клиент уже записан или просится другой заявкой.
+  (SELECT jsonb_agg(s.starts_at ORDER BY s.starts_at) FROM spare_times s
+    WHERE s.booking_id = b.id AND NOT EXISTS (SELECT 1 FROM bookings o
+      WHERE o.client_id = b.client_id AND o.master_id = b.master_id
+        AND o.id <> b.id AND o.starts_at = s.starts_at
+        AND o.status IN ('pending', 'accepted', 'working'))) AS spare_times,
+  EXISTS (SELECT 1 FROM busy_times WHERE booking_id = b.id AND kind = 'work')
+    AS has_work_time,
   EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id) AS has_dispute,
   EXISTS (SELECT 1 FROM reviews WHERE booking_id = b.id) AS has_review''';

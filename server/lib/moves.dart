@@ -284,6 +284,113 @@ VisitTime readVisitTime(Map<String, dynamic> body, DateTime day) {
   );
 }
 
+/// Запасные времена из запроса: `[{"day": "2027-01-05", "hour": 9}]`.
+/// Свободны ли они, не проверяет.
+List<TimeRange> readSpares(Object? value, Settings settings) {
+  if (value == null) return const [];
+  if (value is! List || value.length > settings['spare_times_max']) {
+    throw ApiError.badRequest;
+  }
+  final times = [
+    for (final item in value)
+      if (item is Map<String, dynamic> && windowHours.contains(item['hour']))
+        windowAt(parseDay(item['day']), item['hour'] as int)
+      else
+        throw ApiError.badRequest,
+  ];
+  if ({for (final time in times) time.start}.length < times.length) {
+    throw ApiError.badRequest;
+  }
+  return times;
+}
+
+/// Заменяет весь список запасных времён. Главное [main] в него не входит.
+Future<void> saveSpares(
+  Session tx,
+  int booking,
+  List<TimeRange> times, {
+  required DateTime main,
+}) async {
+  await tx.rows('DELETE FROM spare_times WHERE booking_id = @id', {
+    'id': booking,
+  });
+  for (final time in times) {
+    if (time.start.isAtSameMomentAs(main)) throw ApiError.badRequest;
+    await tx.rows('INSERT INTO spare_times VALUES (@id, @start::timestamptz)', {
+      'id': booking,
+      'start': time.start,
+    });
+  }
+}
+
+/// Отмечает, на какие запасные времена запись можно поставить сейчас, и какое
+/// из них ближе всего к нынешнему. Само время этой записи ей не мешает.
+void markSpares(
+  Row row,
+  int booking,
+  MasterTime time,
+  Settings settings,
+  DateTime now,
+) {
+  final list = row['spare_times'] as List?;
+  if (list == null) return;
+  final others = time.without(booking);
+  final start = row['starts_at'] as DateTime;
+  // Принятую запись на «через пару часов» не переносим: клиент не успеет
+  // узнать.
+  final from = now.add(
+    row['status'] == 'accepted'
+        ? Duration(hours: settings['shift_hours'])
+        : settings.lead,
+  );
+  final spares = [
+    for (final text in list)
+      if (DateTime.parse(text as String) case final at)
+        <String, dynamic>{
+          'startsAt': at,
+          'endsAt': at.add(windowLength),
+          'free':
+              others.isFree((
+                start: at,
+                end: at.add(windowLength),
+              ), from: from) &&
+              !dayOf(at).isAfter(settings.lastDay(now)),
+          'best': false,
+        },
+  ];
+  int distance(Row spare) =>
+      (spare['startsAt'] as DateTime).difference(start).inMinutes.abs();
+  Row? best;
+  for (final spare in spares) {
+    if (!(spare['free'] as bool)) continue;
+    if (best == null || distance(spare) < distance(best)) best = spare;
+  }
+  best?['best'] = true;
+  row['spare_times'] = spares;
+}
+
+/// Ставит запись на запасное время: прежнее теперь само запасное.
+Future<void> swapSpare(Session tx, int booking, DateTime start) async {
+  await tx.rows(
+    'INSERT INTO spare_times SELECT id, starts_at FROM bookings '
+    'WHERE id = @id ON CONFLICT DO NOTHING',
+    {'id': booking},
+  );
+  await tx.rows(
+    'DELETE FROM spare_times WHERE booking_id = @id '
+    'AND starts_at = @start::timestamptz',
+    {'id': booking, 'start': start},
+  );
+  // Вернулись на главное: снова null.
+  await tx.rows(
+    'UPDATE bookings SET starts_at = @start::timestamptz, '
+    "ends_at = @start::timestamptz + interval '3 hours', wanted_at = "
+    'NULLIF(coalesce(wanted_at, starts_at), @start::timestamptz) '
+    'WHERE id = @id',
+    {'id': booking, 'start': start},
+  );
+}
+
 /// Ближайшие свободные окна для каждого, кому этот мастер должен предложить
 /// другое время. Разным клиентам разные, пока хватает: иначе одно окно
 /// снова захотят все.

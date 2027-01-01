@@ -163,6 +163,8 @@ void addBookingRoutes(
         BookingAction.propose ||
         BookingAction.take ||
         BookingAction.choose ||
+        BookingAction.spare ||
+        BookingAction.shift ||
         BookingAction.workOffer ||
         BookingAction.workAccept ||
         BookingAction.workPay ||
@@ -450,6 +452,8 @@ Future<int> _create(
       if (!_isOpen(time, window, settings, now)) {
         throw const ApiError(409, 'slotClosed');
       }
+      final spares = readSpares(body['spare'], settings);
+      _checkSpares(spares, time, settings, now);
       final waiting = await tx.row(
         'SELECT count(*)::int AS count FROM bookings '
         "WHERE client_id = @id AND status IN ('pending', 'moving')",
@@ -490,6 +494,7 @@ Future<int> _create(
         },
       );
       final id = row!['id'] as int;
+      await saveSpares(tx, id, spares, main: window.start);
       await logBooking(tx, id, 'created', 'client', now);
       return id;
     });
@@ -517,6 +522,23 @@ bool _isOpen(
 ) =>
     time.isFree(range, from: now.add(settings.lead)) &&
     !dayOf(range.start).isAfter(settings.lastDay(now));
+
+/// Отметить запасным можно только свободное. [known] уже были в списке: их
+/// могли занять потом, это не ошибка.
+void _checkSpares(
+  List<TimeRange> spares,
+  MasterTime time,
+  Settings settings,
+  DateTime now, {
+  bool Function(DateTime start)? known,
+}) {
+  for (final spare in spares) {
+    if (known?.call(spare.start) ?? false) continue;
+    if (!_isOpen(time, spare, settings, now)) {
+      throw const ApiError(409, 'spareTaken');
+    }
+  }
+}
 
 Future<void> _change(
   Pool<void> db,
@@ -574,6 +596,7 @@ Future<ApiError?> _changeIn(
   // Читаем под замком: пока мы здесь, время мастера не изменится.
   final time = await MasterTime.load(tx, master, now);
   _markOptions(row, time, settings, now);
+  markSpares(row, id, time, settings, now);
   final visit = Visit(row, settings, canPay: payments.isOn);
   final deal = visit.deal;
   final bill = visit.bill;
@@ -594,6 +617,10 @@ Future<ApiError?> _changeIn(
     }
     if (action == BookingAction.offer && body['price'] != deal.offered) {
       throw const ApiError(409, 'notYourTurn');
+    }
+    // Уже ответил, но про другое время: это не повтор.
+    if (body['day'] != null && !_isSameTime(visit, body)) {
+      throw const ApiError(409, 'bookingChanged');
     }
     return null;
   }
@@ -651,22 +678,45 @@ Future<ApiError?> _changeIn(
 
   /// Время, которое сейчас станет занятым, ещё свободно.
   void checkTime(TimeRange range) {
-    if (time.isHeld(range)) throw const ApiError(409, 'slotHeld');
-    if (time.isTaken(range)) throw const ApiError(409, 'slotTaken');
+    // Своё время переносу не мешает.
+    final others = time.without(id);
+    if (others.isHeld(range)) throw const ApiError(409, 'slotHeld');
+    if (others.isTaken(range)) throw const ApiError(409, 'slotTaken');
   }
 
   /// Мастер подтверждает день и часы: своё окно или несколько подряд, если
   /// работа долгая. Ничего не прислал: остаётся как было.
-  Future<TimeRange> agreeTime() async {
+  ///
+  /// С `day` это может быть и запасное время клиента. [onlySpare]: нужно
+  /// именно оно.
+  Future<TimeRange> agreeTime({bool onlySpare = false}) async {
     if (visit.side != 'master' || body['hours'] == null) {
+      if (onlySpare) throw ApiError.badRequest;
       return (start: visit.starts, end: visit.ends);
     }
-    final chosen = readVisitTime(body, dayOf(visit.starts));
-    if (!chosen.start.isAtSameMomentAs(visit.starts)) {
-      throw ApiError.badRequest;
+    final day = body['day'];
+    final chosen = readVisitTime(
+      body,
+      day == null ? dayOf(visit.starts) : parseDay(day),
+    );
+    final more = (start: chosen.start.add(windowLength), end: chosen.end);
+    if (onlySpare || !chosen.start.isAtSameMomentAs(visit.starts)) {
+      if (day == null) throw ApiError.badRequest;
+      // Клиент мог убрать это время из списка, пока мастер думал.
+      final spare = visit.spares
+          .where(
+            (spare) =>
+                (spare['startsAt'] as DateTime).isAtSameMomentAs(chosen.start),
+          )
+          .firstOrNull;
+      if (spare == null) throw const ApiError(409, 'spareGone');
+      checkTime((start: chosen.start, end: chosen.end));
+      if (!(spare['free'] as bool)) throw const ApiError(409, 'slotClosed');
+      if (!time.worksAt(more)) throw const ApiError(409, 'slotClosed');
+      await swapSpare(tx, id, chosen.start);
+    } else if (!time.worksAt(more)) {
+      throw const ApiError(409, 'slotClosed');
     }
-    final more = (start: visit.windowEnds, end: chosen.end);
-    if (!time.worksAt(more)) throw const ApiError(409, 'slotClosed');
     await update(
       'ends_at = @end::timestamptz, arrive_at = @arrive::timestamptz',
       {'end': chosen.end, 'arrive': chosen.arriveAt},
@@ -714,7 +764,7 @@ Future<ApiError?> _changeIn(
       await update(
         "travel_price = @price, turn = 'client', "
         'respond_by = @answer::timestamptz',
-        {'price': price, 'answer': settings.answerBefore(visit.starts, now)},
+        {'price': price, 'answer': settings.answerBefore(range.start, now)},
       );
       await log('travel_agreed');
       await charge(price);
@@ -728,7 +778,8 @@ Future<ApiError?> _changeIn(
       if (visit.side == 'client' && body['agreeToPay'] != true) {
         throw const ApiError(409, 'agreeToPay');
       }
-      checkTime(await agreeTime());
+      final range = await agreeTime();
+      checkTime(range);
       await tx.rows(
         'INSERT INTO travel_offers (booking_id, side, price, at) '
         'VALUES (@id, @side, @price, @now::timestamptz)',
@@ -736,7 +787,7 @@ Future<ApiError?> _changeIn(
       );
       await update('turn = @turn, respond_by = @answer::timestamptz', {
         'turn': visit.side == 'client' ? 'master' : 'client',
-        'answer': settings.answerBefore(visit.starts, now),
+        'answer': settings.answerBefore(range.start, now),
       });
       await log('travel_offer');
     case BookingAction.pay:
@@ -809,7 +860,8 @@ Future<ApiError?> _changeIn(
         'status = @status, starts_at = @start::timestamptz, '
         'ends_at = @end::timestamptz, arrive_at = @arrive::timestamptz, '
         'turn = @turn, respond_by = @answer::timestamptz, '
-        'requested_at = @now::timestamptz, move_reason = NULL',
+        'requested_at = @now::timestamptz, move_reason = NULL, '
+        'wanted_at = NULL',
         {
           'status': isAgreed && price == 0 ? 'accepted' : 'pending',
           'start': start,
@@ -820,6 +872,7 @@ Future<ApiError?> _changeIn(
           'now': now,
         },
       );
+      await _dropSpare(tx, id, start);
       await log('move_taken');
       if (price > 0) {
         await charge(price);
@@ -853,7 +906,7 @@ Future<ApiError?> _changeIn(
         "status = 'pending', starts_at = @start::timestamptz, "
         'ends_at = @end::timestamptz, arrive_at = NULL, turn = @turn, '
         'respond_by = @answer::timestamptz, requested_at = @now::timestamptz, '
-        'move_reason = NULL, travel_price = NULL',
+        'move_reason = NULL, travel_price = NULL, wanted_at = NULL',
         {
           'start': window.start,
           'end': window.end,
@@ -862,7 +915,58 @@ Future<ApiError?> _changeIn(
           'now': now,
         },
       );
+      await _dropSpare(tx, id, window.start);
       await log('move_chosen');
+    case BookingAction.spare:
+      final spares = readSpares(body['times'] ?? const [], settings);
+      _checkSpares(spares, time, settings, now, known: visit.isSpare);
+      await saveSpares(tx, id, spares, main: visit.starts);
+      await log('spare_changed');
+    case BookingAction.shift:
+      final range = await agreeTime(onlySpare: true);
+      if (!visit.isMoving) {
+        await update(
+          'moved_at = @now::timestamptz, moved_from = @from::timestamptz',
+          {'now': now, 'from': visit.starts},
+        );
+        await log('shifted');
+        await refresh();
+        break;
+      }
+      // О проезде ещё не сошлись, но клиент назвал цену сам, и мастер её
+      // видит: принимает вместе с временем.
+      final offered = deal.agreed == null && deal.offeredBy == 'client'
+          ? deal.offered
+          : null;
+      if (body['price'] != null && offered != null) {
+        if (body['price'] != offered) {
+          throw ApiError(409, 'priceChanged', {'price': offered});
+        }
+        await update('travel_price = @price', {'price': offered});
+      }
+      final price = deal.agreed ?? (body['price'] == null ? null : offered);
+      final isAgreed = !deal.isNegotiable || price != null;
+      final toPay = price ?? 0;
+      if (toPay > 0 && !payments.isOn) {
+        throw const ApiError(503, 'paymentUnavailable');
+      }
+      await update(
+        'status = @status, turn = @turn, respond_by = @answer::timestamptz, '
+        'requested_at = @now::timestamptz, move_reason = NULL',
+        {
+          'status': isAgreed && toPay == 0 ? 'accepted' : 'pending',
+          'turn': toPay > 0 ? 'client' : deal.turnByOffers,
+          'answer': settings.answerBefore(range.start, now),
+          'now': now,
+        },
+      );
+      await log('move_shifted');
+      if (toPay > 0) {
+        await charge(toPay);
+      } else if (isAgreed) {
+        await log('accepted');
+        await refresh();
+      }
     case BookingAction.decline:
       // Отказ может закончиться паузой. Строка мастера у нас, поэтому
       // следующая заявка её увидит.
@@ -884,6 +988,11 @@ Future<ApiError?> _changeIn(
           "VALUES (@user, @id, 'late_cancel', @now::timestamptz)",
           {'user': user, 'id': id, 'now': now},
         );
+      } else if (visit.isShifted) {
+        // Мастер принял, потом перенёс, и клиенту не подошло: это отказ
+        // мастера.
+        await update('shift_refused_at = @now::timestamptz', {'now': now});
+        await startPauses(tx, now, master: master);
       }
     case BookingAction.arrive:
       final code = body.text('code', max: 4);
@@ -1210,6 +1319,19 @@ void _markOptions(Row row, MasterTime time, Settings settings, DateTime now) {
   ];
 }
 
+/// Это время стало главным: запасным ему больше не быть.
+Future<void> _dropSpare(Session tx, int id, DateTime start) => tx.rows(
+  'DELETE FROM spare_times WHERE booking_id = @id '
+  'AND starts_at = @start::timestamptz',
+  {'id': id, 'start': start},
+);
+
+/// В запросе то же окно, на котором запись стоит сейчас.
+bool _isSameTime(Visit visit, Map<String, dynamic> body) =>
+    body['day'] == dayText(dayOf(visit.starts)) &&
+    body['hours'] is List &&
+    (body['hours'] as List).firstOrNull == hourOf(visit.starts);
+
 /// Повторили после обрыва связи: прошлый раз уже сохранён.
 bool _isMoveRepeat(
   Visit visit,
@@ -1248,6 +1370,9 @@ bool _isMoveRepeat(
     case BookingAction.choose:
       return visit.status == 'pending' &&
           sameWindow(body['day'], body['hour'], visit.starts);
+    case BookingAction.shift:
+      return (visit.status == 'accepted' || visit.status == 'pending') &&
+          _isSameTime(visit, body);
     default:
       return false;
   }
@@ -1286,6 +1411,9 @@ final _select =
     b.starts_at AS "startsAt", b.ends_at AS "endsAt",
     b.starts_at + interval '3 hours' AS "windowEndsAt",
     b.arrive_at AS "arriveAt",
+    -- Время, которое клиент просил, если мастер поставил на запасное, и время
+    -- до переноса уже принятой записи.
+    b.wanted_at AS "wantedAt", b.moved_from AS "movedFrom",
     b.respond_by AS "respondBy", b.created_at AS "createdAt",
     b.arrived_at AS "arrivedAt", b.finished_at AS "finishedAt",
     b.task, b.photos, b.closed_reason AS "closedReason",
@@ -1350,6 +1478,16 @@ Row _json(
         ? visit.deal.turn
         : null,
     'move': visit.moveJson(suggested),
+    // Когда ещё клиенту удобно, пока это что-то решает.
+    'spares':
+        visit.status == 'pending' ||
+            visit.isMoving ||
+            isAccepted && !visit.isShifted
+        ? visit.spares
+        : const <Row>[],
+    'shiftUntil': actions.contains(BookingAction.shift.path) && isAccepted
+        ? visit.shiftUntil
+        : null,
     'travel': visit.travel,
     'bill': visit.bill.toJson(visit.side, now),
     'estimate': visit.estimates.toJson(
@@ -1382,6 +1520,9 @@ Row _json(
   };
 }
 
+/// Пока запись такая, запасные времена что-то решают.
+const _hasSpares = {'pending', 'moving', 'accepted'};
+
 Future<List<Row>> _query(
   Session db,
   Payments payments,
@@ -1400,13 +1541,16 @@ Future<List<Row>> _query(
   final times = await MasterTime.loadAll(db, {
     for (final row in rows)
       if (row['status'] == 'moving' ||
-          row['status'] == 'working' && row['work_estimates'] != null)
+          row['status'] == 'working' && row['work_estimates'] != null ||
+          row['spare_times'] != null && _hasSpares.contains(row['status']))
         row['masterId'] as int,
   }, now);
   for (final row in rows) {
     final time = times[row['masterId']];
+    if (!_hasSpares.contains(row['status'])) row['spare_times'] = null;
     if (time == null) continue;
     _markOptions(row, time, settings, now);
+    markSpares(row, row['id'] as int, time, settings, now);
     Estimates(row, settings).addOpenTime(time, now);
   }
   // Мастер здесь всегда вошедший: чужие варианты не нужны.
