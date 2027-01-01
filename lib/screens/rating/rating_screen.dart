@@ -46,9 +46,7 @@ class _RatingScreenState extends State<RatingScreen> {
     try {
       final booking = await bookings.find(event.bookingId);
       if (!mounted) return;
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+      await openScreen(context, BookingScreen(booking));
       // Там могли оспорить неявку.
       if (mounted) await _events.restart();
     } on ApiException catch (error) {

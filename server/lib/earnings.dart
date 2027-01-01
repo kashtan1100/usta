@@ -2,7 +2,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import 'bookings.dart';
+import 'deadlines.dart';
 import 'db.dart';
 import 'http.dart';
 import 'payments.dart';
@@ -87,6 +87,7 @@ void addEarningsRoutes(Router router, Pool<void> db, Clock clock) {
   });
 }
 
+/// Все оплаты работы одной записи вместе.
 Row? _work(Row row) =>
     sumPayments((row['work_payments'] as List? ?? const []).cast<Row>());
 

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
-import 'package:usta_server/bookings.dart';
+import 'package:usta_server/deadlines.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/reliability.dart';

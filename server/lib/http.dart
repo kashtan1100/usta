@@ -21,6 +21,7 @@ class ApiError implements Exception {
   static const badRequest = ApiError(400, 'badRequest');
 }
 
+/// Ответ в JSON. Время пишем в UTC.
 Response json(Object? body, {int status = 200}) => Response(
   status,
   body: jsonEncode(body, toEncodable: _encode),
@@ -31,6 +32,7 @@ Response json(Object? body, {int status = 200}) => Response(
 Object? _encode(Object? value) =>
     value is DateTime ? value.toUtc().toIso8601String() : '$value';
 
+/// Тело запроса не больше мегабайта. Для фото свой предел.
 const _maxBody = 1024 * 1024;
 
 /// Тело запроса. Всё, что не объект JSON, это badRequest. С [optional] тела
@@ -54,6 +56,8 @@ Future<Map<String, dynamic>> readJson(
 
 /// Проверка полей: не то значение даёт 400, а не падение сервера.
 extension Fields on Map<String, dynamic> {
+  /// Строка без пробелов по краям. Пустая подойдёт, только если она не
+  /// [required].
   String text(String key, {int max = 200, bool required = true}) {
     final value = this[key];
     if (value == null && !required) return '';
@@ -75,6 +79,7 @@ extension Fields on Map<String, dynamic> {
     return value;
   }
 
+  /// Целое число в пределах.
   int integer(String key, {int min = 0, int max = 2000000000}) {
     final value = this[key];
     if (value is! int || value < min || value > max) throw ApiError.badRequest;
@@ -92,6 +97,7 @@ extension Fields on Map<String, dynamic> {
     return (lat: lat.toDouble(), lng: lng.toDouble());
   }
 
+  /// Список строк. Нет поля: пустой.
   List<String> texts(String key, {int maxCount = 30, int max = 200}) {
     final value = this[key] ?? const <dynamic>[];
     if (value is! List || value.length > maxCount) throw ApiError.badRequest;
@@ -124,8 +130,10 @@ Row page(List<Row> rows, Object Function(Row last) cursor) {
   };
 }
 
+/// В базе лежит только след ключа: украдут базу, а войти не смогут.
 String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
 
+/// След ключа из запроса. null, если его не прислали.
 String? _tokenHash(Request request) {
   final header = request.headers[HttpHeaders.authorizationHeader];
   if (header == null || !header.startsWith('Bearer ')) return null;
@@ -142,6 +150,7 @@ Future<int?> userOf(Request request, Session db) async {
 Future<int?> userByToken(String token, Session db) =>
     _userByHash(hashToken(token), db);
 
+/// Чей это ключ. null: вышли или ключ чужой.
 Future<int?> _userByHash(String hash, Session db) async {
   final row = await db.row(
     'UPDATE sessions SET seen_at = now() WHERE token_hash = @hash '
@@ -167,6 +176,7 @@ bool isForeign(Request request) {
   return origin != null && !_local.hasMatch(origin);
 }
 
+/// Приложение, открытое в браузере на этом же компьютере.
 final _local = RegExp(r'^http://(localhost|127\.0\.0\.1)(:\d+)?$');
 
 /// Ошибки в JSON и доступ из браузера: приложение в Chrome открыто

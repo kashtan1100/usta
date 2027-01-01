@@ -52,11 +52,9 @@ class _RequestButtonState extends State<RequestButton> {
         kind: widget.kind,
         onPressed: isOwn || isPaused
             ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      OrderScreen(master: master, work: widget.work),
-                ),
+            : () => openScreen(
+                context,
+                OrderScreen(master: master, work: widget.work),
               ),
       );
       if (!isPaused) return button;

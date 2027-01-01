@@ -41,6 +41,7 @@ enum SilenceResult {
 /// Чем для мастера кончится молчание. [result] null: сервер новее приложения.
 typedef Silence = ({SilenceResult? result, AnswerCost cost});
 
+/// Как мастер отвечает на заявки и к чему это привело.
 class Reliability {
   const Reliability({
     required this.level,
@@ -101,6 +102,7 @@ class LevelLimit {
   final int percent;
 }
 
+/// Что мастер сделал с заявкой.
 enum ReliabilityKind {
   /// Отказ от заявки в зоне или чуть дальше.
   declined,
@@ -113,6 +115,7 @@ enum ReliabilityKind {
   noShow,
 }
 
+/// Один ответ мастера и сколько баллов он стоил.
 class ReliabilityEvent {
   const ReliabilityEvent({
     required this.bookingId,
@@ -121,7 +124,6 @@ class ReliabilityEvent {
     required this.counted,
     required this.sameClient,
     required this.at,
-    required this.starts,
     required this.clientName,
     required this.task,
   });
@@ -135,7 +137,6 @@ class ReliabilityEvent {
   final bool counted;
   final bool sameClient;
   final DateTime at;
-  final DateTime starts;
 
   /// Может быть пустым.
   final String clientName;

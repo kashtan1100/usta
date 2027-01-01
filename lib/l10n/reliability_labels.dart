@@ -6,6 +6,7 @@ import 'translations.dart';
 
 /// Надёжность мастера словами. Чем кончится отказ, считает сервер.
 extension ReliabilityLabels on Translations {
+  /// Уровень мастера словами.
   String reliabilityLevel(ReliabilityLevel level) => this(switch (level) {
     ReliabilityLevel.ok => 'reliability.isOk',
     ReliabilityLevel.warning => 'reliability.isWarning',

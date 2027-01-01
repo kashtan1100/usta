@@ -7,6 +7,7 @@ bool matchesWords(String query, Iterable<String> texts) {
       .every((word) => normalized.any((text) => text.contains(word)));
 }
 
+/// Одинаковые на вид буквы сводит к одной, чтобы поиск их не различал.
 String _normalize(String text) => _same.entries.fold(
   text.trim().toLowerCase(),
   (text, pair) => text.replaceAll(pair.key, pair.value),

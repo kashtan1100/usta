@@ -46,6 +46,7 @@ class MasterForm {
   /// Где работает, на карте. По желанию: без неё не видно расстояния.
   final LatLng? point;
 
+  /// Обязательное заполнено.
   bool get isComplete =>
       (trades.isNotEmpty || otherTrade) &&
       experience != null &&

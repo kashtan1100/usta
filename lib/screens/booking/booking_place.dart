@@ -15,6 +15,7 @@ class BookingPlace extends StatelessWidget {
 
   final Booking booking;
 
+  /// Показывать нечего.
   static bool isEmpty(Booking booking) =>
       booking.address.isEmpty && !(booking.toMe && booking.isWaiting);
 
@@ -56,7 +57,7 @@ class BookingPlace extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.card),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpacing.lg,

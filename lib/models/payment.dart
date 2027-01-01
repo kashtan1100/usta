@@ -1,3 +1,4 @@
+/// Что с деньгами.
 enum PaymentStatus {
   /// Списываем, ответа ещё нет.
   charging,
@@ -24,7 +25,6 @@ class Payment {
     this.returned = 0,
     this.fee,
     this.payout,
-    this.paidAt,
     this.refundUntil,
     this.refundAt,
   });
@@ -48,7 +48,6 @@ class Payment {
   /// у клиента null. Деньги вернули: оба 0.
   final int? fee;
   final int? payout;
-  final DateTime? paidAt;
 
   /// До этого времени отмена вернёт деньги. Только у платы за проезд.
   final DateTime? refundUntil;

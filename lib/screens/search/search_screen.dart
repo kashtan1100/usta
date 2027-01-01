@@ -63,8 +63,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<T?> _open<T>(Widget screen) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return Navigator.of(context)
-        .push(MaterialPageRoute<T>(builder: (_) => screen));
+    return openScreen<T>(context, screen);
   }
 
   Future<void> _openFilters() async {
@@ -273,6 +272,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
+/// Ничего не нашлось.
 class _Empty extends StatelessWidget {
   const _Empty();
 

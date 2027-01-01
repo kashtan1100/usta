@@ -140,6 +140,7 @@ class AppChipRow extends StatelessWidget {
   }
 }
 
+/// Общий вид всех чипов.
 ButtonStyle _chipStyle(
   BuildContext context, {
   required Color background,

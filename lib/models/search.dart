@@ -68,6 +68,7 @@ class SearchFilters {
 typedef FoundMaster = ({Master master, List<Work>? similarWorks});
 typedef FoundWork = ({Master master, Work work});
 
+/// Что нашлось: мастера и отдельные работы.
 class SearchResults {
   const SearchResults._(this.masters, this.works);
 

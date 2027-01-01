@@ -11,7 +11,6 @@ class Estimates {
     this.openId,
     this.masterTurn,
     this.versionsLeft = 0,
-    this.extrasLeft = 0,
     this.agreed,
     this.isUnfinished = false,
     this.stopsAt,
@@ -35,9 +34,6 @@ class Estimates {
   /// Сколько раз мастер ещё может исправить то, что обсуждают.
   final int versionsLeft;
 
-  /// Сколько дополнений ещё можно начать.
-  final int extrasLeft;
-
   /// Всё согласованное вместе. null: ещё ни на чём не сошлись.
   final AgreedWork? agreed;
 
@@ -55,6 +51,7 @@ class Estimates {
       [?main, ...extras].where((item) => item.id == openId).firstOrNull;
 }
 
+/// Что со сметой или дополнением.
 enum EstimateStatus {
   /// Ждём ответа клиента.
   offered,
@@ -97,7 +94,6 @@ class Estimate {
     this.answerBy,
     this.answer = '',
     this.isTimeOk,
-    this.suggested = const {},
     this.times = const [],
     this.payment,
     this.fee,
@@ -134,9 +130,6 @@ class Estimate {
   /// Хватит ли времени в календаре. null, если уже не обсуждают.
   final bool? isTimeOk;
 
-  /// Мастеру, если время занял другой клиент: какие окна подойдут.
-  final Map<DateTime, List<int>> suggested;
-
   /// Когда мастер работает.
   final List<MoveTime> times;
 
@@ -147,6 +140,7 @@ class Estimate {
   final int? fee;
   final int? payout;
 
+  /// Часы на цену часа. false: одна сумма.
   bool get isHourly => hourPrice != null;
 }
 
@@ -157,22 +151,17 @@ class AgreedWork {
     required this.materials,
     required this.total,
     required this.minutes,
-    required this.times,
   });
 
   final int labor;
   final int materials;
   final int total;
   final int minutes;
-  final List<MoveTime> times;
 }
 
+/// Пределы формы сметы. Их же проверяет сервер.
 class EstimateLimits {
   const EstimateLimits({
-    required this.minHourPrice,
-    required this.maxHourPrice,
-    required this.minTotal,
-    required this.maxTotal,
     required this.stepMinutes,
     required this.maxMinutes,
     required this.maxWorks,
@@ -181,12 +170,7 @@ class EstimateLimits {
 
   /// Цена за час из анкеты мастера.
   final int? hourPrice;
-  final int minHourPrice;
-  final int maxHourPrice;
 
-  /// Пределы всей суммы, вместе с материалами.
-  final int minTotal;
-  final int maxTotal;
   final int stepMinutes;
   final int maxMinutes;
   final int maxWorks;
@@ -253,6 +237,7 @@ class EstimateQuote {
   final Map<DateTime, List<int>> suggested;
 }
 
+/// Принял ли клиент работу.
 enum AcceptanceState {
   /// Мастер закончил, клиент ещё не принял.
   waiting,
@@ -267,18 +252,12 @@ enum AcceptanceState {
 
 /// Приняли ли законченную работу. Мастер получает деньги после приёмки.
 class Acceptance {
-  const Acceptance({
-    required this.state,
-    this.acceptBy,
-    this.at,
-    this.isAuto = false,
-  });
+  const Acceptance({required this.state, this.acceptBy, this.isAuto = false});
 
   final AcceptanceState state;
 
   /// Когда примется само, если клиент промолчит. Проблема это останавливает.
   final DateTime? acceptBy;
-  final DateTime? at;
 
   /// Клиент промолчал, и работа принялась сама.
   final bool isAuto;

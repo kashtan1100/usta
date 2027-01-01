@@ -174,6 +174,7 @@ String _onlyDigits(String text) => text.replaceAll(RegExp(r'\D'), '');
 
 int? _parseAmount(String text) => int.tryParse(_onlyDigits(text));
 
+/// Ставит пробелы между тысячами, пока человек печатает.
 class _AmountFormatter extends TextInputFormatter {
   _AmountFormatter(this.format);
 
@@ -337,6 +338,7 @@ class AppPhoneField extends StatelessWidget {
   }
 }
 
+/// Расставляет пробелы в номере, пока человек печатает.
 class _PhoneFormatter extends TextInputFormatter {
   _PhoneFormatter(this.format);
 
@@ -498,6 +500,7 @@ class AppSearchButton extends StatelessWidget {
   }
 }
 
+/// Общий вид всех полей ввода.
 InputDecoration _decoration(
   BuildContext context, {
   String? hint,

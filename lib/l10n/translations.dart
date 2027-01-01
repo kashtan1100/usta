@@ -30,6 +30,7 @@ class Translations {
   String get formatLocale => '$locale';
   final Map<String, String> _messages = {};
 
+  /// Вложенные группы файла превращает в ключи через точку.
   void _flatten(Map<String, dynamic> json, String prefix) {
     json.forEach((key, value) {
       if (value is Map<String, dynamic>) {
@@ -49,6 +50,7 @@ class Translations {
   String word(String key, int count) =>
       _format(_pattern(key).replaceAll('#', ''), {'count': count}).trim();
 
+  /// Есть ли такой ключ.
   bool has(String key) => _messages.containsKey(key);
 
   String _pattern(String key) {
@@ -62,10 +64,12 @@ class Translations {
       : MessageFormat(pattern, locale: locale.languageCode).format(args);
 }
 
+/// Тексты в экранах: `context.t('master.call')`.
 extension TranslationsContext on BuildContext {
   Translations get t => Translations.of(this);
 }
 
+/// Загружает тексты языка, когда его выбрали.
 class _Delegate extends LocalizationsDelegate<Translations> {
   const _Delegate();
 

@@ -31,6 +31,7 @@ class PagedList<T> extends ChangeNotifier {
   ApiException? get error => _error;
   bool get hasMore => !_started || _next != null;
 
+  /// Загружает следующую страницу.
   Future<void> more() async {
     if (_loading || !hasMore) return;
     final request = ++_request;

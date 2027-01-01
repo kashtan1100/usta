@@ -21,6 +21,7 @@ import 'session.dart';
 /// иначе входящего не узнать. Показывает звонок `CallHost`.
 final calls = Calls();
 
+/// Звонок голосом: один на всё приложение, мой или ко мне.
 class Calls extends ChangeNotifier {
   /// По этому имени сервер отличает окна одного человека.
   static final _device = [
@@ -65,6 +66,8 @@ class Calls extends ChangeNotifier {
 
   /// Почему отказал сервер, для [CallResult.refused].
   ApiException? get error => _error;
+
+  /// Звоню я.
   bool get outgoing => _outgoing;
 
   /// Звонят мне, и я ещё не ответил.
@@ -91,6 +94,7 @@ class Calls extends ChangeNotifier {
   bool get microphone => _microphone;
   bool get speaker => _speaker;
 
+  /// Звонок идёт, хоть и без ответа.
   bool get _isLive => _peer != null && _state != CallState.ended;
 
   // Кнопки
@@ -122,6 +126,7 @@ class Calls extends ChangeNotifier {
     }
   }
 
+  /// Ответить на входящий.
   Future<void> accept() async {
     final id = _id;
     if (!isIncoming || id == null) return;
@@ -173,12 +178,14 @@ class Calls extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Убрать экран звонка. Разговор идёт дальше, сверху остаётся полоса.
   void minimize() {
     if (!_isLive || isIncoming || _minimized) return;
     _minimized = true;
     notifyListeners();
   }
 
+  /// Вернуть экран звонка.
   void restore() {
     if (!_minimized) return;
     _minimized = false;
@@ -187,6 +194,8 @@ class Calls extends ChangeNotifier {
 
   // Ход звонка
 
+  /// Готовит новый звонок и возвращает номер попытки: по нему видно, что ответ
+  /// опоздал.
   int _begin(ChatPeer peer, {required bool outgoing, bool inChat = false}) {
     _closeTimer?.cancel();
     _peer = peer;
@@ -208,6 +217,7 @@ class Calls extends ChangeNotifier {
     return ++_attempt;
   }
 
+  /// Просит микрофон. false: не дали или звонок уже другой.
   Future<bool> _openMicrophone(int attempt) async {
     final voice = _voice = createCallVoice()
       ..onSignal = (data) {
@@ -228,6 +238,7 @@ class Calls extends ChangeNotifier {
     return attempt == _attempt;
   }
 
+  /// Голос появился или пропал.
   void _onSound(bool connected) {
     _lostTimer?.cancel();
     if (connected) {
@@ -285,6 +296,7 @@ class Calls extends ChangeNotifier {
   bool _fits(CallInfo call) =>
       call.peer == _peer && (call.outgoing || call.state != CallState.ringing);
 
+  /// Соединяет голос двух устройств.
   Future<void> _connect(CallInfo call) async {
     try {
       await _voice?.connect(call.ice, outgoing: call.outgoing);
@@ -295,6 +307,7 @@ class Calls extends ChangeNotifier {
     }
   }
 
+  /// Ко мне звонят: показать экран и включить мелодию.
   void _show(CallInfo call) {
     _waiting = null;
     _begin(call.peer, outgoing: false);
@@ -340,6 +353,7 @@ class Calls extends ChangeNotifier {
     unawaited(chats.load());
   }
 
+  /// Говорит серверу, что звонок закончен.
   Future<void> _sendEnd(int id, {bool isLost = false}) async {
     try {
       await session.request('POST', '/calls/$id/end', {'lost': isLost});
@@ -375,6 +389,7 @@ class Calls extends ChangeNotifier {
     _disconnect();
   }
 
+  /// Вошли, вышли или сменили аккаунт: соединение нужно другое.
   void _onSession() {
     final owner = session.account?.id;
     if (owner == _owner) return;
@@ -384,6 +399,7 @@ class Calls extends ChangeNotifier {
     if (owner != null) _open();
   }
 
+  /// Закрывает соединение и больше не пробует.
   void _disconnect() {
     _retry?.cancel();
     final socket = _socket;
@@ -392,6 +408,7 @@ class Calls extends ChangeNotifier {
     unawaited(socket?.close());
   }
 
+  /// Соединяется с сервером, чтобы слышать входящие.
   void _open() {
     final token = session.token;
     if (!_attached || token == null) return;
@@ -408,6 +425,7 @@ class Calls extends ChangeNotifier {
     socket.send({'token': token, 'device': _device});
   }
 
+  /// Связь с сервером пропала: попробуем снова.
   void _onClosed(CallSocket socket) {
     _socket = null;
     _isReady = false;
@@ -439,6 +457,7 @@ class Calls extends ChangeNotifier {
     if (_isReady) _socket?.send(message);
   }
 
+  /// Сообщение сервера о звонке.
   void _receive(Json message) {
     final call = message['call'] as Json?;
     switch (message['type']) {

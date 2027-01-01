@@ -46,7 +46,7 @@ class HomeMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       for (final item in HomeMenuItem.values)
-        _MenuItem(
+        AppMenuItem(
           icon: item == current ? item.selectedIcon : item.icon,
           label: context.t('nav.${item.name}'),
           selected: item == current,
@@ -68,14 +68,14 @@ class HomeMenu extends StatelessWidget {
             ? SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg,
-                  vertical: 24,
+                  vertical: AppSpacing.xxl,
                 ),
-                child: Column(spacing: 28, children: items),
+                child: Column(spacing: AppSpacing.section, children: items),
               )
             : Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.md,
                 ),
                 child: Row(
                   children: [
@@ -91,60 +91,6 @@ class HomeMenu extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _maxTextScale,
       child: menu,
-    );
-  }
-}
-
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.count,
-    required this.onTap,
-  });
-
-  final AppIcons icon;
-  final String label;
-  final bool selected;
-  final int count;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected
-        ? context.colors.primary
-        : context.colors.textSecondary;
-    return Semantics(
-      selected: selected,
-      button: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AppIcon(icon, size: 26, color: color),
-                if (count > 0)
-                  Positioned(left: 14, top: -8, child: AppCountBadge(count)),
-              ],
-            ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.tiny.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

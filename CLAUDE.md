@@ -16,6 +16,7 @@
 - Цвета, шрифт и отступы только из UI kit: `context.colors`, `context.text`, `AppSpacing`, `AppRadius`. В экраны не вписывать.
 - Тем две, светлая и тёмная. `AppColors.light` и `AppColors.dark` в экранах не брать: цвет не сменится вместе с темой. Новый экран смотреть в обеих.
 - Сначала искать готовый виджет в `lib/ui_kit` (таблица в `lib/ui_kit/README.md`). Новый делать, только если подходящего нет. Общий класть в кит и показывать в витрине.
+- Другой экран открывать через `openScreen(context, экран)`.
 - Тексты только по ключам: `context.t('master.call')`. Сначала искать существующий ключ, новый добавлять, только если подходящего нет. Числа с формами слов: `t('common.works', {'count': n})`.
 - Языков четыре: русский, узбекский на новой латинице (Ö Ğ Ş Ç), узбекский на кириллице, английский. Новый ключ добавлять в `ru.json`, `uz.json` и `en.json`, потом `dart run tool/uz_cyrillic.dart`: он соберёт `uz_Cyrl.json`, руками его не менять.
 - Цены, рейтинг и сроки форматировать через `lib/l10n/formats.dart`.
@@ -35,6 +36,7 @@
 - Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`, за камеру и фото `test/fake_photos.dart`. Новый адрес добавлять и туда.
 - Одно время могут просить несколько клиентов, занимает его только принятая запись. Решать, свободно ли оно, только под `lockMaster` (`server/lib/moves.dart`).
 - Фото людей лежат в `server/files`, не в git. Правила показа фото клиента: «Фото и аватары» в `server/README.md`.
+- Запись на сервере: адреса в `bookings.dart`, новая заявка в `booking_create.dart`, каждое действие отдельным методом в `booking_actions.dart`, ответ приложению в `booking_view.dart`, сроки в `deadlines.dart`.
 - Какие кнопки показать у записи, говорит сервер (`server/lib/visits.dart`). Сроки и условия в экранах не повторять.
 
 ## Где что лежит
@@ -44,7 +46,7 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами, `reliability_labels.dart`: уровень и последствия отказа
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах), `avatars/`: готовые аватары, имена должны совпадать с `server/lib/avatars.dart`
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -66,10 +68,13 @@
 - `photos.dart`: камера и галерея устройства, загруженное фото, `camera.dart`: своя камера для компьютера
 - `test_data.dart`: тестовые мастера для тестов
 
+`lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода.
+
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
+- `booking_form.dart`: форма о записи в панели снизу: отправка, ошибка, закрытие. Новую такую форму делать через неё
 - `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
@@ -83,7 +88,7 @@
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, зона на ней `AppMapZone` и `AppZoneMap`, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
 - `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы, `language_chooser.dart`: выбор языка
 - `welcome_page.dart`: первые вопросы приложения, язык и роль
-- `cover_scroll_view.dart`: прокрутка страницы с фото вверху, `photo_tiles.dart`: фото в формах, `photo_picker.dart`: заглушка выбора фото
+- `photo_cover.dart`: кнопки поверх фото вверху страницы, `photo_tiles.dart`: фото в формах, `photo_picker.dart`: заглушка выбора фото
 
 ## После работы
 

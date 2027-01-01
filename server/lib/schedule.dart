@@ -14,6 +14,8 @@ import 'reliability.dart';
 
 /// Окна записи: час начала, каждое по три часа.
 const windowHours = [9, 12, 15, 18];
+
+/// Одно окно записи.
 const windowLength = Duration(hours: 3);
 
 /// В Узбекистане часы не переводят, поэтому сдвиг всегда один.
@@ -47,6 +49,7 @@ DateTime parseDay(Object? value) {
 class Settings {
   Settings(this._values);
 
+  /// Читает все настройки из таблицы `settings`.
   static Future<Settings> load(Session db) async => Settings({
     for (final row in await db.rows('SELECT key, value FROM settings'))
       row['key'] as String: row['value'] as int,
@@ -54,11 +57,16 @@ class Settings {
 
   final Map<String, int> _values;
 
+  /// Настройка по имени. Она обязана быть в базе.
   int operator [](String key) => _values[key]!;
 
+  /// Сколько у мастера времени на ответ.
   Duration get respond => Duration(minutes: this['respond_minutes']);
+
+  /// За сколько до начала окна записаться уже нельзя.
   Duration get lead => Duration(minutes: this['lead_minutes']);
 
+  /// Последний день, на который можно записаться.
   DateTime lastDay(DateTime now) =>
       dayOf(now).add(Duration(days: this['days_ahead']));
 
@@ -119,6 +127,7 @@ class MasterTime {
       if (busy.booking != booking) busy,
   ]);
 
+  /// Читает время сразу нескольких мастеров.
   static Future<Map<int, MasterTime>> loadAll(
     Session db,
     Iterable<int> masters,
@@ -164,9 +173,11 @@ class MasterTime {
     };
   }
 
+  /// Читает время одного мастера.
   static Future<MasterTime> load(Session db, int master, DateTime now) async =>
       (await loadAll(db, [master], now))[master]!;
 
+  /// По расписанию в это время мастер работает.
   bool works(DateTime day, int hour) =>
       (_hours?.contains((day.weekday, hour)) ?? true) &&
       !_off.contains(dayText(day));
@@ -191,6 +202,7 @@ class MasterTime {
   bool isHeld(TimeRange time) =>
       _busy.any((busy) => busy.held && _overlap(busy.start, busy.end, time));
 
+  /// Занято принятой записью или за это время сейчас платят.
   bool isBusy(TimeRange time) => isTaken(time) || isHeld(time);
 
   static bool _overlap(DateTime start, DateTime end, TimeRange time) =>
@@ -396,6 +408,7 @@ Set<(int, int)> _readHours(Object? value) {
   return hours;
 }
 
+/// Расписание для экрана мастера.
 Future<Row> _loadSchedule(Session db, int master, DateTime now) async {
   final settings = await Settings.load(db);
   final from = dayText(dayOf(now));

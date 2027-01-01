@@ -47,6 +47,7 @@ class ApiException implements Exception {
   String toString() => 'ApiException($code)';
 }
 
+/// Запросы к серверу. Отказ и обрыв связи бросают [ApiException].
 class Api {
   Api({http.Client? client, String? url})
     : _client = client ?? http.Client(),
@@ -94,6 +95,7 @@ class Api {
     return _send(request, const Duration(seconds: 90));
   }
 
+  /// Отправляет и разбирает ответ.
   Future<dynamic> _send(http.Request request, Duration timeout) async {
     final http.Response response;
     try {

@@ -33,5 +33,6 @@ Future<bool> openDialer(String digits) async {
   }
 }
 
+/// Маршрут в браузере, если приложения с картой нет.
 Uri _webRoute(String place) =>
     Uri.https('www.openstreetmap.org', '/directions', {'to': place});

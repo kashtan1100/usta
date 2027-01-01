@@ -6,6 +6,7 @@ import '../foundation/app_sizes.dart';
 import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
+/// Вид кнопки с иконкой.
 enum AppIconButtonKind {
   /// Цвет карточки: шапка экрана, поверх фото.
   surface,

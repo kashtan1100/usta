@@ -173,6 +173,7 @@ Json pointToJson(LatLng? point) => {
   'lng': point?.longitude,
 };
 
+/// Точка или null, если её нет.
 LatLng? _point(dynamic json) => json == null || json['lat'] == null
     ? null
     : LatLng((json['lat'] as num).toDouble(), (json['lng'] as num).toDouble());
@@ -195,6 +196,7 @@ List<Booking> bookingsFromJson(dynamic json) => [
     if (_status(item) != null) bookingFromJson(item as Json),
 ];
 
+/// null: состояние незнакомое, сервер новее приложения.
 BookingStatus? _status(dynamic json) => json['status'] == 'no_show'
     ? BookingStatus.noShow
     : BookingStatus.values.asNameMap()[json['status']];
@@ -247,10 +249,7 @@ Booking bookingFromJson(Json json) {
     reviewBy: _time(json['reviewBy']),
     dispute: dispute == null
         ? null
-        : Dispute(
-            reason: dispute['reason'] as String,
-            masterWon: _masterWon(dispute['winner']),
-          ),
+        : Dispute(masterWon: _masterWon(dispute['winner'])),
     review: review == null ? null : reviewFromJson(review, isMine: !toMe),
     travel: travel == null ? null : _travel(travel),
     bill: bill == null ? null : _bill(bill),
@@ -289,7 +288,6 @@ Booking bookingFromJson(Json json) {
     ],
     wantedAt: _time(json['wantedAt']),
     movedFrom: _time(json['movedFrom']),
-    shiftUntil: _time(json['shiftUntil']),
     move: json['move'] == null
         ? null
         : _move(json['move'] as Json, masterTurn: json['turn'] == 'master'),
@@ -305,7 +303,6 @@ Move _move(Json json, {required bool masterTurn}) => Move(
   reason: MoveReason.values.asNameMap()[json['reason']] ?? MoveReason.taken,
   silent: json['silent'] as bool,
   masterTurn: masterTurn,
-  roundsLeft: json['roundsLeft'] as int? ?? 0,
   options: [
     for (final option in json['options'] as List? ?? const [])
       MoveOption(
@@ -371,7 +368,6 @@ Estimates _estimates(Json json) {
       _ => null,
     },
     versionsLeft: json['versionsLeft'] as int,
-    extrasLeft: json['extrasLeft'] as int,
     agreed: agreed == null
         ? null
         : AgreedWork(
@@ -379,7 +375,6 @@ Estimates _estimates(Json json) {
             materials: agreed['materials'] as int,
             total: agreed['total'] as int,
             minutes: agreed['minutes'] as int,
-            times: _times(agreed['times']),
           ),
     isUnfinished: json['unfinished'] as bool,
     stopsAt: _time(json['stopsAt']),
@@ -387,10 +382,6 @@ Estimates _estimates(Json json) {
         ? null
         : EstimateLimits(
             hourPrice: limits['hourPrice'] as int?,
-            minHourPrice: limits['minHourPrice'] as int,
-            maxHourPrice: limits['maxHourPrice'] as int,
-            minTotal: limits['minTotal'] as int,
-            maxTotal: limits['maxTotal'] as int,
             stepMinutes: limits['stepMinutes'] as int,
             maxMinutes: limits['maxMinutes'] as int,
             maxWorks: limits['maxWorks'] as int,
@@ -419,7 +410,6 @@ Estimate? _estimate(Json? json) {
           answerBy: _time(json['answerBy']),
           answer: json['answer'] as String? ?? '',
           isTimeOk: json['timeOk'] as bool?,
-          suggested: _windows(json['suggested']),
           times: _times(json['times']),
           payment: _payment(json['payment'] as Json?),
           fee: json['fee'] as int?,
@@ -434,7 +424,6 @@ Acceptance? _acceptance(Json? json) {
       : Acceptance(
           state: state,
           acceptBy: _time(json['acceptBy']),
-          at: _time(json['at']),
           isAuto: json['by'] == 'auto',
         );
 }
@@ -484,7 +473,6 @@ Payment? _payment(Json? json) {
           isTest: json['isTest'] as bool,
           fee: json['fee'] as int?,
           payout: json['payout'] as int?,
-          paidAt: _time(json['paidAt']),
           refundUntil: _time(json['refundUntil']),
           refundAt: _time(json['refundAt']),
         );
@@ -492,27 +480,17 @@ Payment? _payment(Json? json) {
 
 Bill _bill(Json json) {
   final problem = json['problem'] as Json?;
-  final offers = [
-    for (final offer in json['offers'] as List)
-      BillOffer(
-        byMaster: offer['side'] == 'master',
-        price: offer['price'] as int,
-        accepted: offer['accepted'] as bool,
-        at: _time(offer['at'])!,
-      ),
-  ];
+  final offer = (json['offers'] as List).lastOrNull;
   return Bill(
     price: json['price'] as int?,
     materials: json['materials'] as int? ?? 0,
     accepted: json['accepted'] as bool,
-    byMaster: offers.lastOrNull?.byMaster,
+    byMaster: offer == null ? null : offer['side'] == 'master',
     masterTurn: switch (json['turn']) {
       'master' => true,
       'client' => false,
       _ => null,
     },
-    offers: offers,
-    offersLeft: json['offersLeft'] as int,
     minPrice: json['minPrice'] as int?,
     maxPrice: json['maxPrice'] as int?,
     openUntil: _time(json['openUntil']),
@@ -575,7 +553,6 @@ Reliability reliabilityFromJson(Json json) {
             counted: item['counted'] as bool,
             sameClient: item['reason'] == 'sameClient',
             at: _time(item['at'])!,
-            starts: _time(item['startsAt'])!,
             clientName: item['clientName'] as String,
             task: item['task'] as String,
           ),
@@ -608,7 +585,6 @@ EarningItem earningItemFromJson(Json json) => EarningItem(
   bookingId: json['bookingId'] as int,
   starts: _time(json['startsAt'])!,
   clientName: json['clientName'] as String,
-  task: json['task'] as String,
   travel: _payment(json['travel'] as Json?),
   work: _payment(json['work'] as Json?),
   wait: EarningWait.values.asNameMap()[json['waiting']?['reason']],
@@ -632,11 +608,12 @@ RatingEvent ratingEventFromJson(Json json) => RatingEvent(
   disputed: json['disputed'] as bool,
   masterWon: _masterWon(json['winner']),
   delta: (json['delta'] as num?)?.toDouble(),
-  multiplier: (json['multiplier'] as num?)?.toDouble(),
 );
 
+/// null, пока не решено.
 bool? _masterWon(dynamic winner) => winner == null ? null : winner == 'master';
 
+/// Время с сервера или null.
 DateTime? _time(dynamic text) =>
     text == null ? null : DateTime.parse(text as String);
 

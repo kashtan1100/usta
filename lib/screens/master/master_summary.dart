@@ -98,10 +98,9 @@ class MasterSummary extends StatelessWidget {
                 label: t('master.message'),
                 onPressed: isOwn
                     ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ChatScreen(ChatPeer.master(master)),
-                        ),
+                    : () => openScreen(
+                        context,
+                        ChatScreen(ChatPeer.master(master)),
                       ),
               ),
             ),

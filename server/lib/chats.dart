@@ -83,6 +83,7 @@ class ChatPair {
 
   static const where = 'client_id = @client AND master_id = @master';
 
+  /// Кто клиент и кто мастер, для запросов.
   Map<String, Object?> get values => side == 'client'
       ? {'client': user, 'master': other}
       : {'client': other, 'master': user};
@@ -132,6 +133,7 @@ const _select =
       THEN c.client_read ELSE c.master_read END AS read) s
 ''';
 
+/// Список переписок, сначала с новыми сообщениями.
 Future<Row> _loadChats(Session db, int user, int limit) async {
   final items = <Row>[];
   final more = <String, bool>{};
@@ -156,11 +158,13 @@ Future<Row> _loadChats(Session db, int user, int limit) async {
   return {'items': items, 'more': more, 'unread': unread};
 }
 
+/// Одна переписка без сообщений. null, если её ещё нет.
 Future<Row?> _loadChat(Session db, ChatPair pair) => db.row(
   '$_select WHERE c.client_id = @client AND c.master_id = @master',
   {...pair.values, 'user': pair.user},
 );
 
+/// Сообщения одной переписки, страницей.
 Future<Row> _loadMessages(
   Session db,
   ChatPair pair, {
@@ -304,6 +308,7 @@ Future<void> addCallMessage(
   );
 }
 
+/// Не слишком ли часто человек пишет.
 Future<void> _checkMessages(Session db, int user, DateTime now) async {
   final settings = await Settings.load(db);
   final sent = await db.row(

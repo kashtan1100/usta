@@ -150,11 +150,8 @@ class _ChatViewState extends State<ChatView> {
           padding: const EdgeInsets.all(AppSpacing.md),
           onTap: master == null
               ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => WorkScreen(master: master, work: work),
-                  ),
-                ),
+              : () =>
+                    openScreen(context, WorkScreen(master: master, work: work)),
           child: WorkRow(
             work: work,
             caption: t(toMe ? 'chat.aboutMyWork' : 'chat.aboutWork'),

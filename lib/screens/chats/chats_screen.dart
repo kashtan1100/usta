@@ -44,8 +44,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
       setState(() => _selected = peer);
       return;
     }
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => ChatScreen(peer)));
+    openScreen(context, ChatScreen(peer));
   }
 
   @override

@@ -61,6 +61,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
   /// Сам перевёл карту в другой город: первый круг нужен там.
   bool _isCityPicked = false;
 
+  /// Есть несохранённые правки.
   bool get _isDirty => _saved != null && _zone != _saved;
 
   @override
@@ -113,6 +114,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
     if (isDone && widget.isOffer) Navigator.of(context).pop();
   }
 
+  /// Уходят с несохранённым: спросить.
   Future<void> _askToLeave() async {
     final t = context.t;
     final leave = await showAppConfirm(
@@ -146,6 +148,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
   void _move(LatLng point) =>
       _change((circle) => circle.copyWith(center: zoneCenter(point)));
 
+  /// Сдвигает круг стрелками клавиатуры.
   void _nudge(int east, int north) => _change(
     (circle) => circle.copyWith(
       center: zoneCenter(
@@ -203,6 +206,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
     _show();
   }
 
+  /// Где поставить новый круг, чтобы он не лёг на другой.
   LatLng _freePlace(double km) {
     bool isFree(LatLng point) => _zone.circles.every(
       (circle) =>
@@ -230,11 +234,9 @@ class _ZoneScreenState extends State<ZoneScreen> {
   }
 
   Future<void> _pickPlace() async {
-    final picked = await Navigator.of(context).push(
-      MaterialPageRoute<LatLng>(
-        builder: (_) =>
-            PointScreen(initial: _zone.circles[_selected].center, zoom: 12),
-      ),
+    final picked = await openScreen<LatLng>(
+      context,
+      PointScreen(initial: _zone.circles[_selected].center, zoom: 12),
     );
     if (picked == null || !mounted) return;
     _move(picked);
@@ -431,6 +433,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
     );
   }
 
+  /// Под картой: подсказка или управление кругами.
   Widget _panel() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.lg,
@@ -460,6 +463,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
     ];
   }
 
+  /// Управление выбранным кругом и общие настройки зоны.
   List<Widget> _controls() {
     final t = context.t;
     final circles = _zone.circles;

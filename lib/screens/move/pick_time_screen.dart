@@ -141,11 +141,7 @@ class _PickTimeScreenState extends State<PickTimeScreen> {
               _loader,
               onFindMaster: _toMe
                   ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SearchScreen(),
-                      ),
-                    ),
+                  : () => openScreen(context, const SearchScreen()),
             )
           else ...[
             AppField(

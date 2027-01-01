@@ -108,7 +108,7 @@ class _PlaceButton extends StatelessWidget {
           backgroundColor: context.colors.brandButton,
           foregroundColor: context.colors.onBrand,
           minimumSize: const Size(0, AppSizes.touch),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.card),
           shape: const StadiumBorder(),
           textStyle: context.text.label.copyWith(fontWeight: FontWeight.w500),
         ),

@@ -41,8 +41,7 @@ class WorkRow extends StatelessWidget {
           ],
         ),
       ),
-      if (arrow)
-        AppIcon(AppIcons.next, size: 20, color: context.colors.textSecondary),
+      if (arrow) const AppNextArrow(),
     ],
   );
 }

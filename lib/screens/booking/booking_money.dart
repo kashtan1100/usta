@@ -17,6 +17,7 @@ class BookingMoney extends StatelessWidget {
 
   final Booking booking;
 
+  /// Показывать нечего.
   static bool isEmpty(Booking booking) =>
       booking.bill == null ||
       // Закончили и заплатить уже нельзя: об этом тоже нужно сказать.

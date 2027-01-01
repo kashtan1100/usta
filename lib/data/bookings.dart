@@ -44,6 +44,7 @@ class Bookings extends ChangeNotifier {
   /// Сколько заявок ждут моего ответа, с обеих сторон.
   int get newCount => countNew(toMe: true) + countNew(toMe: false);
 
+  /// Сколько заявок ждут моего ответа с одной стороны.
   int countNew({required bool toMe}) => (list ?? const [])
       .where(
         (booking) =>
@@ -58,6 +59,7 @@ class Bookings extends ChangeNotifier {
   /// могут нарисовать заново, пока ждём ответа, и нажать ещё раз.
   BookingAction? sending(int id) => _sending[id];
 
+  /// Запись из [list]. null, если её там нет: тогда [find].
   Booking? byId(int id) {
     for (final booking in list ?? const <Booking>[]) {
       if (booking.id == id) return booking;
@@ -65,6 +67,7 @@ class Bookings extends ChangeNotifier {
     return null;
   }
 
+  /// Обновляет список. Не вышло: прежний остаётся, причина в [error].
   Future<void> load() async {
     final owner = session.account?.id;
     if (owner == null) return;
@@ -205,6 +208,7 @@ class Bookings extends ChangeNotifier {
         'price': ?booking.clientPrice,
       });
 
+  /// Дни и окна для запроса.
   static List<Json> _windowsJson(Iterable<(DateTime, int)> windows) => [
     for (final (day, hour) in windows) {'day': dayText(day), 'hour': hour},
   ];
@@ -292,14 +296,8 @@ class Bookings extends ChangeNotifier {
   });
 
   /// Отказ от сметы закрывает запись, от дополнения: нет, работа идёт дальше.
-  Future<Booking> declineEstimate(
-    Booking booking,
-    Estimate estimate, [
-    String comment = '',
-  ]) => _act(booking, BookingAction.estimateDecline, {
-    'estimateId': estimate.id,
-    'comment': comment,
-  });
+  Future<Booking> declineEstimate(Booking booking, Estimate estimate) =>
+      _act(booking, BookingAction.estimateDecline, {'estimateId': estimate.id});
 
   /// Клиент принимает работу, деньги уходят мастеру.
   Future<Booking> acceptWork(Booking booking) =>

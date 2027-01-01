@@ -21,6 +21,7 @@ enum LocationProblem {
   String get textKey => 'location.$name';
 }
 
+/// Место определить не вышло. Почему: [problem].
 class LocationException implements Exception {
   const LocationException(this.problem);
 
@@ -68,6 +69,7 @@ Future<FoundLocation> _find() async {
   }
 }
 
+/// Дольше не ждём: спутники в доме могут не найтись.
 const _timeLimit = Duration(seconds: 15);
 
 Future<Position> _position() async {

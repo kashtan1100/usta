@@ -103,6 +103,7 @@ class AppZoneMap extends StatelessWidget {
   );
 }
 
+/// Ручки выбранного круга: подвинуть и растянуть.
 class _Handles extends StatefulWidget {
   const _Handles(this.map);
 

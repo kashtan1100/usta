@@ -30,6 +30,7 @@ enum AppLanguage {
 /// не относится: выход его не сбрасывает.
 final language = Language();
 
+/// Язык приложения.
 class Language extends ChangeNotifier {
   static const _key = 'language';
 
@@ -39,6 +40,8 @@ class Language extends ChangeNotifier {
   /// Показать выбор языка перед выбором роли: первый запуск или вернулись
   /// назад, чтобы его сменить.
   bool _asking = false;
+
+  /// Язык ещё не выбирали: сначала спросим.
   bool get asking => _asking;
 
   /// Вспоминает выбор. Звать один раз до первого экрана. [isNew]: человек
@@ -51,6 +54,7 @@ class Language extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Меняет язык сразу и запоминает на устройстве.
   Future<void> choose(AppLanguage value) async {
     if (value != _current) {
       _current = value;

@@ -65,7 +65,6 @@ class EarningItem {
     required this.bookingId,
     required this.starts,
     required this.clientName,
-    required this.task,
     this.travel,
     this.work,
     this.wait,
@@ -77,7 +76,6 @@ class EarningItem {
 
   /// Может быть пустым.
   final String clientName;
-  final String task;
   final Payment? travel;
 
   /// За работу со всеми дополнениями.

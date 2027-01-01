@@ -214,6 +214,7 @@ void addZoneRoutes(Router router, Pool<void> db, Payments payments) {
   });
 }
 
+/// Круги из запроса, проверенные.
 List<Zone> _readZones(Object? value, Settings settings) {
   if (value is! List) throw ApiError.badRequest;
   if (value.length > settings['zones_max']) {
@@ -248,6 +249,7 @@ double _km(Object? value, int min, int max) {
   return (value * 10).round() / 10;
 }
 
+/// Зона мастера и пределы для экрана «Куда выезжаю».
 Future<Row> _loadMine(Session db, int master) async {
   final (:zones, :nearKm, :onlyZone) = await loadZones(db, master);
   final settings = await Settings.load(db);

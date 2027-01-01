@@ -22,6 +22,7 @@ class Config {
 
   final Map<String, String> _values;
 
+  /// Настройка или null, если её нет или она пустая.
   String? _optional(String key) {
     final value = _values[key]?.trim();
     return value == null || value.isEmpty ? null : value;
@@ -70,6 +71,7 @@ class Config {
   /// Общий с TURN секрет (`static-auth-secret` в coturn).
   String? get turnSecret => _optional('TURN_SECRET');
 
+  /// Настройка из нескольких значений через запятую.
   List<String> _list(String key) => [
     for (final item in (_optional(key) ?? '').split(','))
       if (item.trim().isNotEmpty) item.trim(),

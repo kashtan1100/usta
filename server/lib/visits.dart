@@ -6,7 +6,7 @@ import 'travel.dart';
 import 'work_pay.dart';
 
 /// Правила записи: кто, что и когда может с ней сделать. Здесь только
-/// решения, базу меняет `bookings.dart`.
+/// решения, базу меняет `booking_actions.dart`.
 
 const sides = {'client', 'master'};
 
@@ -136,7 +136,7 @@ class Visit {
     return left < 0 ? 0 : left;
   }
 
-  /// Варианты мастера. Свободен ли каждый ещё, добавляет `bookings.dart`.
+  /// Варианты мастера. Свободен ли каждый ещё, добавляет `booking_times.dart`.
   late final options = (row['move_options'] as List? ?? const []).cast<Row>();
 
   /// Когда ещё клиенту удобно. Свободно ли, отмечает `markSpares`.
@@ -215,7 +215,7 @@ class Visit {
       deal.isCharging || status == 'accepted' && (deal.agreed ?? 0) > 0,
     BookingAction.decline => status == 'declined',
     BookingAction.cancel => status == 'cancelled',
-    // Повтор здесь это только те же время и варианты: смотрит `bookings.dart`.
+    // Повтор здесь это только те же время и варианты: смотрит `booking_actions.dart`.
     BookingAction.propose ||
     BookingAction.take ||
     BookingAction.choose ||
@@ -226,12 +226,12 @@ class Visit {
     BookingAction.noShow => status == 'no_show',
     BookingAction.dispute => hasDispute,
     // Свою цену мастер может исправить: повтор это только та же сумма,
-    // её проверяет `bookings.dart`.
+    // её проверяет `booking_actions.dart`.
     BookingAction.workOffer => false,
     BookingAction.workAccept => bill.isTaken || bill.isAccepted,
     BookingAction.workPay ||
     BookingAction.workOwn => bill.isCharging || bill.isPaid,
-    // Повтор здесь это та же версия: смотрит `bookings.dart`.
+    // Повтор здесь это та же версия: смотрит `booking_actions.dart`.
     BookingAction.estimate ||
     BookingAction.extra ||
     BookingAction.estimateAccept ||

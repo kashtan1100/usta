@@ -111,6 +111,7 @@ class _EstimateScreenState extends State<EstimateScreen> {
       if (work.text.trim().isNotEmpty) work.text.trim(),
   ];
 
+  /// Что заполнено сейчас.
   EstimateForm get _form => EstimateForm(
     isHourly: _isHourly,
     minutes: _minutes,
@@ -139,6 +140,7 @@ class _EstimateScreenState extends State<EstimateScreen> {
     _timer = Timer(const Duration(milliseconds: 350), _count);
   }
 
+  /// Просит сервер посчитать сумму и проверить время.
   Future<void> _count() async {
     final request = ++_request;
     if (!_canCount) {
@@ -166,12 +168,11 @@ class _EstimateScreenState extends State<EstimateScreen> {
   }
 
   Future<void> _pickTimes() async {
-    final picked = await Navigator.of(context).push(
-      MaterialPageRoute<Map<DateTime, List<int>>>(
-        builder: (_) => EstimateTimesScreen(
-          widget.booking,
-          initial: _times ?? _quote?.suggested ?? const {},
-        ),
+    final picked = await openScreen<Map<DateTime, List<int>>>(
+      context,
+      EstimateTimesScreen(
+        widget.booking,
+        initial: _times ?? _quote?.suggested ?? const {},
       ),
     );
     if (picked == null || !mounted) return;

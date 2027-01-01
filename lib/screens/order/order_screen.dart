@@ -113,6 +113,7 @@ class _OrderScreenState extends State<OrderScreen> {
     super.dispose();
   }
 
+  /// Спрашивает, доедет ли мастер и сколько это стоит.
   Future<void> _loadTravel() async {
     final request = ++_travelRequest;
     TravelQuote? travel;
@@ -157,13 +158,12 @@ class _OrderScreenState extends State<OrderScreen> {
 
   Future<void> _pickSpares(DateTime day, int hour) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await Navigator.of(context).push(
-      MaterialPageRoute<List<(DateTime, int)>>(
-        builder: (_) => SpareTimesScreen(
-          load: () => loadFreeSlots(widget.master.id),
-          main: (day, hour),
-          initial: _spares,
-        ),
+    final picked = await openScreen<List<(DateTime, int)>>(
+      context,
+      SpareTimesScreen(
+        load: () => loadFreeSlots(widget.master.id),
+        main: (day, hour),
+        initial: _spares,
       ),
     );
     if (picked != null && mounted) setState(() => _pickedSpares = picked);
@@ -182,10 +182,12 @@ class _OrderScreenState extends State<OrderScreen> {
       ? 'error.zoneNeedsPoint'
       : null;
 
+  /// Имени ещё не знаем: мастеру надо знать, кто зовёт.
   bool get _asksName => session.account?.name.trim().isEmpty ?? true;
   String? get _nameError =>
       _asksName && _name.text.trim().isEmpty ? 'profile.nameError' : null;
 
+  /// Ошибку показываем только после попытки отправить.
   String? _shown(String? error) =>
       _showErrors && error != null ? context.t(error) : null;
 
@@ -213,9 +215,7 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<void> _markPlace() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final place = _place!;
-    final saved = await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<Place>(builder: (_) => PlaceScreen(place: place)));
+    final saved = await openScreen<Place>(context, PlaceScreen(place: place));
     if (mounted) _setPlace(saved ?? places.fresh(place) ?? places.current);
   }
 
@@ -296,9 +296,7 @@ class _OrderScreenState extends State<OrderScreen> {
     try {
       final booking = await bookings.find(bookingId);
       if (!mounted) return;
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+      await openScreen(context, BookingScreen(booking));
       if (mounted) unawaited(_loader.load());
     } on ApiException catch (error) {
       if (mounted) showAppMessage(context, t.error(error));
@@ -462,11 +460,10 @@ class _OrderScreenState extends State<OrderScreen> {
     );
   }
 
-  void _findMaster() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => SearchScreen(
-        filters: SearchFilters(trade: widget.master.trades.firstOrNull),
-      ),
+  void _findMaster() => openScreen(
+    context,
+    SearchScreen(
+      filters: SearchFilters(trade: widget.master.trades.firstOrNull),
     ),
   );
 

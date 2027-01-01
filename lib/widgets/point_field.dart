@@ -29,8 +29,9 @@ class PointField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await Navigator.of(context).push(
-      MaterialPageRoute<LatLng>(builder: (_) => PointScreen(initial: point)),
+    final picked = await openScreen<LatLng>(
+      context,
+      PointScreen(initial: point),
     );
     if (picked != null && context.mounted) onChanged(picked);
   }
@@ -59,17 +60,13 @@ class PointField extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(AppSpacing.card),
               child: AppListRow(
                 leading: AppIcon(AppIcons.pin, color: context.colors.primary),
                 title: t(point == null ? 'place.noPoint' : 'place.changePoint'),
                 subtitle: hint,
                 trailing: point == null
-                    ? AppIcon(
-                        AppIcons.next,
-                        size: 20,
-                        color: context.colors.textSecondary,
-                      )
+                    ? const AppNextArrow()
                     : AppIconButton(
                         icon: AppIcons.close,
                         kind: AppIconButtonKind.muted,

@@ -27,6 +27,7 @@ class AvatarField extends StatefulWidget {
   State<AvatarField> createState() => _AvatarFieldState();
 }
 
+/// Что человек выбрал в панели.
 enum _Choice { shoot, pick, remove }
 
 class _AvatarFieldState extends State<AvatarField> {
@@ -57,11 +58,7 @@ class _AvatarFieldState extends State<AvatarField> {
       case _Choice.shoot:
         await _take(
           photoSource.usesOwnCamera
-              ? () => Navigator.of(context).push(
-                  MaterialPageRoute<Uint8List>(
-                    builder: (_) => const CameraScreen(),
-                  ),
-                )
+              ? () => openScreen<Uint8List>(context, const CameraScreen())
               : photoSource.shoot,
         );
       case _Choice.pick:
@@ -95,10 +92,9 @@ class _AvatarFieldState extends State<AvatarField> {
     try {
       final photo = await decodePhoto(bytes);
       if (!mounted) return photo.dispose();
-      final saved = await Navigator.of(context).push(
-        MaterialPageRoute<bool>(
-          builder: (_) => CropScreen(photo: photo, onSave: session.setPhoto),
-        ),
+      final saved = await openScreen<bool>(
+        context,
+        CropScreen(photo: photo, onSave: session.setPhoto),
       );
       if (saved == true && mounted) {
         showAppMessage(context, context.t('avatar.saved'));

@@ -103,11 +103,7 @@ class _AccountScreenState extends State<AccountScreen> {
       bottom: isMaster
           ? AppButton(
               label: t('masterForm.title'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MasterFormScreen(),
-                ),
-              ),
+              onPressed: () => openScreen(context, const MasterFormScreen()),
             )
           : AppButton(
               label: t('common.save'),

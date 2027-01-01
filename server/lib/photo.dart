@@ -40,6 +40,7 @@ Map<String, Uint8List> preparePhoto(Uint8List bytes, PhotoKind kind) {
   };
 }
 
+/// Открывает JPEG, PNG или WebP. null: это не фото или оно слишком большое.
 Image? _decode(Uint8List bytes, PhotoKind kind) {
   final Decoder decoder;
   if (JpegDecoder().isValidFile(bytes)) {
@@ -70,6 +71,7 @@ Image? _decode(Uint8List bytes, PhotoKind kind) {
   ).decode(bytes);
 }
 
+/// Поворачивает как надо, уменьшает и сохраняет заново в JPEG.
 Uint8List _encode(Image source, PhotoKind kind, int size) {
   // Телефон кладёт фото на бок и пишет в EXIF, как его повернуть.
   var image = bakeOrientation(source);

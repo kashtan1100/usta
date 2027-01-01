@@ -22,9 +22,7 @@ class ReliabilityCard extends StatelessWidget {
         final t = context.t;
         final value = reliability.value;
         return AppCard(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ReliabilityScreen()),
-          ),
+          onTap: () => openScreen(context, const ReliabilityScreen()),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpacing.sm,
@@ -38,11 +36,7 @@ class ReliabilityCard extends StatelessWidget {
                 subtitle: value == null
                     ? t('reliability.hint')
                     : t.reliabilitySummary(value),
-                trailing: AppIcon(
-                  AppIcons.next,
-                  size: 20,
-                  color: context.colors.textSecondary,
-                ),
+                trailing: const AppNextArrow(),
               ),
               if (value != null)
                 AppStatusLabel(

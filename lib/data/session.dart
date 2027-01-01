@@ -22,6 +22,7 @@ import 'json.dart';
 /// [ApiException].
 final session = Session();
 
+/// Кто вошёл: аккаунт, роль, анкета и работы мастера.
 class Session extends ChangeNotifier {
   static const _roleKey = 'role';
   static const _tokenKey = 'token';
@@ -110,6 +111,7 @@ class Session extends ChangeNotifier {
   Future<void> link(LoginAttempt login, String code) =>
       _send('POST', '/auth/link', {'loginId': login.id, 'code': code});
 
+  /// Меняет, кем человек пользуется приложением.
   Future<void> setRole(UserRole role) async {
     if (role == _role) return;
     if (isSignedIn) {
@@ -146,6 +148,7 @@ class Session extends ChangeNotifier {
     unawaited(catalog.load());
   }
 
+  /// Добавляет работу в коллекцию мастера.
   Future<void> publishWork(Work work) async {
     await _send('POST', '/me/works', workToJson(work));
     unawaited(catalog.load());
@@ -205,6 +208,7 @@ class Session extends ChangeNotifier {
     await _save(account: json);
   }
 
+  /// Забывает вошедшего на этом устройстве.
   Future<void> _forget() async {
     // Ответы на старые запросы больше не нужны.
     _applied = ++_request;

@@ -71,21 +71,11 @@ class _DeclineForm extends StatelessWidget {
             children: [
               Text(t('reliability.instead'), style: context.text.name),
               for (final way in ways)
-                AppCard(
+                AppLinkCard(
+                  icon: way.icon,
+                  title: t(way.title),
+                  hint: t(way.hint),
                   onTap: () => answer(way.answer),
-                  child: AppListRow(
-                    leading: AppIcon(
-                      way.icon,
-                      color: context.colors.textSecondary,
-                    ),
-                    title: t(way.title),
-                    subtitle: t(way.hint),
-                    trailing: AppIcon(
-                      AppIcons.next,
-                      size: 20,
-                      color: context.colors.textSecondary,
-                    ),
-                  ),
                 ),
             ],
           ),

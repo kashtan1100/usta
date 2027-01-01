@@ -11,6 +11,7 @@ enum ReviewTag {
   String get labelKey => 'review.$name';
 }
 
+/// Отзыв клиента.
 class Review {
   const Review({
     required this.author,

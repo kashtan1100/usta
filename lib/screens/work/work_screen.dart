@@ -9,7 +9,6 @@ import '../../models/master.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
-import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
 import '../../widgets/request_button.dart';
 import '../../widgets/work_card.dart';
@@ -84,7 +83,7 @@ class _WorkScreenState extends State<WorkScreen> {
       screen.width * 360 / 390,
       max(200.0, screen.height * 0.45),
     );
-    return CoverScrollView(
+    return AppCoverScroll(
       coverHeight: photoHeight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,7 +101,7 @@ class _WorkScreenState extends State<WorkScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
             child: AppContent(
               child: Column(
                 spacing: AppSpacing.section,
@@ -127,7 +126,7 @@ class _WorkScreenState extends State<WorkScreen> {
       520.0,
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
       child: AppContent(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,6 +222,7 @@ class _WorkSummary extends StatelessWidget {
   }
 }
 
+/// Что сделано, списком.
 class _DoneSection extends StatelessWidget {
   const _DoneSection({required this.work});
 
@@ -295,6 +295,7 @@ class _PhotosSection extends StatelessWidget {
   }
 }
 
+/// Чья это работа.
 class _AuthorSection extends StatelessWidget {
   const _AuthorSection({required this.master});
 
@@ -307,18 +308,12 @@ class _AuthorSection extends StatelessWidget {
     return AppSection(
       title: t('work.author'),
       child: AppCard(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => MasterScreen(master: master)),
-        ),
+        onTap: () => openScreen(context, MasterScreen(master: master)),
         child: AppListRow(
           leading: MasterAvatar(master),
           title: master.name,
           subtitle: [...t.masterTrades(master), works].join(', '),
-          trailing: AppIcon(
-            AppIcons.next,
-            size: 20,
-            color: context.colors.textSecondary,
-          ),
+          trailing: const AppNextArrow(),
         ),
       ),
     );
@@ -354,11 +349,8 @@ class _MoreSection extends StatelessWidget {
             WorkCard(
               work: other,
               photoHeight: 130,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => WorkScreen(master: master, work: other),
-                ),
-              ),
+              onTap: () =>
+                  openScreen(context, WorkScreen(master: master, work: other)),
             ),
         ],
       ),

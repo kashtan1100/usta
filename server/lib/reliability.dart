@@ -2,7 +2,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import 'bookings.dart';
+import 'deadlines.dart';
 import 'db.dart';
 import 'http.dart';
 import 'schedule.dart';
@@ -134,6 +134,7 @@ Future<Map<int, Answers>> answerResults(
 /// В базе сотые балла, наружу баллы.
 double _points(Object? hundredths) => (hundredths as int) / 100;
 
+/// Отказы мастера: уровень, пауза и что на них повлияло.
 void addReliabilityRoutes(Router router, Pool<void> db, Clock clock) {
   /// Уровень вошедшего мастера и всё, что к нему привело.
   router.get('/me/reliability', (Request request) async {
@@ -145,6 +146,7 @@ void addReliabilityRoutes(Router router, Pool<void> db, Clock clock) {
   });
 }
 
+/// Всё для экрана «Надёжность».
 Future<Row> _load(Session db, int master, DateTime now) async {
   final settings = await Settings.load(db);
   final pause = await db.row(

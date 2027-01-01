@@ -75,11 +75,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               return BookingCard(
                 key: ValueKey(booking.id),
                 booking: booking,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => BookingScreen(booking),
-                  ),
-                ),
+                onTap: () => openScreen(context, BookingScreen(booking)),
               );
             },
             empty: AppEmpty(

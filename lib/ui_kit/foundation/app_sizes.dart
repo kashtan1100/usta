@@ -15,11 +15,17 @@ abstract final class AppSpacing {
   /// 12: заголовок раздела и содержимое, части карточки.
   static const lg = 12.0;
 
+  /// 14: внутри карточки.
+  static const card = 14.0;
+
   /// 16: поля экрана слева и справа.
   static const page = 16.0;
 
   /// 20: ряды в сетке работ.
   static const xl = 20.0;
+
+  /// 24: сверху и снизу страницы без заголовка, у меню на компьютере.
+  static const xxl = 24.0;
 
   /// 28: между разделами экрана.
   static const section = 28.0;

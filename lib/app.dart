@@ -11,6 +11,7 @@ import 'screens/role/role_screen.dart';
 import 'ui_kit/ui_kit.dart';
 import 'widgets/call_host.dart';
 
+/// Всё приложение: тема, язык, звонки поверх экранов и первый экран.
 class UstaApp extends StatelessWidget {
   const UstaApp({super.key});
 

@@ -17,6 +17,7 @@ const _tashkent = Duration(hours: 5);
 /// Часы и число в Ташкенте, где бы ни был телефон. Только для показа.
 DateTime toTashkent(DateTime time) => time.toUtc().add(_tashkent);
 
+/// День по Ташкенту, без времени.
 DateTime dayOf(DateTime time) {
   final local = toTashkent(time);
   return DateTime.utc(local.year, local.month, local.day);
@@ -135,6 +136,7 @@ class MasterSchedule {
 
   bool isWorking(DateTime day) => hours[day.weekday - 1].isNotEmpty;
 
+  /// То же расписание, где это окно включено или выключено.
   MasterSchedule toggleHour(int weekday, int hour) => _copy(
     hours: [
       for (final (index, day) in hours.indexed)
@@ -142,6 +144,7 @@ class MasterSchedule {
     ],
   );
 
+  /// То же расписание, где этот день стал выходным или рабочим.
   MasterSchedule toggleDayOff(DateTime day) =>
       _copy(daysOff: _toggle(daysOff, day));
 

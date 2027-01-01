@@ -3,6 +3,7 @@ import 'translations.dart';
 
 /// Подписи мастера, одинаковые на всех экранах.
 extension MasterLabels on Translations {
+  /// Профессии мастера словами.
   Iterable<String> masterTrades(Master master) =>
       master.trades.map((trade) => this(trade.labelKey));
 

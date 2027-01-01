@@ -25,6 +25,7 @@ class Place {
   /// null, если на карте не отметили.
   final LatLng? point;
 
+  /// «Дом», а без названия адрес.
   String get label => title.isEmpty ? address : title;
 
   /// Что увидит мастер: «Чиланзар, дом 12, подъезд 3».

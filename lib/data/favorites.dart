@@ -8,6 +8,7 @@ import 'session.dart';
 /// Избранные мастера вошедшего человека. Хранит их сервер.
 final favorites = Favorites();
 
+/// Избранные мастера вошедшего человека.
 class Favorites extends ChangeNotifier {
   Favorites() {
     session.addListener(_onSession);
@@ -39,6 +40,7 @@ class Favorites extends ChangeNotifier {
   /// Почему не обновилось. Старый список при этом остаётся.
   ApiException? get error => _error;
 
+  /// Закрашено ли сердечко. Нажатие видно сразу, сервер отвечает потом.
   bool contains(int master) =>
       _wanted[master] ?? _saved?.contains(master) ?? false;
 

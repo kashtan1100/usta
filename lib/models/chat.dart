@@ -43,6 +43,7 @@ class ChatPeer {
   int get hashCode => Object.hash(toMe, id);
 }
 
+/// Отправляем, отправлено, не вышло.
 enum MessageState { sending, sent, failed }
 
 /// Сообщение: текст, рисунок или звонок.

@@ -12,6 +12,7 @@ import 'work.dart';
 
 export 'move.dart';
 
+/// Что с записью.
 enum BookingStatus {
   /// Мастер ещё не ответил.
   pending,
@@ -128,9 +129,8 @@ enum ClosedReason {
 
 /// Спор о неявке. [masterWon] null, пока не решён.
 class Dispute {
-  const Dispute({required this.reason, this.masterWon});
+  const Dispute({this.masterWon});
 
-  final String reason;
   final bool? masterWon;
 }
 
@@ -205,7 +205,6 @@ class Booking {
     this.spares = const [],
     this.wantedAt,
     this.movedFrom,
-    this.shiftUntil,
   });
 
   /// Когда ещё удобно клиенту. Пусто, когда это уже ничего не решает.
@@ -216,9 +215,6 @@ class Booking {
 
   /// Когда была запись до переноса. null, если мастер её не переносил.
   final DateTime? movedFrom;
-
-  /// До какого времени мастер может перенести принятую запись.
-  final DateTime? shiftUntil;
 
   /// Конец первого окна, если работа занимает несколько: приехать мастер
   /// обещал в первое.
@@ -323,6 +319,7 @@ class Booking {
   /// Чем для мастера кончится молчание. null, если ждём не его.
   final Silence? silence;
 
+  /// Запасные времена, которые ещё свободны.
   List<SpareTime> get freeSpares => [
     for (final spare in spares)
       if (spare.isFree) spare,
@@ -343,7 +340,10 @@ class Booking {
       status == BookingStatus.accepted &&
       now.isBefore(starts);
 
+  /// День по Ташкенту.
   DateTime get day => dayOf(starts);
+
+  /// Часы: «9–12».
   String get window => rangeLabel(starts, ends);
 
   /// Мастер ещё не ответил на заявку.
@@ -384,6 +384,7 @@ class Booking {
               ? can(BookingAction.propose)
               : can(BookingAction.choose) && !(move?.masterTurn ?? true));
 
+  /// Разрешает ли сервер это действие сейчас.
   bool can(BookingAction action) => actions.contains(action);
 
   /// Время прошло, а что было, пока неизвестно.

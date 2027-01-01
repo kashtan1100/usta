@@ -4,6 +4,7 @@ import '../../l10n/translations.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 
+/// Коллекция мастера: обложка, название и сколько работ.
 class CollectionCard extends StatelessWidget {
   const CollectionCard({super.key, required this.collection});
 

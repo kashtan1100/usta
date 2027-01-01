@@ -70,7 +70,7 @@ Copy-Item C:\workUniver\usta\server\files C:\backup\files -Recurse
 - `lib/server.dart`: собирает адреса всех разделов. `lib/http.dart`: ошибки, проверка полей, кто прислал запрос. `lib/db.dart`: запросы.
 - `lib/auth.dart`, `logins.dart`, `telegram.dart`, `google.dart`, `sms.dart`: вход. `lib/account.dart`: аккаунт, анкета и работы.
 - `lib/masters.dart`: каталог. `lib/schedule.dart`: свободное и занятое время, расписание, срок ответа. `lib/reviews.dart`: отзывы и рейтинг.
-- `lib/visits.dart`: кто, что и когда может сделать с записью. `lib/bookings.dart`: меняет базу по этим правилам. `lib/moves.dart`: кому достаётся время, которое хотят несколько клиентов, и замок мастера.
+- `lib/visits.dart`: кто, что и когда может сделать с записью. `lib/bookings.dart`: адреса записей. `lib/booking_create.dart`: новая заявка. `lib/booking_actions.dart`: меняет базу, на каждое действие свой метод. `lib/booking_times.dart`: свободно ли время. `lib/booking_view.dart`: что о записи видит приложение. `lib/deadlines.dart`: закрывает всё, у чего вышел срок. `lib/moves.dart`: кому достаётся время, которое хотят несколько клиентов, и замок мастера.
 - `lib/zones.dart`: зона мастера, уровень точки и подсказка цены. `lib/travel.dart`: договор о проезде в одной записи. `lib/estimates.dart`: смета, дополнения, их время и приёмка. `lib/work_pay.dart`: счёт за работу без сметы. `lib/payments.dart`: платежи и провайдер. `lib/earnings.dart`: заработок.
 - `lib/reliability.dart`: отказы мастера, уровни и паузы.
 - `lib/favorites.dart`, `lib/places.dart`: избранное и места.

@@ -9,6 +9,7 @@ import 'money_labels.dart';
 import 'reliability_labels.dart';
 import 'translations.dart';
 
+/// Запись словами.
 extension BookingLabels on Translations {
   /// «Завтра, 9–12», «5 января, 9–12», прошлая с годом, если он другой.
   /// С [inside] для середины фразы: «завтра, 9–12».
@@ -87,6 +88,7 @@ extension BookingLabels on Translations {
         : this('common.minutes', {'count': left.inMinutes});
   }
 
+  /// Состояние коротко: «Ждёт ответа», «Подтверждена».
   String bookingStatus(Booking booking) => this(switch (booking.status) {
     BookingStatus.pending => switch (booking.travel) {
       Travel(isNegotiable: true, agreed: true) => 'travel.isPaying',
@@ -319,10 +321,12 @@ extension BookingLabels on Translations {
     ];
   }
 
+  /// Имя клиента. Не назвался: «Клиент».
   String clientName(Booking booking) =>
       booking.clientName.isEmpty ? this('booking.client') : booking.clientName;
 }
 
+/// Каким цветом показать состояние.
 extension BookingTone on Booking {
   AppStatusTone get tone => switch (status) {
     BookingStatus.pending || BookingStatus.moving => AppStatusTone.waiting,

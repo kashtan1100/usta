@@ -70,6 +70,7 @@ class _NewWorkScreenState extends State<NewWorkScreen> {
     _ => null,
   };
 
+  /// Ошибку показываем только после попытки отправить.
   String? _shown(String? error) =>
       _showErrors && error != null ? context.t(error) : null;
 

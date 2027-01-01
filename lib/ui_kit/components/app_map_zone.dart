@@ -57,6 +57,7 @@ class AppMapZone {
 AppColors appZoneColors(BuildContext context) =>
     AppMapTiles.canRecolor ? context.colors : AppColors.light;
 
+/// Насколько плотно закрашена зона и полоса «чуть дальше».
 const _fill = 0.45;
 const _nearFill = 0.2;
 const _nearLine = 0.4;
@@ -177,6 +178,7 @@ class _ZonePainter extends CustomPainter {
   bool shouldRepaint(_ZonePainter old) => true;
 }
 
+/// В зоне, чуть дальше, за её пределами.
 enum AppZoneTone { inside, near, outside }
 
 /// Кружок цвета зоны: пояснение под картой, ответ «Выезжает к вам».

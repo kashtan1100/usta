@@ -130,6 +130,7 @@ class _MastersMapState extends State<MastersMap> {
   }
 }
 
+/// Мастер на карте.
 class _Marker extends StatelessWidget {
   const _Marker({
     required this.masters,

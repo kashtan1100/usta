@@ -51,6 +51,7 @@ void addCallRoutes(Router router, Pool<void> db, Calls calls) {
   });
 }
 
+/// Звонят, соединяются, говорят, закончили.
 enum _State { ringing, connecting, talking, ended }
 
 /// Одно открытое приложение.
@@ -93,9 +94,12 @@ class _Call {
   final lost = <int, Timer>{};
   int signals = 0;
 
+  /// Кто звонит, кому и кто из них второй.
   int get caller => pair.user;
   int get callee => pair.other;
   int other(int user) => user == caller ? callee : caller;
+
+  /// С какого устройства этот человек говорит. null: ещё не ответил.
   String? deviceOf(int user) => user == caller ? device : otherDevice;
 }
 
@@ -145,12 +149,14 @@ class Calls {
     pingInterval: const Duration(seconds: 5),
   );
 
+  /// Открывает соединение WebSocket.
   FutureOr<Response> _socket(Request request) {
     // На WebSocket правила браузера о чужих сайтах не действуют.
     if (isForeign(request)) throw const ApiError(403, 'badRequest');
     return _upgrade(request);
   }
 
+  /// Слушает одно устройство, пока оно не отключится.
   Future<void> _listen(WebSocketChannel channel) async {
     _Device? device;
     // Не представился: держать соединение незачем.
@@ -192,6 +198,7 @@ class Calls {
     }
   }
 
+  /// Устройство подключилось или вернулось после обрыва.
   void _join(_Device device) {
     final previous = (_devices[device.user] ??= {})[device.id];
     _devices[device.user]![device.id] = device;
@@ -208,6 +215,7 @@ class Calls {
     });
   }
 
+  /// Устройство отключилось.
   void _leave(_Device device, {required bool isClosed}) {
     final devices = _devices[device.user];
     // Уже подключилось заново.
@@ -222,6 +230,7 @@ class Calls {
     call.lost[device.user] = Timer(_wait('call_lost_seconds'), finish);
   }
 
+  /// Сообщение от устройства о его звонке.
   Future<void> _receive(_Device device, Map<String, dynamic> message) async {
     final call = _busy[device.user];
     // Опоздало: звонок уже закончился или идёт в другом окне.
@@ -260,8 +269,11 @@ class Calls {
   // Звонок
 
   Settings? _settings;
+
+  /// Срок из `settings`, в секундах.
   Duration _wait(String key) => Duration(seconds: _settings![key]);
 
+  /// Начинает звонок с этого устройства.
   Future<Row> start(ChatPair pair, String device) async {
     final now = _clock();
     // Позвонили друг другу одновременно: это один разговор.
@@ -331,6 +343,7 @@ class Calls {
     return _view(call, pair.user);
   }
 
+  /// Записывает звонок в базу и возвращает его номер.
   Future<int> _insert(
     Session tx,
     ChatPair pair,
@@ -366,6 +379,7 @@ class Calls {
     return row!['id'] as int;
   }
 
+  /// Человек ответил на этом устройстве.
   Row accept(int user, int? id, String device) {
     final call = _find(user, id);
     // Повтор после обрыва связи.
@@ -396,6 +410,7 @@ class Calls {
     }
   }
 
+  /// Положили трубку или связь пропала: чем это считать, зависит от состояния.
   Future<void> _hangUp(_Call call, int user, {required bool isLost}) =>
       _finish(call, switch (call.state) {
         _State.talking => 'done',
@@ -404,6 +419,7 @@ class Calls {
         _ => 'declined',
       }, isLost: isLost);
 
+  /// Идущий звонок человека с этим номером.
   _Call _find(int user, int? id) {
     final call = _busy[user];
     return call != null && call.id == id
@@ -411,6 +427,7 @@ class Calls {
         : throw const ApiError(409, 'callEnded');
   }
 
+  /// Останавливает таймеры звонка и освобождает обоих.
   void _release(_Call call) {
     call.timer?.cancel();
     for (final timer in call.lost.values) {
@@ -424,6 +441,7 @@ class Calls {
     }
   }
 
+  /// Заканчивает звонок один раз, с каким итогом: [status].
   Future<void> _finish(_Call call, String status, {bool isLost = false}) async {
     if (call.state == _State.ended) return;
     final wasBusy = _busy[call.callee] == call;

@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../foundation/app_colors.dart';
 import '../foundation/app_theme.dart';
 
+/// Цвет кружка с буквой.
 enum AppAvatarTone {
   honey,
   blue,

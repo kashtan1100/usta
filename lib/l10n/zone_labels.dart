@@ -3,6 +3,7 @@ import '../ui_kit/components/app_map_zone.dart';
 import 'formats.dart';
 import 'translations.dart';
 
+/// Зона мастера словами.
 extension ZoneLabels on Translations {
   /// Коротко для кабинета: «В радиусе 5 км, чуть дальше ещё 3 км».
   String zoneSummary(TravelZone zone) {
@@ -23,6 +24,7 @@ extension ZoneLabels on Translations {
 
 /// Зона для карты.
 extension ZoneOnMap on TravelZone {
+  /// Зона в том виде, который рисует карта.
   AppMapZone get onMap => AppMapZone([
     for (final circle in circles)
       AppMapCircle(circle.center, circle.radiusKm * 1000),

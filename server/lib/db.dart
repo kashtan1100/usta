@@ -11,11 +11,13 @@ typedef Row = Map<String, dynamic>;
 /// Запросы одной строкой. Значения передавать только через `@имя`,
 /// в текст запроса не вклеивать.
 extension Query on Session {
+  /// Все строки ответа. Значения только через [values], не внутри [sql].
   Future<List<Row>> rows(String sql, [Map<String, Object?>? values]) async {
     final result = await execute(Sql.named(sql), parameters: values);
     return [for (final row in result) row.toColumnMap()];
   }
 
+  /// Первая строка ответа или null.
   Future<Row?> row(String sql, [Map<String, Object?>? values]) async =>
       (await rows(sql, values)).firstOrNull;
 }
@@ -24,6 +26,7 @@ extension Query on Session {
 TypedValue<Object> textArray(Iterable<String> values) =>
     TypedValue(Type.textArray, values.toList());
 
+/// Открывает соединения с базой.
 Pool<void> openDatabase(Config config, {String? name}) => Pool.withEndpoints(
   [
     Endpoint(

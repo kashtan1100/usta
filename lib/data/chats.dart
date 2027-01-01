@@ -39,6 +39,7 @@ class Chat {
   /// О какой работе скажем серверу со следующим сообщением.
   Work? _newWork;
 
+  /// Отправленные и те, что ещё в пути.
   List<Message> get messages => [..._sent, ..._outbox];
 
   /// Последнее из списка переписок: сами сообщения могли ещё не загрузить.
@@ -74,6 +75,8 @@ class Chat {
   ApiException? _sendError;
 
   Object? _older;
+
+  /// На сервере есть сообщения раньше.
   bool get hasOlder => _older != null;
   bool get loadingOlder => _loadingOlder;
   bool _loadingOlder = false;
@@ -82,6 +85,7 @@ class Chat {
   bool _sending = false;
 }
 
+/// Переписки обеих ролей.
 class Chats extends ChangeNotifier {
   Chats() : _owner = session.account?.id {
     session.addListener(_onSession);
@@ -124,6 +128,7 @@ class Chats extends ChangeNotifier {
 
   bool hasMore({required bool toMe}) => toMe ? _more.toMe : _more.mine;
 
+  /// Сколько непрочитанных с одной стороны.
   int unread({required bool toMe}) => !_isMine
       ? 0
       : _all.values
@@ -231,6 +236,7 @@ class Chats extends ChangeNotifier {
     if (before != after) notifyListeners();
   }
 
+  /// Догружает прошлые сообщения, когда долистали до начала.
   Future<void> loadOlder(Chat chat) async {
     if (chat._loadingOlder || !chat.hasOlder) return;
     chat._loadingOlder = true;
@@ -277,6 +283,7 @@ class Chats extends ChangeNotifier {
 
   // Отправка
 
+  /// Запоминает недописанное: вернётся, когда чат откроют снова.
   void setDraft(Chat chat, String text) {
     if (chat._draft == text) return;
     chat._draft = text;
@@ -312,6 +319,7 @@ class Chats extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Показывает сообщение сразу и отправляет его.
   void _post(Chat chat, Work? work, {String text = '', String? photo}) {
     if (work != null) chat._newWork = work;
     chat._outbox.add(
@@ -396,6 +404,7 @@ class Chats extends ChangeNotifier {
     }
   }
 
+  /// Добавляет сообщения сервера. Те, что уже есть, пропускает.
   void _insert(Chat chat, List<Message> messages) {
     final known = {for (final message in chat._sent) message.id};
     final keys = {for (final message in messages) ?message.key};
@@ -406,6 +415,7 @@ class Chats extends ChangeNotifier {
       ..sort((a, b) => a.id!.compareTo(b.id!));
   }
 
+  /// Обновляет переписку по ответу сервера, если он не опоздал.
   void _update(Chat chat, ChatInfo info) {
     if (info.last.id! < (chat._serverLast?.id ?? 0)) return;
     chat

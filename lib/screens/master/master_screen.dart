@@ -6,7 +6,6 @@ import '../../data/catalog.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
-import '../../widgets/cover_scroll_view.dart';
 import '../../widgets/photo_cover.dart';
 import '../../widgets/rating_summary.dart';
 import '../../widgets/request_button.dart';
@@ -66,7 +65,7 @@ class _MasterPage extends StatelessWidget {
       screen.width * 240 / 390,
       max(160.0, screen.height * 0.4),
     );
-    return CoverScrollView(
+    return AppCoverScroll(
       coverHeight: coverHeight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,7 +83,7 @@ class _MasterPage extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
             child: AppContent(child: _MasterDetails(master: master)),
           ),
         ],
@@ -94,7 +93,7 @@ class _MasterPage extends StatelessWidget {
 
   Widget _desktop(BuildContext context, Widget requestButton) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
       child: AppContent(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,11 +168,7 @@ class _MasterDetails extends StatelessWidget {
           AppSection(
             title: t('master.reviews'),
             actionLabel: t('master.allReviews', {'count': master.reviewsCount}),
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ReviewsScreen(master: master),
-              ),
-            ),
+            onAction: () => openScreen(context, ReviewsScreen(master: master)),
             child: Column(
               spacing: AppSpacing.lg,
               children: [

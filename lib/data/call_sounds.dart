@@ -23,6 +23,7 @@ class CallSounds {
     AndroidUsageType.voiceCommunicationSignalling,
   );
 
+  /// Тишина.
   Future<void> stop() async {
     _request++;
     final player = _player;
@@ -34,6 +35,7 @@ class CallSounds {
     }
   }
 
+  /// Играет по кругу, пока не позовут [stop].
   Future<void> _play(String asset, AndroidUsageType usage) async {
     await stop();
     final request = ++_request;

@@ -49,9 +49,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
     try {
       final booking = await bookings.find(item.bookingId);
       if (!mounted) return;
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+      await openScreen(context, BookingScreen(booking));
       if (mounted) await _items.restart();
     } on ApiException catch (error) {
       if (mounted) showAppMessage(context, context.t.error(error));

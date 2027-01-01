@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// не относится: выход её не сбрасывает.
 final appearance = Appearance();
 
+/// Выбранная тема: светлая, тёмная или как в телефоне.
 class Appearance extends ChangeNotifier {
   /// Этот же ключ читает `web/index.html`, чтобы фон был верным сразу.
   static const _key = 'theme';
@@ -29,6 +30,7 @@ class Appearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Меняет тему сразу и запоминает на устройстве.
   Future<void> choose(ThemeMode mode) async {
     if (mode == _mode) return;
     _mode = mode;
@@ -38,6 +40,7 @@ class Appearance extends ChangeNotifier {
     await storage.setString(_key, mode.name);
   }
 
+  /// Говорит тему системе: от неё зависит цвет заставки при запуске.
   Future<void> _tellAndroid() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {

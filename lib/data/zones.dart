@@ -13,6 +13,7 @@ import 'session.dart';
 /// с каталогом: `master.zone`. При отказе бросают [ApiException].
 typedef MyZone = ({TravelZone zone, ZoneLimits limits});
 
+/// Зона вошедшего мастера и пределы для неё.
 Future<MyZone> loadZone() async =>
     _fromJson(await session.request('GET', '/me/zones'));
 

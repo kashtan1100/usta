@@ -82,6 +82,7 @@ void addPlaceRoutes(Router router, Pool<void> db) {
   });
 }
 
+/// Место из запроса, проверенное.
 Row _read(Map<String, dynamic> body) {
   final point = body.point();
   return {
@@ -112,6 +113,7 @@ Future<void> _own(
   if (changed == null) throw ApiError.notFound;
 }
 
+/// Места человека, выбранное первым.
 Future<List<Row>> _load(Session db, int user) => db.rows(
   'SELECT id, title, address, details, lat, lng FROM places '
   'WHERE user_id = @user ORDER BY used_at DESC, id DESC',

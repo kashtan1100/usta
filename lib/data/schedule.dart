@@ -22,6 +22,7 @@ Future<FreeSlots> loadBookingSlots(int bookingId) async => freeSlotsFromJson(
   await session.request('GET', '/bookings/$bookingId/slots') as Json,
 );
 
+/// Расписание вошедшего мастера.
 Future<MasterSchedule> loadSchedule() async =>
     scheduleFromJson(await session.request('GET', '/me/schedule') as Json);
 

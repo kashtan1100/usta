@@ -9,6 +9,7 @@ import 'json.dart';
 /// Соединение, по которому сервер сообщает о звонках. Тесты подменяют.
 CallSocket Function() openCallSocket = WebCallSocket.new;
 
+/// Соединение с сервером для звонков. Отдельно, чтобы в тестах подменить.
 abstract class CallSocket {
   /// Сообщения сервера. Поток закончился: соединения больше нет.
   Stream<Json> get messages;
@@ -19,6 +20,7 @@ abstract class CallSocket {
   Future<void> close();
 }
 
+/// Настоящее соединение, через WebSocket.
 class WebCallSocket implements CallSocket {
   final _channel = WebSocketChannel.connect(
     Uri.parse('${api.url.replaceFirst('http', 'ws')}/calls/socket'),

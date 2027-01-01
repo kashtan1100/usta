@@ -17,6 +17,7 @@ enum PhotoProblem {
   wrongType,
 }
 
+/// Фото получить не вышло. Почему: [problem].
 class PhotoException implements Exception {
   const PhotoException(this.problem);
 
@@ -36,6 +37,7 @@ ImageProvider Function(String file, {bool isLarge}) photoImage = (
 /// Камера и галерея устройства. Тесты подменяют его своим.
 PhotoSource photoSource = PhotoSource();
 
+/// Камера и галерея устройства. Отдельно, чтобы в тестах подменить.
 class PhotoSource {
   final _picker = ImagePicker();
 

@@ -10,6 +10,7 @@ import 'schedule.dart';
 import 'sms.dart';
 import 'telegram.dart';
 
+/// Номер без +998: девять цифр.
 final _phone = RegExp(r'^\d{9}$');
 final _uuid = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',

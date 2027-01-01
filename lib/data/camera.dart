@@ -27,6 +27,7 @@ class PhotoCamera {
   /// Ширина и высота того, что видит камера.
   Size get size => _size;
 
+  /// Включает камеру.
   Future<void> open() => _guard(() async {
     if (_cameras.isEmpty) {
       _cameras = await _platform.availableCameras();
@@ -53,14 +54,17 @@ class PhotoCamera {
     if (_isClosed) await _release();
   });
 
+  /// Переключает на следующую камеру.
   Future<void> next() async {
     await _release();
     _selected = (_selected + 1) % _cameras.length;
     await open();
   }
 
+  /// Что камера видит сейчас.
   Widget preview() => _platform.buildPreview(_id!);
 
+  /// Снимает фото.
   Future<Uint8List> shoot() => _guard(() async {
     final file = await _platform.takePicture(_id!);
     return file.readAsBytes();
@@ -83,6 +87,7 @@ class PhotoCamera {
     }
   }
 
+  /// Ошибку камеры переводит в [PhotoException].
   Future<T> _guard<T>(Future<T> Function() work) async {
     try {
       return await work();

@@ -44,7 +44,12 @@ flutter run -d chrome -t lib/gallery.dart
 | Да или нет | `AppSwitchRow` |
 | Число ползунком, с кнопками «меньше» и «больше» | `AppSliderRow` |
 | Крупный выбор (роль, язык) | `AppOptionCard` |
+| Один из нескольких в столбик, занятый красным | `AppOptionRow`. Время из записи: `TimeOptionRow` |
 | Карточка | `AppCard` |
+| Ссылка на другой экран: иконка, название, стрелка | `AppLinkCard`, одна стрелка `AppNextArrow` |
+| Плитка с иконкой и подписью | `AppIconTile` |
+| Пункт главного меню с числом | `AppMenuItem` |
+| Кнопка на экране звонка | `AppCallButton` |
 | Строка с аватаром | `AppListRow`, `AppAvatar`: фото, готовая картинка или буква. Человек из данных: `MasterAvatar` |
 | Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |
 | Ждём ответа, показать пока нечего | `AppLoading` |
@@ -64,6 +69,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Несколько фото, которые листают | `AppGallery` |
 | Шаги анкеты | `AppSteps` |
 | Сетка, колонки по ширине экрана | `AppGrid` |
+| Страница с фото вверху | `AppCoverScroll` |
+| Открыть экран и получить ответ | `openScreen(context, экран)` |
 | Содержимое по центру на большом экране | `AppContent` |
 | Телефон, планшет или компьютер | `AppLayout.of(context)` |
 | Иконка | `AppIcon(AppIcons.phone)` |
@@ -171,9 +178,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
 Открыть его:
 
 ```dart
-Navigator.of(context).push(
-  MaterialPageRoute<void>(builder: (_) => const ReviewScreen()),
-);
+openScreen(context, const ReviewScreen());
+
+// Экран может вернуть ответ. null: нажали «Назад».
+final place = await openScreen<Place>(context, const PlaceScreen());
 ```
 
 ## Добавить своё

@@ -31,9 +31,8 @@ class MovesScreen extends StatelessWidget {
         ]..sort((a, b) => a.respondBy.compareTo(b.respondBy));
         final mine = moving.where((booking) => booking.needsAnswer).toList();
         final waiting = moving.where((booking) => !booking.needsAnswer);
-        void open(Booking booking) => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
+        void open(Booking booking) =>
+            openScreen(context, BookingScreen(booking));
         return AppPage(
           title: t('move.title'),
           maxWidth: AppLayout.of(context).isDesktop
@@ -120,11 +119,7 @@ class _ClientCard extends StatelessWidget {
                   '${t('move.wanted', {'time': t.bookingWhen(booking, inside: true)})}'
                   '\n${booking.task}',
               subtitleMaxLines: 4,
-              trailing: AppIcon(
-                AppIcons.next,
-                size: 20,
-                color: context.colors.textSecondary,
-              ),
+              trailing: const AppNextArrow(),
             ),
           ),
           if (note != null) Text(note, style: context.text.caption),

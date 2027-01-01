@@ -38,9 +38,11 @@ class Logins {
   static const _maxCodesPerDay = 10;
   static const _maxAttemptsPerDay = 20;
 
+  /// Код для входа, с нулями впереди.
   static String _newCode() => '${_random.nextInt(pow(10, codeLength).toInt())}'
       .padLeft(codeLength, '0');
 
+  /// След кода: сам код в базе не лежит.
   static String _hash(String id, String code) =>
       sha256.convert(utf8.encode('$id:$code')).toString();
 
@@ -239,11 +241,13 @@ class Logins {
     await _addIdentity(tx, user, who);
   });
 
+  /// Замок по имени до конца транзакции: два входа сразу идут по очереди.
   static Future<void> _lock(Session tx, String key) => tx.rows(
     'SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))::text',
     {'key': key},
   );
 
+  /// Чей это номер или аккаунт. null: ещё ничей.
   static Future<int?> _owner(Session tx, Identity who) async =>
       (await tx.row(
             'SELECT user_id FROM identities '
@@ -252,6 +256,7 @@ class Logins {
           ))?['user_id']
           as int?;
 
+  /// Привязывает способ входа к человеку.
   static Future<void> _addIdentity(Session tx, int user, Identity who) =>
       tx.rows(
         'INSERT INTO identities (provider, subject, user_id, display) '
@@ -264,6 +269,7 @@ class Logins {
         },
       );
 
+  /// Запоминает, кто именно входит в этой попытке.
   static Future<void> _setIdentity(Session tx, String id, Identity who) =>
       tx.rows(
         'UPDATE logins SET subject = @subject, display = @display, '
@@ -276,6 +282,7 @@ class Logins {
         },
       );
 
+  /// Ставит попытке новый код и возвращает его.
   static Future<String> _setCode(Session tx, String id) async {
     final code = _newCode();
     await tx.rows(

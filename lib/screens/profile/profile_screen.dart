@@ -56,7 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _open(Widget screen) {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    openScreen(context, screen);
   }
 
   Future<void> _save() async {
@@ -195,19 +195,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ],
   );
 
+  /// Ссылка на другой экран.
   Widget _link(AppIcons icon, String title, String hint, Widget screen) =>
-      AppCard(
+      AppLinkCard(
+        icon: icon,
+        title: context.t(title),
+        hint: hint,
         onTap: () => _open(screen),
-        child: AppListRow(
-          leading: AppIcon(icon, color: context.colors.textSecondary),
-          title: context.t(title),
-          subtitle: hint,
-          trailing: AppIcon(
-            AppIcons.next,
-            size: 20,
-            color: context.colors.textSecondary,
-          ),
-        ),
       );
 
   Widget _about([Widget? saveButton]) {

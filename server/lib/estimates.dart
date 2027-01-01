@@ -28,11 +28,14 @@ class Estimate {
   int get materials => _row['materials'] as int;
   int get total => labor + materials;
 
+  /// Смета. false: дополнение к ней.
   bool get isMain => number == 0;
   bool get isApproved => status == 'approved';
 
   /// Её сейчас обсуждают.
   bool get isOpen => status == 'offered' || status == 'change';
+
+  /// До какого времени ждём ответа.
   DateTime get answerBy => DateTime.parse(_row['answerBy'] as String);
 
   /// Окна, которые выбрал сам мастер. null: время считает сервер.
@@ -47,6 +50,7 @@ class Estimate {
       ),
   ];
 
+  /// В [draft] то же самое: форму отправили второй раз.
   bool isSame(Draft draft) =>
       draft.pricing == _row['pricing'] &&
       draft.minutes == minutes &&
@@ -84,18 +88,23 @@ class Estimates {
     for (final item in all)
       if (item.isApproved) item,
   ];
+
+  /// Согласованная смета. null, если её ещё нет.
   Estimate? get main => approved.firstOrNull;
   late final Estimate? open = all.where((item) => item.isOpen).firstOrNull;
 
   /// Номер следующей версии: правят открытую, иначе начинают новое.
   int get nextNumber =>
       open?.number ?? (main == null ? 0 : (all.last.number + 1));
+
+  /// Какой по счёту будет следующая правка того, что обсуждают.
   int get nextVersion =>
       all
           .where((item) => item.number == nextNumber)
           .fold(0, (last, item) => item.version > last ? item.version : last) +
       1;
 
+  /// Сколько раз мастер ещё может исправить то, что обсуждают.
   int get versionsLeft => _left('estimates_max', nextVersion - 1);
 
   /// Сколько ещё дополнений можно начать. Открытое уже посчитано.
@@ -107,6 +116,7 @@ class Estimates {
     }.length,
   );
 
+  /// Сколько осталось от предела из `settings`, не меньше нуля.
   int _left(String key, int used) {
     final left = _settings[key] - used;
     return left < 0 ? 0 : left;
@@ -249,6 +259,7 @@ class Estimates {
     };
   }
 
+  /// Пределы для формы сметы.
   Row _limits() => {
     'minHourPrice': _settings['hour_price_min'],
     'maxHourPrice': _settings['hour_price_max'],
@@ -263,6 +274,7 @@ class Estimates {
   };
 }
 
+/// Сколько пунктов может быть в списке работ.
 const _maxWorks = 20;
 
 /// Смета, которую прислал мастер, уже посчитанная.
@@ -374,6 +386,7 @@ Set<String>? _readWindows(Object? value) {
   return {for (final start in windows) _windowKey(start)};
 }
 
+/// Окно строкой: «2027-01-12 9».
 String _windowKey(DateTime start) =>
     '${dayText(dayOf(start))} ${hourOf(start)}';
 
@@ -388,6 +401,7 @@ class WorkTime {
   final bool isBlocked;
   final int missing;
 
+  /// Время для этой работы есть.
   bool get isOk => !isBlocked;
 
   /// Окна, которые подойдут вместо занятых. Прислать обратно в `times`.
@@ -479,6 +493,7 @@ WorkTime planWork(
   );
 }
 
+/// Порядок окон из [_windowKey]: сначала день, потом час.
 int _compareKeys(String a, String b) {
   final day = a.substring(0, 10).compareTo(b.substring(0, 10));
   return day != 0
@@ -504,6 +519,7 @@ List<TimeRange> merge(List<TimeRange> times) {
   return result;
 }
 
+/// Время работы для приложения.
 List<Row> timesJson(List<TimeRange> times) => [
   for (final (:start, :end) in times) {'startsAt': start, 'endsAt': end},
 ];
@@ -549,6 +565,7 @@ Future<void> holdWork(
   }
 }
 
+/// Что остаётся от [time], если убрать [taken].
 List<TimeRange> _subtract(TimeRange time, List<TimeRange> taken) {
   var parts = [time];
   for (final own in taken) {

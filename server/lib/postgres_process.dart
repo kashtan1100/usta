@@ -11,11 +11,14 @@ class PostgresProcess {
 
   final Config config;
 
+  /// Путь к программе PostgreSQL.
   String _bin(String name) =>
       p.join(config.pgHome, 'bin', Platform.isWindows ? '$name.exe' : name);
 
+  /// Папка с данными уже создана.
   bool get isCreated => File(p.join(config.pgData, 'PG_VERSION')).existsSync();
 
+  /// База запущена и принимает запросы.
   Future<bool> isRunning() async => await _state() == _ready;
 
   /// Ответ `pg_isready`: 0 готова, 1 ещё запускается, 2 не отвечает.
@@ -73,6 +76,7 @@ class PostgresProcess {
     );
   }
 
+  /// Запускает базу, если она не работает.
   Future<void> start() async {
     final state = await _state();
     if (state == _ready) return;
@@ -126,11 +130,13 @@ class PostgresProcess {
     ]);
   }
 
+  /// Останавливает базу, не теряя записанного.
   Future<void> stop() async {
     if (!await isRunning()) return;
     await _run('pg_ctl', ['stop', '-D', config.pgData, '-m', 'fast']);
   }
 
+  /// Запускает программу PostgreSQL и ждёт её. Ошибка: исключение.
   Future<void> _run(String name, List<String> arguments) async {
     final result = await Process.run(_bin(name), arguments);
     if (result.exitCode != 0) {

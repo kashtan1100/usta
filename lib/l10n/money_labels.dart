@@ -41,6 +41,7 @@ extension MoneyLabels on Translations {
           'price': sum(hourPrice),
         });
 
+  /// Состояние сметы коротко.
   String estimateStatus(Estimate estimate) => this(switch (estimate.status) {
     EstimateStatus.offered || EstimateStatus.change => 'booking.isWaiting',
     EstimateStatus.approved => 'estimate.agreedLabel',
@@ -198,6 +199,7 @@ extension MoneyLabels on Translations {
     return (title: title, hints: hints, isBad: isBad || bill.isOverdue);
   }
 
+  /// Что сейчас с оплатой, заголовком.
   String _billTitle(Booking booking) {
     final bill = booking.bill!;
     final side = booking.toMe ? 'ToMe' : 'Mine';
@@ -216,6 +218,7 @@ extension MoneyLabels on Translations {
     );
   }
 
+  /// И что будет дальше: сроки, кто отвечает.
   List<String> _billHints(Booking booking) {
     final bill = booking.bill!;
     final toMe = booking.toMe;

@@ -42,6 +42,7 @@ void addFavoriteRoutes(Router router, Pool<void> db) {
 
 int _id(String text) => int.tryParse(text) ?? (throw ApiError.notFound);
 
+/// Номера избранных мастеров.
 Future<List<int>> _load(Session db, int user) async => [
   for (final row in await db.rows(
     'SELECT master_id FROM favorites WHERE user_id = @user '

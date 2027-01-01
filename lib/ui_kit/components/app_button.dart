@@ -6,6 +6,7 @@ import '../foundation/app_text.dart';
 import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
+/// Вид кнопки.
 enum AppButtonKind {
   /// Главное действие. На экране одна такая кнопка.
   primary,

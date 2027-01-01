@@ -47,7 +47,7 @@ class ZoneSection extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(AppSpacing.card),
                 child: isOwn
                     ? Text(t.zoneSummary(master.zone), style: context.text.body)
                     : _Answer(

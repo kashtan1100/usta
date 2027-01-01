@@ -166,6 +166,7 @@ class EstimateIntro extends StatelessWidget {
 
   final Booking booking;
 
+  /// Пора составить смету, а её ещё нет.
   static bool isNeeded(Booking booking) =>
       booking.isBeforeEstimate &&
       (!booking.toMe || booking.can(BookingAction.estimate));

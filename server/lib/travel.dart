@@ -4,7 +4,7 @@ import 'schedule.dart';
 import 'zones.dart';
 
 /// Договор о проезде в одной заявке: чья очередь, что предложили, оплачено ли.
-/// Здесь только чтение, менять его умеет `bookings.dart`.
+/// Здесь только чтение, менять его умеет `booking_actions.dart`.
 ///
 /// В [row] нужны колонки из [dealColumns].
 class Deal {

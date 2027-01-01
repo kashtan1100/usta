@@ -26,6 +26,7 @@ typedef Charge = ({String key, int bookingId, int? estimateId, int amount});
 /// Сколько вернуть. По [key] провайдер узнаёт повтор возврата.
 typedef Refund = ({String key, int amount});
 
+/// Что ответил провайдер на списание.
 enum ChargeResult {
   paid,
 
@@ -319,6 +320,7 @@ class Payments {
     }
   });
 
+  /// Записывает, что деньги вернулись клиенту.
   Future<void> _refunded(
     Pool<void> db,
     int id,

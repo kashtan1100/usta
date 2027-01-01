@@ -3,6 +3,7 @@ import 'booking_labels.dart';
 import 'formats.dart';
 import 'translations.dart';
 
+/// Ошибки словами.
 extension ErrorLabels on Translations {
   /// Отказ сервера понятными словами. Незнакомый код это «Что-то пошло не так».
   String error(ApiException error) {

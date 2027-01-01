@@ -409,11 +409,11 @@ void main() {
       expect(find.text('Нужно ваше действие'), findsOneWidget);
       expect(find.text('Ждёт вас'), findsOneWidget);
       // За верхний край: в середине карточки её кнопки.
-    final card = find.byType(BookingCard);
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
-    await tester.pumpAndSettle();
+      final card = find.byType(BookingCard);
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
+      await tester.pumpAndSettle();
       expect(find.text('Цену назвал мастер'), findsOneWidget);
 
       await tap(tester, button('Оплатить 50 000 сум'));

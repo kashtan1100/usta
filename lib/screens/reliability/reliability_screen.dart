@@ -28,9 +28,7 @@ class ReliabilityScreen extends StatefulWidget {
 class _ReliabilityScreenState extends State<ReliabilityScreen> {
   bool _opening = false;
 
-  void _push(Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  void _push(Widget screen) => openScreen(context, screen);
 
   Future<void> _open(ReliabilityEvent event) async {
     if (_opening) return;
@@ -202,19 +200,13 @@ class _ReliabilityScreenState extends State<ReliabilityScreen> {
     );
   }
 
+  /// Ссылка на другой экран.
   Widget _link(AppIcons icon, String title, String hint, Widget screen) =>
-      AppCard(
+      AppLinkCard(
+        icon: icon,
+        title: context.t(title),
+        hint: context.t(hint),
         onTap: () => _push(screen),
-        child: AppListRow(
-          leading: AppIcon(icon, color: context.colors.textSecondary),
-          title: context.t(title),
-          subtitle: context.t(hint),
-          trailing: AppIcon(
-            AppIcons.next,
-            size: 20,
-            color: context.colors.textSecondary,
-          ),
-        ),
       );
 
   Widget _events(Reliability value) {

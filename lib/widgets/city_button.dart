@@ -35,6 +35,7 @@ class CityButton extends StatelessWidget {
   );
 }
 
+/// Список городов.
 class _Cities extends StatelessWidget {
   const _Cities();
 

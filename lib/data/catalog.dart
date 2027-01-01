@@ -7,6 +7,7 @@ import 'json.dart';
 /// Мастера с сервера. Экраны показывают их через `CatalogView`.
 final catalog = Catalog();
 
+/// Все мастера с их работами.
 class Catalog extends ChangeNotifier {
   List<Master>? _masters;
 
@@ -22,6 +23,7 @@ class Catalog extends ChangeNotifier {
   /// Почему не загрузили. Старый список при этом остаётся в [masters].
   ApiException? get error => _error;
 
+  /// Обновляет каталог. Не вышло: прежний остаётся.
   Future<void> load() async {
     final request = ++_request;
     if (_masters == null && _error != null) {

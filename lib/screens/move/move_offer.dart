@@ -41,10 +41,9 @@ class _MoveOfferState extends State<MoveOffer> {
 
   Future<void> _pick([VisitTime? old]) async {
     final options = _options;
-    final time = await Navigator.of(context).push(
-      MaterialPageRoute<VisitTime>(
-        builder: (_) => PickTimeScreen(widget.booking, initial: old),
-      ),
+    final time = await openScreen<VisitTime>(
+      context,
+      PickTimeScreen(widget.booking, initial: old),
     );
     if (time == null || !mounted) return;
     bool isSame(VisitTime other) =>

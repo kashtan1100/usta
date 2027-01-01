@@ -1,24 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../ui_kit/ui_kit.dart';
+import '../foundation/app_theme.dart';
 
 /// Прокрутка страницы с фото вверху. Фото заходит под часы и значки телефона,
 /// а когда оно уехало, под ними появляется полоска, чтобы текст не наезжал.
-class CoverScrollView extends StatefulWidget {
-  const CoverScrollView({
+class AppCoverScroll extends StatefulWidget {
+  const AppCoverScroll({
     super.key,
     required this.coverHeight,
     required this.child,
   });
 
+  /// Высота фото вверху страницы.
   final double coverHeight;
   final Widget child;
 
   @override
-  State<CoverScrollView> createState() => _CoverScrollViewState();
+  State<AppCoverScroll> createState() => _AppCoverScrollState();
 }
 
-class _CoverScrollViewState extends State<CoverScrollView> {
+class _AppCoverScrollState extends State<AppCoverScroll> {
   final _controller = ScrollController();
 
   @override

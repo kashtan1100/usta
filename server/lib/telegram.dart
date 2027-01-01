@@ -48,6 +48,7 @@ class TelegramBot {
     }
   }
 
+  /// Перестаёт слушать бота.
   void stop() {
     _stopped = true;
     _client.close();
@@ -73,6 +74,7 @@ class TelegramBot {
     }
   }
 
+  /// Отвечает человеку, который написал боту.
   Future<void> _answer(Map<String, dynamic> message) async {
     final chat = message['chat'] as Map<String, dynamic>;
     // В группе код увидели бы все.
@@ -108,6 +110,7 @@ class TelegramBot {
     await _call('sendMessage', {'chat_id': chat['id'], 'text': reply});
   }
 
+  /// Запрос к Telegram.
   Future<dynamic> _call(String method, Map<String, Object?> body) async {
     final response = await _client
         .post(
@@ -124,6 +127,7 @@ class TelegramBot {
   }
 }
 
+/// Telegram отказал. Текст только для журнала сервера.
 class _TelegramError implements Exception {
   const _TelegramError(this.text);
 

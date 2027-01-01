@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
-import 'package:usta/widgets/cover_scroll_view.dart';
 
 void main() {
   testWidgets('Полоска под часами появляется, когда фото уехало', (
@@ -14,7 +13,7 @@ void main() {
           data: MediaQueryData(padding: EdgeInsets.only(top: 40)),
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CoverScrollView(
+            child: AppCoverScroll(
               coverHeight: 200,
               child: SizedBox(height: 3000),
             ),

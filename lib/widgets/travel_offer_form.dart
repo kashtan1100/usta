@@ -1,30 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../data/api.dart';
 import '../data/bookings.dart';
-import '../l10n/error_labels.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
 import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
+import 'booking_form.dart';
 import 'visit_time_form.dart';
 
 /// Назвать свою цену за проезд. Сама отправляет и говорит, что получилось.
-Future<void> showTravelOffer(BuildContext context, Booking booking) async {
-  final screen = Navigator.of(context).context;
-  final t = context.t;
-  final message = await showAppSheet<String>(
-    context,
-    title: t(
-      booking.travel?.openPrice == null ? 'travel.offer' : 'travel.offerOwn',
-    ),
-    builder: (_) => _OfferForm(booking),
-  );
-  if (message != null && screen.mounted) {
-    showAppMessage(screen, message, buttonRows: 2);
-  }
-}
+Future<void> showTravelOffer(BuildContext context, Booking booking) =>
+    showBookingForm(
+      context,
+      title: context.t(
+        booking.travel?.openPrice == null ? 'travel.offer' : 'travel.offerOwn',
+      ),
+      builder: (_) => _OfferForm(booking),
+      buttonRows: 2,
+    );
 
 class _OfferForm extends StatefulWidget {
   const _OfferForm(this.booking);
@@ -35,7 +29,7 @@ class _OfferForm extends StatefulWidget {
   State<_OfferForm> createState() => _OfferFormState();
 }
 
-class _OfferFormState extends State<_OfferForm> {
+class _OfferFormState extends State<_OfferForm> with BookingFormState {
   /// Мастеру сразу подставляем подсказку сервера, клиент торгуется сам.
   late int? _price = widget.booking.toMe
       ? widget.booking.travel!.suggestedPrice
@@ -45,50 +39,24 @@ class _OfferFormState extends State<_OfferForm> {
   late VisitTime? _visit = widget.booking.toMe
       ? BookingTimeForm.initial(widget.booking)
       : null;
-  String? _error;
-  bool _sending = false;
 
   Future<void> _send() async {
-    if (_sending) return;
+    if (sending) return;
     final t = context.t;
     final price = _price;
     final travel = widget.booking.travel!;
     if (price == null || price == travel.openPrice) {
       setState(
-        () => _error = t(
+        () => error = t(
           price == null ? 'profile.priceError' : 'travel.samePrice',
         ),
       );
       return;
     }
-    FocusManager.instance.primaryFocus?.unfocus();
-    final navigator = Navigator.of(context);
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    try {
+    await submit(() async {
       await bookings.offer(widget.booking, price, _visit);
-      if (mounted) navigator.pop(t('travel.offered'));
-    } on ApiException catch (error) {
-      // Здесь можно исправить цену или повторить, остальное значит,
-      // что запись уже другая.
-      final canRetry = const {
-        'travelPrice',
-        ApiException.offline,
-        ApiException.server,
-      }.contains(error.code);
-      if (!canRetry) await bookings.load();
-      if (!mounted) return;
-      if (!canRetry) {
-        navigator.pop(t.error(error));
-        return;
-      }
-      setState(() {
-        _sending = false;
-        _error = t.error(error);
-      });
-    }
+      return t('travel.offered');
+    }, fixable: const {'travelPrice'});
   }
 
   @override
@@ -114,10 +82,10 @@ class _OfferFormState extends State<_OfferForm> {
         AppAmountField(
           label: t('travel.priceLabel'),
           value: price,
-          errorText: _error,
+          errorText: error,
           onChanged: (value) => setState(() {
             _price = value;
-            _error = null;
+            error = null;
           }),
         ),
         Text(
@@ -145,7 +113,7 @@ class _OfferFormState extends State<_OfferForm> {
         ),
         AppButton(
           label: t('travel.sendOffer'),
-          loading: _sending,
+          loading: sending,
           onPressed: _send,
         ),
       ],

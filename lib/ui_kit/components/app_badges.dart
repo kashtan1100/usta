@@ -56,6 +56,7 @@ class AppPhotoLabel extends StatelessWidget {
   }
 }
 
+/// Цвет метки состояния, по смыслу.
 enum AppStatusTone {
   /// Ждём ответа.
   waiting,

@@ -116,6 +116,7 @@ class CallHost extends StatelessWidget {
   );
 }
 
+/// Полоса свёрнутого разговора. Нажатие возвращает экран звонка.
 class _CallBar extends StatelessWidget {
   const _CallBar({super.key});
 

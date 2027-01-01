@@ -32,6 +32,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   ];
   DateTime _date = DateTime.utc(2027, 1, 12);
   int? _amount = 500000;
+  String _option = 'Завтра, 9–12';
   bool _switch = true;
   bool _isMaster = true;
   final _code = TextEditingController(text: '481');
@@ -50,9 +51,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       title: 'UI kit',
       bottom: AppButton(
         label: 'AppBottomBar + AppButton',
-        onPressed: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const _ExamplePage())),
+        onPressed: () => openScreen(context, const _ExamplePage()),
       ),
       children: [
         AppSwitchRow(
@@ -70,6 +69,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
         _calendar(),
         _cards(),
         _map(),
+        _actions(),
         _small(),
       ],
     );
@@ -600,6 +600,101 @@ class _GalleryScreenState extends State<GalleryScreen> {
       ),
     );
   }
+
+  /// Плитки, пункты меню, ссылки и варианты на выбор.
+  Widget _actions() => AppSection(
+    title: 'AppIconTile, AppMenuItem, AppLinkCard, AppOptionRow, AppCallButton',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        SizedBox(
+          height: 84,
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(
+                child: AppIconTile(
+                  icon: AppIcons.calendar,
+                  label: 'Плитка',
+                  onTap: () {},
+                ),
+              ),
+              Expanded(
+                child: AppIconTile(
+                  icon: AppIcons.more,
+                  label: 'Все',
+                  highlighted: true,
+                  onTap: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          children: [
+            for (final (index, icon) in const [
+              AppIcons.home,
+              AppIcons.chat,
+            ].indexed)
+              Expanded(
+                child: AppMenuItem(
+                  icon: icon,
+                  label: index == 0 ? 'Главная' : 'Чаты',
+                  selected: index == 0,
+                  count: index * 3,
+                  onTap: () {},
+                ),
+              ),
+          ],
+        ),
+        AppLinkCard(
+          icon: AppIcons.calendar,
+          title: 'История',
+          hint: 'Ведёт на другой экран',
+          onTap: () {},
+        ),
+        for (final time in const ['Завтра, 9–12', 'Завтра, 15–18'])
+          AppOptionRow(
+            title: time,
+            selected: time == _option,
+            inCard: false,
+            onTap: () => setState(() => _option = time),
+          ),
+        const AppOptionRow(
+          title: 'Завтра, 12–15',
+          subtitle: 'Занято',
+          busy: true,
+          inCard: false,
+        ),
+        Material(
+          color: context.colors.brand,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.page),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppCallButton(
+                    icon: AppIcons.microphone,
+                    label: 'Микрофон',
+                    onTap: () {},
+                  ),
+                ),
+                Expanded(
+                  child: AppCallButton(
+                    icon: AppIcons.speaker,
+                    label: 'Громкая связь',
+                    highlighted: true,
+                    onTap: () {},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _small() => AppSection(
     title: 'Мелочи',

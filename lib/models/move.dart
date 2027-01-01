@@ -16,7 +16,6 @@ class Move {
     required this.reason,
     required this.silent,
     required this.masterTurn,
-    required this.roundsLeft,
     this.options = const [],
     this.suggested = const [],
   });
@@ -29,21 +28,20 @@ class Move {
   /// Ждём мастера. false: решает клиент.
   final bool masterTurn;
 
-  /// Сколько раз мастер ещё может предложить время.
-  final int roundsLeft;
-
   /// Что предложил мастер. Часть могли уже занять.
   final List<MoveOption> options;
 
   /// Ближайшее свободное время: подсказка мастеру, пока его очередь.
   final List<MoveTime> suggested;
 
+  /// Варианты, которые ещё никто не занял.
   List<MoveOption> get free => [
     for (final option in options)
       if (option.isFree) option,
   ];
 }
 
+/// Одно время, которое предложил мастер.
 class MoveOption {
   const MoveOption({
     required this.id,

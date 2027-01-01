@@ -131,6 +131,7 @@ class _Paced {
   int _open = 0;
   final _queue = Queue<Completer<void>>();
 
+  /// Просит картинку. Не вышло: пробует ещё, пока есть время.
   Future<http.Response> get(Uri url) async {
     final deadline = DateTime.now().add(_totalLimit);
     for (var attempt = 0; ; attempt++) {
@@ -143,6 +144,7 @@ class _Paced {
     }
   }
 
+  /// Один запрос. Одновременно идёт не больше `_maxOpen`, остальные ждут.
   Future<http.Response> _send(Uri url, DateTime deadline) async {
     if (_open == _maxOpen) {
       final place = Completer<void>();
@@ -167,6 +169,7 @@ class _Paced {
     }
   }
 
+  /// Ждёт своей очереди, чтобы не превысить частоту запросов.
   Future<void> _turn(DateTime deadline) async {
     final now = DateTime.now();
     var start = now;
@@ -181,6 +184,7 @@ class _Paced {
   }
 }
 
+/// О каком отказе уже написали в журнал.
 int? _lastWarning;
 
 /// Одну и ту же причину говорим один раз: картинок на экране десятки.

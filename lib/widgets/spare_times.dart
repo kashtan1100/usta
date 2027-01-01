@@ -157,6 +157,7 @@ class SparesCard extends StatelessWidget {
   final Booking booking;
   final VoidCallback onEdit;
 
+  /// Показывать нечего.
   static bool isEmpty(Booking booking) => booking.toMe
       // В переносе они уже есть в [SpareShift].
       ? booking.freeSpares.isEmpty || booking.can(BookingAction.shift)

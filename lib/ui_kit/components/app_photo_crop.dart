@@ -19,6 +19,7 @@ class AppCrop {
   final Offset center;
   final double zoom;
 
+  /// Какой кусок фото останется.
   Rect rect(Size photo) => Rect.fromCenter(
     center: center,
     width: photo.shortestSide / zoom,
@@ -158,6 +159,7 @@ class _EagerScale extends ScaleGestureRecognizer {
   }
 }
 
+/// Рисует выбранный кусок фото.
 class _CropPainter extends CustomPainter {
   const _CropPainter(this.photo, this.rect, this.shade);
 

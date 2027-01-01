@@ -98,7 +98,10 @@ class MessageBubble extends StatelessWidget {
     final color = isMissed ? context.colors.danger : context.colors.ink;
     return MergeSemantics(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.card,
+          vertical: AppSpacing.md,
+        ),
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -130,7 +133,10 @@ class MessageBubble extends StatelessWidget {
     final fromMe = message.fromMe;
     return MergeSemantics(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.card,
+          vertical: AppSpacing.md,
+        ),
         decoration: BoxDecoration(
           color: fromMe ? context.colors.brand : context.colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),

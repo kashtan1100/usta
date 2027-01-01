@@ -20,6 +20,7 @@ class NoMicrophone implements Exception {
   const NoMicrophone();
 }
 
+/// Голос одного звонка. Отдельно, чтобы в тестах подменить.
 abstract class CallVoice {
   /// Настройки связи для второй стороны, передать через сервер.
   void Function(Json data)? onSignal;
@@ -32,8 +33,12 @@ abstract class CallVoice {
 
   /// [outgoing]: начинает тот, кто звонит.
   Future<void> connect(List<Json> ice, {required bool outgoing});
+
+  /// Настройки связи от второй стороны.
   Future<void> receive(Json data);
   void setMicrophone(bool on);
+
+  /// Громкая связь.
   Future<void> setSpeaker(bool on);
   Future<void> close();
 }
@@ -105,6 +110,7 @@ class WebRtcVoice extends CallVoice {
     }
   }
 
+  /// Предлагает второй стороне, как соединиться. [restart]: связь пропала.
   Future<void> _offer({bool restart = false}) async {
     final connection = _connection!;
     final offer = await connection.createOffer({
@@ -154,6 +160,7 @@ class WebRtcVoice extends CallVoice {
     }
   });
 
+  /// Применяет настройки второй стороны.
   Future<void> _apply(RTCPeerConnection connection, Json data) async {
     if (data['description'] case final Map<dynamic, dynamic> map) {
       final type = map['type'] as String;
@@ -207,6 +214,7 @@ class WebRtcVoice extends CallVoice {
     if (microphone != null) await _release(microphone);
   }
 
+  /// Выключает микрофон.
   Future<void> _release(MediaStream stream) async {
     for (final track in stream.getTracks()) {
       await track.stop();

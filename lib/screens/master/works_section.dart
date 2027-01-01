@@ -48,11 +48,9 @@ class _WorksSectionState extends State<WorksSection> {
               for (final work in works)
                 WorkCard(
                   work: work,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          WorkScreen(master: widget.master, work: work),
-                    ),
+                  onTap: () => openScreen(
+                    context,
+                    WorkScreen(master: widget.master, work: work),
                   ),
                 ),
             ],

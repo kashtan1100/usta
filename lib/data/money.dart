@@ -38,6 +38,7 @@ Future<ListPage<EarningItem>> loadEarnings(
 /// Надёжность вошедшего мастера для карточек в кабинете и в записях.
 final reliability = ReliabilityData();
 
+/// Надёжность вошедшего мастера.
 class ReliabilityData extends ChangeNotifier {
   Reliability? _value;
   ApiException? _error;

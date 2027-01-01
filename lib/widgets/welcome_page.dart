@@ -64,7 +64,10 @@ class WelcomePage extends StatelessWidget {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.section, bottom: 24),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.section,
+            bottom: AppSpacing.xxl,
+          ),
           child: AppContent(maxWidth: AppWidth.form, child: _choice(context)),
         ),
       ],

@@ -2,6 +2,7 @@ import '../models/chat.dart';
 import 'call_labels.dart';
 import 'translations.dart';
 
+/// Переписка словами.
 extension ChatLabels on Translations {
   /// Имя собеседника. Клиент мог его не указать.
   String peerName(ChatPeer peer) =>

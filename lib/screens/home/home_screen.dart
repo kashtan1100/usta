@@ -53,9 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _open(Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  void _open(Widget screen) => openScreen(context, screen);
 
   void _show(HomeMenuItem tab) => setState(() => _tab = tab);
 

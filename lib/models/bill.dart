@@ -9,8 +9,6 @@ class Bill {
     this.accepted = false,
     this.byMaster,
     this.masterTurn,
-    this.offers = const [],
-    this.offersLeft = 0,
     this.minPrice,
     this.maxPrice,
     this.openUntil,
@@ -36,10 +34,6 @@ class Bill {
 
   /// Чей ответ ждём: true мастера, false клиента, null ничей.
   final bool? masterTurn;
-  final List<BillOffer> offers;
-
-  /// Сколько раз мастер ещё может назвать цену.
-  final int offersLeft;
 
   /// Пределы суммы. Есть, только пока не оплачено.
   final int? minPrice;
@@ -60,22 +54,6 @@ class Bill {
   /// Последняя попытка оплаты.
   final Payment? payment;
   final WorkProblem? problem;
-}
-
-class BillOffer {
-  const BillOffer({
-    required this.byMaster,
-    required this.price,
-    required this.accepted,
-    required this.at,
-  });
-
-  final bool byMaster;
-  final int price;
-
-  /// Это согласие мастера на сумму клиента, а не новая цена.
-  final bool accepted;
-  final DateTime at;
 }
 
 /// Клиент заплатил, а с работой что-то не так. [masterWon] null, пока

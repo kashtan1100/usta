@@ -37,6 +37,7 @@ enum City {
 /// и к аккаунту не относится. Нужен, только чтобы открыть карту.
 final homeCity = HomeCity();
 
+/// Город, с которого открывается карта, пока нет места точнее.
 class HomeCity extends ChangeNotifier {
   static const _key = 'city';
 

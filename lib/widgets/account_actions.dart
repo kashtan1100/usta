@@ -40,9 +40,7 @@ class AccountActions extends StatelessWidget {
           kind: AppButtonKind.secondary,
           onPressed: () {
             FocusManager.instance.primaryFocus?.unfocus();
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const RoleScreen()));
+            openScreen(context, const RoleScreen());
           },
         ),
       ),

@@ -10,12 +10,11 @@ import 'place_screen.dart';
 /// Даёт выбрать место: из своих, а если их ещё нет, сразу добавить первое.
 /// null: ничего не выбрали. [address]: что человек уже успел написать.
 Future<Place?> openPlaces(BuildContext context, {String address = ''}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<Place>(
-        builder: (_) => places.list.isEmpty
-            ? PlaceScreen(address: address)
-            : const PlacesScreen(),
-      ),
+    openScreen<Place>(
+      context,
+      places.list.isEmpty
+          ? PlaceScreen(address: address)
+          : const PlacesScreen(),
     );
 
 /// «Мои места». Нажатие выбирает место и закрывает экран с ним.
@@ -82,11 +81,7 @@ class PlacesScreen extends StatelessWidget {
             icon: AppIcons.edit,
             kind: AppIconButtonKind.muted,
             label: t('place.editNamed', {'name': place.label}),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => PlaceScreen(place: place),
-              ),
-            ),
+            onPressed: () => openScreen(context, PlaceScreen(place: place)),
           ),
         ),
       ),

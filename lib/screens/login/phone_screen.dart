@@ -21,8 +21,7 @@ import 'code_screen.dart';
 /// [role]: кем войти, если роль ещё не выбрана.
 Future<bool> requireSignIn(BuildContext context, {UserRole? role}) async {
   if (session.isSignedIn) return true;
-  final signedIn = await Navigator.of(context)
-      .push(MaterialPageRoute<bool>(builder: (_) => PhoneScreen(role: role)));
+  final signedIn = await openScreen<bool>(context, PhoneScreen(role: role));
   return signedIn ?? false;
 }
 

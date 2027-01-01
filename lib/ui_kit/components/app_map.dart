@@ -39,6 +39,7 @@ class AppMapMarker {
 Color _markColor(BuildContext context) =>
     AppMapTiles.canRecolor ? context.colors.primary : AppColors.light.primary;
 
+/// Булавка: остриё показывает на точку.
 class _Pin extends StatelessWidget {
   const _Pin();
 
@@ -209,11 +210,7 @@ class _AppMapState extends State<AppMap> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
     final interactive = widget.interactive;
-    final area = widget.area;
-    final onTap = widget.onTap;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: widget.label,
       container: true,
@@ -225,138 +222,145 @@ class _AppMapState extends State<AppMap> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final size = constraints.biggest;
-                  if (size.isEmpty) return const SizedBox.shrink();
-                  final (center, zoom) = _start(size);
-                  return FlutterMap(
-                    // Картинку двигать нечем, поэтому строим её заново.
-                    key: interactive ? null : ValueKey(_picture),
-                    mapController: interactive ? _controller : null,
-                    options: MapOptions(
-                      initialCenter: center,
-                      initialZoom: zoom,
-                      minZoom: _minZoom,
-                      maxZoom: AppMapTiles.maxZoom,
-                      backgroundColor: context.colors.track,
-                      cameraConstraint:
-                          const CameraConstraint.containLatitude(),
-                      interactionOptions: InteractionOptions(
-                        // Повёрнутая карта только путает.
-                        flags: interactive
-                            ? InteractiveFlag.all & ~InteractiveFlag.rotate
-                            : InteractiveFlag.none,
-                        // Курсор остаётся в поле поиска.
-                        keyboardOptions: const KeyboardOptions(
-                          autofocus: false,
-                        ),
-                      ),
-                      onPositionChanged: (camera, byUser) {
-                        if (byUser) widget.onMoved?.call(camera.center);
-                      },
-                      onTap: onTap == null ? null : (_, point) => onTap(point),
-                    ),
-                    children: [
-                      TileLayer(
-                        key: ValueKey(_attempt),
-                        urlTemplate: AppMapTiles.url,
-                        tileProvider: _tiles,
-                        maxNativeZoom: AppMapTiles.maxZoom.toInt(),
-                        errorTileCallback: _onTileError,
-                        // Меняем именно это: с новым ключом или обёрткой слой
-                        // начался бы заново, а источник у него уже закрыт.
-                        tileBuilder: isDark && AppMapTiles.canRecolor
-                            ? _darkTile
-                            : null,
-                        evictErrorTileStrategy:
-                            EvictErrorTileStrategy.notVisibleRespectMargin,
-                      ),
-                      if (area != null)
-                        CircleLayer(
-                          circles: [
-                            CircleMarker(
-                              point: area,
-                              radius: widget.areaRadius,
-                              useRadiusInMeter: true,
-                              color: _markColor(context)
-                                  .withValues(alpha: 0.18),
-                              borderColor: _markColor(context),
-                              borderStrokeWidth: 2,
-                            ),
-                          ],
-                        ),
-                      if (widget.zone case final zone?) AppMapZoneLayer(zone),
-                      MarkerLayer(
-                        markers: [
-                          for (final marker in widget.markers)
-                            Marker(
-                              point: marker.point,
-                              width: marker.size,
-                              height: marker.size,
-                              alignment: marker.isPin
-                                  ? Alignment.topCenter
-                                  : Alignment.center,
-                              child: marker.child,
-                            ),
-                        ],
-                      ),
-                      ?widget.layer,
-                    ],
-                  );
+                  return size.isEmpty ? const SizedBox.shrink() : _map(size);
                 },
               ),
             ),
           ),
-          if (widget.centerPin)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  // Нижний конец булавки ровно посередине.
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 36),
-                    child: AppIcon(
-                      AppIcons.pinFilled,
-                      size: 48,
-                      color: _markColor(context),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (widget.centerPin) _centerPin(),
           if (_failed)
             Positioned(
               left: 0,
               right: 0,
               bottom: interactive ? AppSizes.touch : 28,
-              child: _failure(t('map.failed')),
+              child: _failure(context.t('map.failed')),
             ),
           Positioned(right: 0, bottom: 0, child: _attribution()),
-          if (interactive)
-            Positioned(
-              right: AppSpacing.page,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpacing.sm,
-                  children: [
-                    AppIconButton(
-                      icon: AppIcons.plus,
-                      label: t('map.zoomIn'),
-                      onPressed: () => _zoom(1),
-                    ),
-                    AppIconButton(
-                      icon: AppIcons.minus,
-                      label: t('map.zoomOut'),
-                      onPressed: () => _zoom(-1),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          if (interactive) _zoomButtons(),
         ],
       ),
     );
   }
+
+  /// Сама карта, без кнопок поверх.
+  Widget _map(Size size) {
+    final interactive = widget.interactive;
+    final onTap = widget.onTap;
+    final (center, zoom) = _start(size);
+    return FlutterMap(
+      // Картинку двигать нечем, поэтому строим её заново.
+      key: interactive ? null : ValueKey(_picture),
+      mapController: interactive ? _controller : null,
+      options: MapOptions(
+        initialCenter: center,
+        initialZoom: zoom,
+        minZoom: _minZoom,
+        maxZoom: AppMapTiles.maxZoom,
+        backgroundColor: context.colors.track,
+        cameraConstraint: const CameraConstraint.containLatitude(),
+        interactionOptions: InteractionOptions(
+          // Повёрнутая карта только путает.
+          flags: interactive
+              ? InteractiveFlag.all & ~InteractiveFlag.rotate
+              : InteractiveFlag.none,
+          // Курсор остаётся в поле поиска.
+          keyboardOptions: const KeyboardOptions(autofocus: false),
+        ),
+        onPositionChanged: (camera, byUser) {
+          if (byUser) widget.onMoved?.call(camera.center);
+        },
+        onTap: onTap == null ? null : (_, point) => onTap(point),
+      ),
+      children: _layers(),
+    );
+  }
+
+  /// Снизу вверх: плитки, круг, зона, булавки, свой слой экрана.
+  List<Widget> _layers() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mark = _markColor(context);
+    return [
+      TileLayer(
+        key: ValueKey(_attempt),
+        urlTemplate: AppMapTiles.url,
+        tileProvider: _tiles,
+        maxNativeZoom: AppMapTiles.maxZoom.toInt(),
+        errorTileCallback: _onTileError,
+        // Меняем именно это: с новым ключом или обёрткой слой начался бы
+        // заново, а источник у него уже закрыт.
+        tileBuilder: isDark && AppMapTiles.canRecolor ? _darkTile : null,
+        evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+      ),
+      if (widget.area case final area?)
+        CircleLayer(
+          circles: [
+            CircleMarker(
+              point: area,
+              radius: widget.areaRadius,
+              useRadiusInMeter: true,
+              color: mark.withValues(alpha: 0.18),
+              borderColor: mark,
+              borderStrokeWidth: 2,
+            ),
+          ],
+        ),
+      if (widget.zone case final zone?) AppMapZoneLayer(zone),
+      MarkerLayer(
+        markers: [
+          for (final marker in widget.markers)
+            Marker(
+              point: marker.point,
+              width: marker.size,
+              height: marker.size,
+              alignment: marker.isPin ? Alignment.topCenter : Alignment.center,
+              child: marker.child,
+            ),
+        ],
+      ),
+      ?widget.layer,
+    ];
+  }
+
+  /// Булавка посередине: двигают не её, а карту.
+  Widget _centerPin() => Positioned.fill(
+    child: IgnorePointer(
+      child: Center(
+        // Нижний конец булавки ровно посередине.
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 36),
+          child: AppIcon(
+            AppIcons.pinFilled,
+            size: 48,
+            color: _markColor(context),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _zoomButtons() => Positioned(
+    right: AppSpacing.page,
+    top: 0,
+    bottom: 0,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.sm,
+        children: [
+          AppIconButton(
+            icon: AppIcons.plus,
+            label: context.t('map.zoomIn'),
+            onPressed: () => _zoom(1),
+          ),
+          AppIconButton(
+            icon: AppIcons.minus,
+            label: context.t('map.zoomOut'),
+            onPressed: () => _zoom(-1),
+          ),
+        ],
+      ),
+    ),
+  );
 
   /// Светлое становится тёмным, цвета остаются собой, но бледнее: парк
   /// зелёный, вода синяя, а булавки и аватары заметнее всего.
@@ -370,6 +374,7 @@ class _AppMapState extends State<AppMap> {
     ...[0, 0, 0, 1, 0],
   ]);
 
+  /// Карта не загрузилась.
   Widget _failure(String text) => Center(
     child: Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
@@ -403,6 +408,7 @@ class _AppMapState extends State<AppMap> {
     ),
   );
 
+  /// Чья карта: указать авторов требуют их условия.
   Widget _attribution() {
     final text = Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),

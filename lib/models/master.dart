@@ -9,6 +9,7 @@ import 'trade.dart';
 import 'travel_zone.dart';
 import 'work.dart';
 
+/// Мастер из каталога.
 class Master {
   const Master({
     required this.id,
@@ -99,6 +100,7 @@ class Master {
   int get worksCount =>
       collections.fold(0, (sum, collection) => sum + collection.worksCount);
 
+  /// Район может быть не один: «Чиланзар, Сергели».
   bool worksIn(String district) => this.district
       .split(',')
       .any((own) => own.trim().toLowerCase() == district.toLowerCase());

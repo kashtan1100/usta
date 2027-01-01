@@ -17,6 +17,7 @@ import 'session.dart';
 /// После выхода они с устройства исчезают.
 final places = Places();
 
+/// Места человека. Без входа лежат на устройстве, после входа на сервере.
 class Places extends ChangeNotifier {
   Places() {
     session.addListener(_onSession);
@@ -39,7 +40,10 @@ class Places extends ChangeNotifier {
   int _request = 0;
   Future<void>? _moving;
 
+  /// Все места, выбранное первым.
   List<Place> get list => List.unmodifiable([..._local, ..._saved]);
+
+  /// Выбранное место: к нему едет мастер и от него считаем расстояние.
   Place? get current => _local.firstOrNull ?? _saved.firstOrNull;
 
   /// То же место со свежими данными. null, если его удалили.
@@ -189,6 +193,7 @@ class Places extends ChangeNotifier {
   Future<void> _move() =>
       _moving ??= _moveAll().whenComplete(() => _moving = null);
 
+  /// После входа переносит места с устройства на сервер.
   Future<void> _moveAll() async {
     // С конца: выбранное добавляем последним, и оно останется выбранным.
     while (_local.isNotEmpty && session.isSignedIn) {

@@ -122,11 +122,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           MasterCard(
             key: ValueKey(master.id),
             master: master,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => MasterScreen(master: master),
-              ),
-            ),
+            onTap: () => openScreen(context, MasterScreen(master: master)),
           ),
       ],
     );

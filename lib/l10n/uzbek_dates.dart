@@ -26,6 +26,7 @@ void addUzbekDates() {
   );
 }
 
+/// Добавляет названия дней и месяцев для одного языка.
 void _add(
   String locale, {
   required String months,

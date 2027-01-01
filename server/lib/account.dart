@@ -8,6 +8,7 @@ import 'http.dart';
 import 'masters.dart';
 import 'schedule.dart';
 
+/// Кем человек пользуется приложением. У одного могут быть обе роли.
 const roles = {'client', 'master'};
 
 /// Те же имена, что в приложении: `Trade` и `Experience`.
@@ -15,6 +16,8 @@ const _trades = {
   'plumber', 'electrician', 'finishing', 'tiling', //
   'furniture', 'climate', 'welding',
 };
+
+/// Стаж мастера.
 const _experience = {'under1', 'from1to3', 'from4to8', 'over9'};
 
 /// Пока фото это рисунки из приложения, чужих имён быть не может.

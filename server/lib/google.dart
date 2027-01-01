@@ -20,12 +20,14 @@ class GoogleLogin {
 
   static const callbackPath = '/auth/google/callback';
 
+  /// Ключи Google есть в `.env`. Без них кнопка входа закрыта.
   bool get isReady =>
       _config.googleClientId != null && _config.googleClientSecret != null;
 
   /// Такой же адрес надо вписать в Google Cloud Console.
   String get _redirectUri => 'http://localhost:${_config.port}$callbackPath';
 
+  /// Страница Google, которую открыть человеку.
   String link(String state, String verifier) =>
       Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
         'client_id': _config.googleClientId,
@@ -78,6 +80,7 @@ class GoogleLogin {
     }
   }
 
+  /// Меняет одноразовый код от Google на то, кто вошёл.
   Future<Identity> _exchange(String code, String verifier) async {
     final response = await _client
         .post(
@@ -120,6 +123,7 @@ class GoogleLogin {
   }
 }
 
+/// Google отказал. Текст только для журнала сервера.
 class _GoogleError implements Exception {
   const _GoogleError(this.text);
 

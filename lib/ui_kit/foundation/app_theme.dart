@@ -67,6 +67,7 @@ extension AppThemeContext on BuildContext {
   _AppStyle get _style => Theme.of(this).extension<_AppStyle>()!;
 }
 
+/// Палитра и стили текста внутри темы Flutter.
 class _AppStyle extends ThemeExtension<_AppStyle> {
   const _AppStyle(this.colors, this.text);
 

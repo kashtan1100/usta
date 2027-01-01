@@ -17,6 +17,7 @@ const testDistricts = [
   'Яккасарай',
 ];
 
+/// Мастера для тестов: приложение берёт своих с сервера.
 const testMasters = [
   Master(
     id: 0,

@@ -83,8 +83,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
 
   Future<void> _pickPoint() async {
     if (!mounted) return;
-    final point = await Navigator.of(context)
-        .push(MaterialPageRoute<LatLng>(builder: (_) => const PointScreen()));
+    final point = await openScreen<LatLng>(context, const PointScreen());
     if (point != null && mounted) setState(() => _point = point);
   }
 

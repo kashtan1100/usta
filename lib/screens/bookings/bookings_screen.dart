@@ -43,11 +43,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   /// Остальные недавние есть в истории.
   static const _recentShown = 4;
 
-  void _open(Booking booking) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => BookingScreen(booking)));
-
-  void _openHistory({required bool toMe}) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => HistoryScreen(toMe: toMe)));
+  void _open(Booking booking) => openScreen(context, BookingScreen(booking));
 
   @override
   Widget build(BuildContext context) => LiveData(
@@ -110,109 +106,30 @@ class _BookingsScreenState extends State<BookingsScreen> {
   ];
 
   List<Widget> _content({required bool toMe}) {
-    final t = context.t;
-    if (!session.isSignedIn) {
-      return [
-        AppEmpty(
-          icon: AppIcons.calendar,
-          title: t('booking.guest'),
-          hint: t('booking.guestHint'),
-          action: AppButton(
-            label: t('login.submit'),
-            onPressed: () => requireSignIn(context),
-          ),
-        ),
-      ];
-    }
-    final error = bookings.error;
+    if (!session.isSignedIn) return [_guest()];
     final list = bookings.list;
-    if (list == null) {
-      return [
-        if (error == null)
-          AppLoading(label: t('common.loading'))
-        else
-          AppEmpty(
-            icon: AppIcons.offline,
-            title: t.error(error),
-            hint: t('error.retryHint'),
-            action: AppButton(
-              label: t('common.retry'),
-              onPressed: bookings.load,
-            ),
-          ),
-      ];
-    }
+    if (list == null) return [_notLoaded()];
 
     final own = list.where((booking) => booking.toMe == toMe).toList();
     if (own.isEmpty) {
-      return [
-        AppEmpty(
-          icon: AppIcons.calendar,
-          title: t(toMe ? 'booking.emptyToMe' : 'booking.emptyMine'),
-          hint: t(toMe ? 'booking.emptyToMeHint' : 'booking.emptyMineHint'),
-          action: toMe
-              ? null
-              : AppButton(
-                  label: t('chats.findMaster'),
-                  onPressed: widget.onFindMaster,
-                ),
-        ),
-        // Здесь только последний месяц, раньше записи могли быть.
-        _history(toMe: toMe),
-      ];
+      // Здесь только последний месяц, раньше записи могли быть.
+      return [_empty(toMe: toMe), _history(toMe: toMe)];
     }
-    final now = DateTime.now();
-    // На эти отвечаю я, первой та, на которую отвечать раньше. У клиента
-    // они в «Нужно ваше действие».
-    final fresh =
-        own
-            .where(
-              (booking) => toMe && booking.isWaiting && booking.needsAnswer,
-            )
-            .toList()
-          ..sort((a, b) => a.respondBy.compareTo(b.respondBy));
-    // А здесь ждём другую сторону.
-    final waiting = own
-        .where(
-          (booking) =>
-              (booking.isWaiting || booking.isMoving) && !booking.needsAnswer,
-        )
-        .toList();
-    // Кому мастеру предложить другое время: все на одном экране.
-    final moving = own
-        .where((booking) => toMe && booking.isMoving && booking.needsAnswer)
-        .length;
-    final attention = own.where((booking) => booking.needsMe(now)).toList();
-    final upcoming = own
-        .where(
-          (booking) =>
-              !booking.isWaiting &&
-              !booking.isMoving &&
-              !booking.needsMe(now) &&
-              booking.status.isActive,
-        )
-        .toList();
-    final recent =
-        own
-            .where(
-              (booking) => !booking.status.isActive && !booking.needsMe(now),
-            )
-            .toList()
-          ..sort((a, b) => b.starts.compareTo(a.starts));
-
+    final groups = _Groups(own, DateTime.now(), toMe: toMe);
+    final error = bookings.error;
     // Показываем прежние записи, но честно говорим, что они не свежие.
-    final failed = [if (error != null) AppErrorText(t.error(error))];
+    final failed = [if (error != null) AppErrorText(context.t.error(error))];
     final urgent = [
-      if (moving > 0) _moves(moving),
-      ..._section('booking.attention', attention),
-      ..._section('booking.new', fresh),
+      if (groups.moving > 0) _moves(groups.moving),
+      ..._section('booking.attention', groups.attention),
+      ..._section('booking.new', groups.fresh),
     ];
     final others = [
-      ..._section('booking.waiting', waiting),
-      ..._section('booking.upcoming', upcoming),
+      ..._section('booking.waiting', groups.waiting),
+      ..._section('booking.upcoming', groups.upcoming),
       ..._section(
         'booking.recent',
-        recent.take(_recentShown).toList(),
+        groups.recent.take(_recentShown).toList(),
         // Видны не все, остальные в истории: число бы путало.
         hasCount: false,
       ),
@@ -246,48 +163,70 @@ class _BookingsScreenState extends State<BookingsScreen> {
     ];
   }
 
+  Widget _guest() {
+    final t = context.t;
+    return AppEmpty(
+      icon: AppIcons.calendar,
+      title: t('booking.guest'),
+      hint: t('booking.guestHint'),
+      action: AppButton(
+        label: t('login.submit'),
+        onPressed: () => requireSignIn(context),
+      ),
+    );
+  }
+
+  /// Записей ещё не видели: ждём ответа или связи нет.
+  Widget _notLoaded() {
+    final t = context.t;
+    final error = bookings.error;
+    if (error == null) return AppLoading(label: t('common.loading'));
+    return AppEmpty(
+      icon: AppIcons.offline,
+      title: t.error(error),
+      hint: t('error.retryHint'),
+      action: AppButton(label: t('common.retry'), onPressed: bookings.load),
+    );
+  }
+
+  Widget _empty({required bool toMe}) {
+    final t = context.t;
+    return AppEmpty(
+      icon: AppIcons.calendar,
+      title: t(toMe ? 'booking.emptyToMe' : 'booking.emptyMine'),
+      hint: t(toMe ? 'booking.emptyToMeHint' : 'booking.emptyMineHint'),
+      action: toMe
+          ? null
+          : AppButton(
+              label: t('chats.findMaster'),
+              onPressed: widget.onFindMaster,
+            ),
+    );
+  }
+
+  /// «Предложите другое время»: скольким клиентам.
   Widget _moves(int count) {
     final t = context.t;
-    return AppCard(
+    return AppLinkCard(
+      icon: AppIcons.calendar,
+      title: t('move.title'),
+      hint: t('move.count', {'count': count}),
       selected: true,
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const MovesScreen())),
-      child: AppListRow(
-        leading: AppIcon(
-          AppIcons.calendar,
-          color: context.colors.onPrimarySoft,
-        ),
-        title: t('move.title'),
-        subtitle: t('move.count', {'count': count}),
-        trailing: AppIcon(
-          AppIcons.next,
-          size: 20,
-          color: context.colors.onPrimarySoft,
-        ),
-      ),
+      onTap: () => openScreen(context, const MovesScreen()),
     );
   }
 
   Widget _history({required bool toMe}) {
     final t = context.t;
-    return AppCard(
-      onTap: () => _openHistory(toMe: toMe),
-      child: AppListRow(
-        leading: AppIcon(
-          AppIcons.calendar,
-          color: context.colors.textSecondary,
-        ),
-        title: t('history.title'),
-        subtitle: t(toMe ? 'history.toMeHint' : 'history.mineHint'),
-        trailing: AppIcon(
-          AppIcons.next,
-          size: 20,
-          color: context.colors.textSecondary,
-        ),
-      ),
+    return AppLinkCard(
+      icon: AppIcons.calendar,
+      title: t('history.title'),
+      hint: t(toMe ? 'history.toMeHint' : 'history.mineHint'),
+      onTap: () => openScreen(context, HistoryScreen(toMe: toMe)),
     );
   }
 
+  /// Раздел с карточками. Пустой не показываем.
   List<Widget> _section(
     String titleKey,
     List<Booking> list, {
@@ -313,4 +252,44 @@ class _BookingsScreenState extends State<BookingsScreen> {
         ),
       ),
   ];
+}
+
+/// Записи одной вкладки, разложенные по разделам экрана.
+class _Groups {
+  _Groups(List<Booking> own, DateTime now, {required this.toMe}) {
+    for (final booking in own) {
+      final isAsked = booking.isWaiting || booking.isMoving;
+      if (booking.needsMe(now)) attention.add(booking);
+      if (isAsked && !booking.needsAnswer) waiting.add(booking);
+      if (toMe && booking.needsAnswer) {
+        if (booking.isWaiting) fresh.add(booking);
+        if (booking.isMoving) moving++;
+      }
+      if (!isAsked && !booking.needsMe(now)) {
+        (booking.status.isActive ? upcoming : recent).add(booking);
+      }
+    }
+    fresh.sort((a, b) => a.respondBy.compareTo(b.respondBy));
+    recent.sort((a, b) => b.starts.compareTo(a.starts));
+  }
+
+  final bool toMe;
+
+  /// «Нужно ваше действие».
+  final attention = <Booking>[];
+
+  /// Новые заявки мастеру, первой та, на которую отвечать раньше. У клиента
+  /// такие в [attention].
+  final fresh = <Booking>[];
+
+  /// Ждём ответа другой стороны.
+  final waiting = <Booking>[];
+  final upcoming = <Booking>[];
+
+  /// Закрытые, сначала новые.
+  final recent = <Booking>[];
+
+  /// Скольким клиентам мастеру предложить другое время. Сами они на
+  /// отдельном экране.
+  int moving = 0;
 }

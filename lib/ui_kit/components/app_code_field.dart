@@ -160,6 +160,7 @@ class _AppCodeFieldState extends State<AppCodeField> {
   );
 }
 
+/// Оставляет только цифры, не больше длины кода.
 class _CodeFormatter extends TextInputFormatter {
   _CodeFormatter(this.length);
 

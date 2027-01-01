@@ -62,6 +62,7 @@ void addFileRoutes(Router router, Files files) {
   });
 }
 
+/// Фото людей: приём, хранение на диске и раздача.
 class Files {
   Files(this._db, Config config, {this._clock = DateTime.now})
     : _folder = Directory(config.filesDir).absolute.path;
@@ -140,6 +141,8 @@ class Files {
     return name;
   });
 
+  /// Обработка фото занимает память, поэтому одновременно идёт немного,
+  /// остальные ждут очереди.
   Future<T> _inTurn<T>(Future<T> Function() work) async {
     if (_workers == _maxWorkers) {
       if (_queue.length == _maxWaiting) throw const ApiError(503, 'server');
@@ -161,6 +164,7 @@ class Files {
     }
   }
 
+  /// Читает фото из запроса и следит за размером и временем.
   static Future<Uint8List> _read(Request request) async {
     final bytes = BytesBuilder(copy: false);
     // Присылают по капле: место в очереди надолго не занимать.
@@ -180,6 +184,8 @@ class Files {
   }
 
   // Отдельно от объекта: в другой изолят уйдут только байты.
+
+  /// Проверяет фото и готовит его в двух размерах.
   static Future<Map<String, Uint8List>> _prepare(
     Uint8List bytes,
     PhotoKind kind,
@@ -229,6 +235,7 @@ class Files {
     );
   }
 
+  /// Удаляет оба размера с диска.
   Future<void> _delete(String name) async {
     try {
       for (final size in const ['s', 'l']) {

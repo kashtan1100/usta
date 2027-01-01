@@ -168,9 +168,7 @@ class _BookingAnswerState extends State<BookingAnswer> {
       case DeclineAnswer.offer:
         await showTravelOffer(screen, bookings.byId(booking.id) ?? booking);
       case DeclineAnswer.schedule:
-        await Navigator.of(
-          screen,
-        ).push(MaterialPageRoute<void>(builder: (_) => const ScheduleScreen()));
+        await openScreen(screen, const ScheduleScreen());
       case DeclineAnswer.spare || null:
         break;
     }
@@ -309,6 +307,7 @@ Future<bool> confirmCancel(
   }
 }
 
+/// Чем кончится отмена для денег.
 String _cancelText(Translations t, Booking booking) {
   final payment = booking.travel?.payment;
   return [

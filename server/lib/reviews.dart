@@ -118,6 +118,7 @@ const reviewJson = '''
       'large', coalesce(paid_labor(r.booking_id, r.created_at)
         >= setting('review_large_from'), false))''';
 
+/// Прислали тот же отзыв ещё раз.
 Future<bool> isSameReview(
   Session tx,
   int booking,

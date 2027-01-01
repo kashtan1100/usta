@@ -81,6 +81,7 @@ class Travel {
   int? get openPrice => agreed ? null : price;
 }
 
+/// Цена за проезд, которую назвала одна сторона.
 class TravelOffer {
   const TravelOffer({
     required this.byMaster,
