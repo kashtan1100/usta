@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../data/city.dart';
 import '../../data/links.dart';
 import '../../data/places.dart';
 import '../../l10n/translations.dart';
@@ -48,7 +49,7 @@ class _MastersMapState extends State<MastersMap> {
           children: [
             Positioned.fill(
               child: AppMap(
-                center: home ?? groups.keys.firstOrNull ?? AppMap.start,
+                center: home ?? groups.keys.firstOrNull ?? homeCity.start,
                 zoom: AppMap.startZoom,
                 fit: [...groups.keys, ?home],
                 fitPadding: EdgeInsets.fromLTRB(

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/bookings.dart' as app;
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/city.dart';
 import 'package:usta/data/chats.dart' as app_chats;
 import 'package:usta/data/links.dart';
 import 'package:usta/data/places.dart' as app_places;
@@ -370,6 +371,7 @@ class FakeServer {
     app_places.places.reset();
     session.reset();
     await session.restore();
+    await homeCity.restore();
     await app_places.places.restore();
   }
 

@@ -614,6 +614,8 @@ void main() {
         await open(find.text('Выбрать место'), PointScreen);
         await open(find.text('Определить моё место'), PointScreen);
         expect(find.textContaining('закрыт'), findsOneWidget);
+        await open(find.text('Город'), PointScreen);
+        await open(find.text('Фергана'), PointScreen);
         await tester.tapAt(tester.getCenter(find.byType(AppMap)));
         // Карта ждёт, не второе ли это нажатие.
         await tester.pump(const Duration(seconds: 1));

@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../data/city.dart';
 import '../../data/links.dart';
 import '../../data/location.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/city_button.dart';
 
 /// Выбор точки: карта на весь экран, булавка посередине. Закрывается
 /// с выбранной точкой. Макета нет.
@@ -23,7 +25,8 @@ class PointScreen extends StatefulWidget {
     this.zoom = _PointScreenState._closeZoom,
   });
 
-  /// null: начинаем с Ташкента, и выбрать можно, только когда карту сдвинули.
+  /// null: начинаем с города [homeCity], и выбрать можно, только когда карту
+  /// сдвинули.
   final LatLng? initial;
 
   /// С каким масштабом показать [initial].
@@ -57,6 +60,16 @@ class _PointScreenState extends State<PointScreen> {
   void _moveTo(LatLng point, double zoom) {
     _map.move(point, zoom);
     setState(() => _point = point);
+  }
+
+  /// Середина города ещё не место, поэтому выбрать её сразу нельзя.
+  void _showCity(City city) {
+    _map.move(city.point, AppMap.startZoom);
+    setState(() {
+      _point = null;
+      _rough = null;
+      _problem = null;
+    });
   }
 
   Future<void> _locate() async {
@@ -121,7 +134,7 @@ class _PointScreenState extends State<PointScreen> {
           children: [
             Positioned.fill(
               child: AppMap(
-                center: widget.initial ?? AppMap.start,
+                center: widget.initial ?? homeCity.start,
                 zoom: widget.initial == null ? AppMap.startZoom : widget.zoom,
                 label: t('map.move'),
                 controller: _map,
@@ -138,9 +151,15 @@ class _PointScreenState extends State<PointScreen> {
               left: 0,
               right: 0,
               top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-              child: const AppContent(
+              child: AppContent(
                 maxWidth: double.infinity,
-                child: Row(children: [AppBackButton()]),
+                child: Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    const AppBackButton(),
+                    Flexible(child: CityButton(onPicked: _showCity)),
+                  ],
+                ),
               ),
             ),
           ],

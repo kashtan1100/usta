@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
+import 'package:usta/data/city.dart';
 import 'package:usta/data/places.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/data/test_data.dart';
@@ -207,6 +208,16 @@ void main() {
       );
       await tap(tester, find.text('Куда выезжаю'));
       expect(circle(tester).radius, 5500);
+    });
+
+    testWidgets('выбрал город: первый круг там, а не у точки мастера', (
+      tester,
+    ) async {
+      await open(tester);
+      await tap(tester, find.text('Город'));
+      await tap(tester, find.text('Фергана'));
+      await tap(tester, find.text('Отметить зону'));
+      expect(circle(tester).center, zoneCenter(City.fergana.point));
     });
 
     testWidgets('круг тащат за середину и за край, карта стоит', (

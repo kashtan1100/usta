@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../data/api.dart';
+import '../../data/city.dart';
 import '../../data/links.dart';
 import '../../data/session.dart';
 import '../../data/zones.dart';
@@ -12,6 +13,7 @@ import '../../l10n/translations.dart';
 import '../../l10n/zone_labels.dart';
 import '../../models/travel_zone.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/city_button.dart';
 import '../place/point_screen.dart';
 import 'km_steps.dart';
 import 'zone_legend.dart';
@@ -52,6 +54,9 @@ class _ZoneScreenState extends State<ZoneScreen> {
   int _selected = 0;
   ApiException? _error;
   bool _saving = false;
+
+  /// Сам перевёл карту в другой город: первый круг нужен там.
+  bool _isCityPicked = false;
 
   bool get _isDirty => _saved != null && _zone != _saved;
 
@@ -163,7 +168,8 @@ class _ZoneScreenState extends State<ZoneScreen> {
     return _radii[(now + by).clamp(0, _radii.length - 1)];
   }
 
-  /// Первый круг там, где мастер отметил себя, остальные посередине карты
+  /// Первый круг там, где мастер отметил себя, или в городе, который он
+  /// выбрал на карте. Остальные посередине карты
   /// или, если там уже занято, рядом с выбранным.
   void _add([LatLng? point]) {
     if (_saving || _zone.circles.length >= _limits.circles) return;
@@ -171,7 +177,8 @@ class _ZoneScreenState extends State<ZoneScreen> {
     final center =
         point ??
         (_zone.isEmpty
-            ? session.ownMaster?.point ?? _map.camera.center
+            ? (_isCityPicked ? null : session.ownMaster?.point) ??
+                  _map.camera.center
             : _freePlace(km));
     _set(
       _zone.copyWith(
@@ -344,7 +351,27 @@ class _ZoneScreenState extends State<ZoneScreen> {
     );
   }
 
-  Widget _zoneMap() {
+  Widget _zoneMap() => Stack(
+    children: [
+      Positioned.fill(child: _circlesMap()),
+      Positioned(
+        left: MediaQuery.paddingOf(context).left + AppSpacing.page,
+        right: AppSpacing.page,
+        top: AppSpacing.md,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: CityButton(
+            onPicked: (city) {
+              _isCityPicked = true;
+              _map.move(city.point, AppMap.startZoom);
+            },
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _circlesMap() {
     final zone = _zone.onMap;
     return AppZoneMap(
       key: _mapKey,
@@ -356,7 +383,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
       onNudge: _nudge,
       onStep: _step,
       onTap: _zone.isEmpty ? _add : null,
-      center: session.ownMaster?.point ?? AppMap.start,
+      center: session.ownMaster?.point ?? homeCity.start,
       fit: zone.bounds,
       fitPadding: _fitPadding,
       controller: _map,

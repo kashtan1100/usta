@@ -16,6 +16,7 @@ class AppChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.muted = false,
+    this.icon,
   });
 
   final String label;
@@ -27,8 +28,13 @@ class AppChip extends StatelessWidget {
   /// Цвет фона экрана вместо белого: на белой карточке.
   final bool muted;
 
+  /// Иконка перед подписью.
+  final AppIcons? icon;
+
   @override
   Widget build(BuildContext context) {
+    final icon = this.icon;
+    final foreground = selected ? context.colors.onInverse : context.colors.ink;
     return Semantics(
       selected: selected,
       child: FilledButton(
@@ -40,10 +46,25 @@ class AppChip extends StatelessWidget {
               : muted
               ? context.colors.background
               : context.colors.surface,
-          foreground: selected ? context.colors.onInverse : context.colors.ink,
+          foreground: foreground,
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
-        child: Text(label),
+        child: icon == null
+            ? Text(label)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.xs,
+                children: [
+                  AppIcon(
+                    icon,
+                    size: 20,
+                    color: onTap == null
+                        ? context.colors.textSecondary
+                        : foreground,
+                  ),
+                  Flexible(child: Text(label)),
+                ],
+              ),
       ),
     );
   }

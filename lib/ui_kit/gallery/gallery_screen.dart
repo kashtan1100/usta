@@ -271,6 +271,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
         AppChipRow(
           children: [
             const AppChip(label: 'onTap: null', selected: false, onTap: null),
+            AppChip(
+              label: 'icon',
+              icon: AppIcons.pin,
+              selected: false,
+              onTap: () {},
+            ),
             for (final day in ['Сегодня', 'Завтра', 'На неделе', 'Не срочно'])
               AppChip(
                 label: day,

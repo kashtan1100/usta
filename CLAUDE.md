@@ -57,7 +57,7 @@
 
 `lib/data/`, остальное:
 
-- `location.dart`: где человек сейчас, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, `language.dart`: выбранный язык, оба лежат на устройстве
+- `location.dart`: где человек сейчас, `city.dart`: города для карты и выбранный, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, `language.dart`: выбранный язык, оба лежат на устройстве
 - `calls.dart`: заглушка звонка, в переписке о нём ничего не остаётся
 - `test_data.dart`: тестовые мастера для тестов
 
@@ -66,6 +66,7 @@
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `travel_offer_form.dart`: назвать свою цену
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
+- `city_button.dart`: кнопка «Город» поверх карты
 - `comes_to_me.dart`: просит место с точкой для «Выезжает ко мне»
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, зона на ней `AppMapZone` и `AppZoneMap`, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
 - `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы, `language_chooser.dart`: выбор языка

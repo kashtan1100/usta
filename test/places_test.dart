@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/auth.dart';
+import 'package:usta/data/city.dart';
 import 'package:usta/data/location.dart';
 import 'package:usta/data/places.dart';
 import 'package:usta/data/session.dart';
@@ -245,6 +246,40 @@ void main() {
     await tester.drag(find.byType(AppMap), const Offset(80, 60));
     await tester.pumpAndSettle();
     expect(pick().onPressed, isNotNull);
+  });
+
+  testWidgets('город: карта переходит туда и открывается там потом', (
+    tester,
+  ) async {
+    findLocation = () async => (point: chilanzar, accuracy: 50000.0);
+    await start(tester);
+    await tap(tester, find.text('Выбрать место'));
+    AppMap map() => tester.widget<AppMap>(find.byType(AppMap));
+    AppButton pick() => tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Выбрать эту точку'),
+    );
+    expect(map().center, City.tashkent.point);
+    await tap(tester, find.text('Определить моё место'));
+    expect(find.textContaining('Выберите свой город'), findsOneWidget);
+
+    await tap(tester, find.text('Город'));
+    await tap(tester, find.text('Фергана'));
+    final center = map().controller!.camera.center;
+    expect(center.latitude, closeTo(City.fergana.point.latitude, 0.001));
+    expect(center.longitude, closeTo(City.fergana.point.longitude, 0.001));
+    // Круг неточного места убрали, а середина города ещё не дом.
+    expect(map().area, isNull);
+    expect(pick().onPressed, isNull);
+    await tester.drag(find.byType(AppMap), const Offset(80, 60));
+    await tester.pumpAndSettle();
+    expect(pick().onPressed, isNotNull);
+
+    await FakeServer.restart();
+    expect(homeCity.current, City.fergana);
+    await tester.pumpWidget(const SizedBox());
+    await start(tester);
+    await tap(tester, find.text('Выбрать место'));
+    expect(map().center, City.fergana.point);
   });
 
   for (final problem in LocationProblem.values) {
