@@ -58,6 +58,8 @@ void addReviewRoutes(Router router, Pool<void> db) {
   ///
   /// `delta`: на сколько рейтинг из-за этого выше или ниже, чем был бы без.
   /// null, если событие не считается или оно пока единственное.
+  /// `multiplier`: во сколько раз отзыв весит больше или меньше обычного,
+  /// у остальных событий null.
   router.get('/me/rating', (Request request) async {
     final user = await requireUser(request, db);
     final before = request.url.queryParameters['before'];
@@ -74,7 +76,8 @@ void addReviewRoutes(Router router, Pool<void> db) {
         FROM mine WHERE counted
       )
       SELECT v.booking_id AS "bookingId", v.kind, v.stars::float8 AS stars,
-        v.at, v.counted, v.about, b.starts_at AS "startsAt",
+        v.at, v.counted,
+        CASE WHEN v.kind = 'review' THEN v.multiplier::float8 END AS multiplier, v.about, b.starts_at AS "startsAt",
         c.name AS "clientName", d.booking_id IS NOT NULL AS disputed,
         d.winner,
         CASE WHEN v.counted THEN (t.stars / nullif(t.weight, 0)
@@ -101,12 +104,22 @@ void addReviewRoutes(Router router, Pool<void> db) {
 }
 
 /// Отзыв в том виде, в каком его ждёт приложение. Для запроса из `reviews r`.
-const reviewJson = '''
+/// Видят его все, поэтому вместо суммы только `paid` и `large`.
+const reviewJson =
+    '''
   jsonb_build_object(
       'author', (SELECT u.name FROM bookings own JOIN users u
         ON u.id = own.client_id WHERE own.id = r.booking_id),
       'stars', r.stars, 'text', r.text, 'tags', r.tags,
-      'photos', r.photos, 'at', r.created_at)''';
+      'photos', r.photos, 'at', r.created_at,
+      'paid', coalesce((SELECT true $_reviewPayment), false),
+      'large', coalesce((SELECT p.amount >= setting('review_large_from')
+        $_reviewPayment), false))''';
+
+/// Тот же платёж, по которому считает вес `rating_votes`.
+const _reviewPayment = '''
+  FROM payments p WHERE p.booking_id = r.booking_id AND p.kind = 'work'
+    AND p.status IN ('paid', 'released') AND p.paid_at <= r.created_at''';
 
 Future<bool> isSameReview(
   Session tx,
@@ -121,7 +134,8 @@ Future<bool> isSameReview(
       sent['text'] == body.text('text', max: 1000, required: false);
 }
 
-/// Можно ли его оставить, уже проверено: заказчик, работа закончена, один раз.
+/// Можно ли его оставить, уже проверено: заказчик, работа закончена
+/// и оплачена, один раз.
 Future<void> saveReview(
   Session tx,
   int booking,

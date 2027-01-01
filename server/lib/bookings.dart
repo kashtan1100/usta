@@ -11,9 +11,11 @@ import 'db.dart';
 import 'http.dart';
 import 'masters.dart';
 import 'payments.dart';
+import 'reliability.dart';
 import 'reviews.dart';
 import 'schedule.dart';
 import 'visits.dart';
+import 'work_pay.dart';
 import 'zones.dart';
 
 /// Запись к мастеру: от заявки до отзыва. Что и когда можно, решает [Visit].
@@ -74,7 +76,7 @@ void addBookingRoutes(
   router.post('/bookings', (Request request) async {
     final user = await requireUser(request, db);
     final now = clock();
-    final id = await _create(db, user, await readJson(request), now);
+    final id = await _create(db, payments, user, await readJson(request), now);
     return json(await _loadBooking(db, payments, user, id, now));
   });
 
@@ -90,6 +92,10 @@ void addBookingRoutes(
         BookingAction.arrive ||
         BookingAction.dispute ||
         BookingAction.offer ||
+        BookingAction.workOffer ||
+        BookingAction.workAccept ||
+        BookingAction.workPay ||
+        BookingAction.workProblem ||
         BookingAction.review => await readJson(request),
         // Тело есть, только если принимают цену.
         BookingAction.accept => await readJson(request, optional: true),
@@ -109,7 +115,8 @@ void addBookingRoutes(
 /// - Мастер не ответил: заявка закрепляется за ним, событие `no_answer`.
 /// - Договаривались о проезде, и кто-то промолчал: `expired`, без событий.
 /// - Время прошло, а что было, никто не сказал: `closed`, на рейтинг не влияет.
-/// - Мастер пришёл, но работу никто не закрыл: `done`, отзыв оставить можно.
+/// - Мастер пришёл, но работу никто не закрыл: `done`, и деньги за работу,
+///   если клиент заплатил заранее, теперь мастера.
 /// - Неявку никто не оспорил: плату за проезд пора вернуть.
 ///
 /// Каждый срок это один запрос: статус, журнал и событие рейтинга появляются
@@ -147,7 +154,8 @@ Future<int> closeOverdue(Session db, DateTime now) async {
         AND (starts_at <= @now::timestamptz
           OR respond_by <= @now::timestamptz AND NOT EXISTS (
             SELECT 1 FROM payments
-            WHERE booking_id = b.id AND status = 'charging'))
+            WHERE booking_id = b.id AND kind = 'travel'
+              AND status = 'charging'))
       RETURNING id, respond_by
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
@@ -171,7 +179,8 @@ Future<int> closeOverdue(Session db, DateTime now) async {
       SELECT id, 'auto_closed', 'system', at FROM old
     ), refund AS (
       UPDATE payments p SET status = 'refunding', tried_at = NULL
-      FROM old WHERE p.booking_id = old.id AND p.status = 'paid'
+      FROM old WHERE p.booking_id = old.id AND p.kind = 'travel'
+        AND p.status = 'paid'
       RETURNING old.id, old.at
     ), refund_journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
@@ -194,6 +203,15 @@ Future<int> closeOverdue(Session db, DateTime now) async {
     ), journal AS (
       INSERT INTO booking_events (booking_id, kind, actor, at)
       SELECT id, 'auto_done', 'system', finished_at FROM old
+    ), release AS (
+      UPDATE payments p SET status = 'released', tried_at = NULL,
+        settled_at = old.finished_at
+      FROM old WHERE p.booking_id = old.id AND p.kind = 'work'
+        AND p.status = 'paid'
+      RETURNING old.id, old.finished_at
+    ), release_journal AS (
+      INSERT INTO booking_events (booking_id, kind, actor, at)
+      SELECT id, 'work_released', 'system', finished_at FROM release
     )
     SELECT id FROM old
     ''',
@@ -206,7 +224,8 @@ Future<int> closeOverdue(Session db, DateTime now) async {
     WITH refund AS (
       UPDATE payments p SET status = 'refunding', tried_at = NULL
       FROM bookings b
-      WHERE b.id = p.booking_id AND p.status = 'paid' AND b.status = 'no_show'
+      WHERE b.id = p.booking_id AND p.kind = 'travel' AND p.status = 'paid'
+        AND b.status = 'no_show'
         AND b.no_show_at + make_interval(hours =>
           (SELECT value FROM settings WHERE key = 'dispute_hours'))
           < @now::timestamptz
@@ -230,7 +249,7 @@ Future<int> closeOverdue(Session db, DateTime now) async {
 /// Следит за сроками, пока сервер работает, даже если приложения закрыты.
 /// Первый раз сразу: пока сервер был выключен, сроки могли пройти.
 /// [onError]: не получилось, скорее всего, отключилась база.
-/// Здесь же доделываются платежи.
+/// Здесь же доделываются платежи и начинаются паузы мастеров.
 Timer watchOverdue(
   Pool<void> db, {
   required Payments payments,
@@ -244,6 +263,7 @@ Timer watchOverdue(
     busy = true;
     try {
       await closeOverdue(db, clock());
+      await startPauses(db, clock());
       await payments.settle(db);
     } catch (error) {
       // База недоступна: попробуем в следующий раз.
@@ -272,6 +292,7 @@ String _side(Request request) {
 
 Future<int> _create(
   Pool<void> db,
+  Payments payments,
   int user,
   Map<String, dynamic> body,
   DateTime now,
@@ -291,6 +312,7 @@ Future<int> _create(
   if (master == user) throw const ApiError(409, 'ownBooking');
   // Чужая просроченная заявка не должна считаться ожидающей.
   await closeOverdue(db, now);
+  await startPauses(db, now, master: master);
 
   try {
     return await db.runTx((tx) async {
@@ -305,6 +327,20 @@ Future<int> _create(
         {'id': master},
       );
       if (found == null) throw ApiError.notFound;
+      // Отказ мастера берёт ту же строку: либо пауза уже видна, либо эта
+      // заявка успела раньше неё.
+      final paused = await pausedUntil(tx, master, now);
+      if (paused != null) {
+        throw ApiError(409, 'masterPaused', {'until': paused});
+      }
+      final settings = await Settings.load(tx);
+      // Без оплаты в сервисе ни заплатить, ни возразить нельзя.
+      final unpaid = payments.isOn
+          ? await unpaidBill(tx, user, settings, now)
+          : null;
+      if (unpaid != null) {
+        throw ApiError(409, 'unpaidWork', {'bookingId': unpaid});
+      }
       if (work != null) {
         final own = await tx.row(
           'SELECT 1 AS yes FROM works WHERE id = @id AND master_id = @master',
@@ -327,7 +363,6 @@ Future<int> _create(
           taken['client_id'] == user ? 'alreadyBooked' : 'slotTaken',
         );
       }
-      final settings = await Settings.load(tx);
       final free = await freeWindows(
         tx,
         [master],
@@ -422,7 +457,14 @@ Future<void> _change(
     final settings = await Settings.load(tx);
     final visit = Visit(row, settings, canPay: payments.isOn);
     final deal = visit.deal;
+    final bill = visit.bill;
     if (!visit.isMine(action)) throw ApiError.notFound;
+    if (action == BookingAction.workOffer &&
+        !bill.isTaken &&
+        bill.offeredBy == visit.side &&
+        bill.price == body['price']) {
+      return null;
+    }
     if (visit.isRepeat(action)) {
       // Повтор того же отзыва не ошибка, а изменить его уже нельзя.
       if (action == BookingAction.review && !await isSameReview(tx, id, body)) {
@@ -448,6 +490,38 @@ Future<void> _change(
       'VALUES (@master, @id, @kind, @now::timestamptz) '
       'ON CONFLICT (booking_id, kind) DO NOTHING',
       {'master': master, 'id': id, 'kind': kind, 'now': now},
+    );
+
+    /// Сумма за работу: человек видел именно её и согласен на списание.
+    int workPrice() {
+      final price = body.integer('price');
+      final min = settings['work_price_min'];
+      final max = settings['work_price_max'];
+      if (price < min || price > max) {
+        throw ApiError(409, 'workPrice', {'min': min, 'max': max});
+      }
+      if (visit.side == 'client' && body['agreeToPay'] != true) {
+        throw const ApiError(409, 'agreeToPayWork');
+      }
+      return price;
+    }
+
+    Future<void> nameWorkPrice(int price, {bool accepted = false}) => tx.rows(
+      'INSERT INTO work_offers (booking_id, side, price, accepted, at) '
+      'VALUES (@id, @side, @price, @accepted, @now::timestamptz)',
+      {
+        'id': id,
+        'side': visit.side,
+        'price': price,
+        'accepted': accepted,
+        'now': now,
+      },
+    );
+
+    /// Строка мастера, как у новой заявки к нему: они идут по очереди.
+    Future<void> lockMaster() => tx.rows(
+      'SELECT 1 AS yes FROM masters WHERE id = @id FOR NO KEY UPDATE',
+      {'id': master},
     );
 
     switch (action) {
@@ -497,8 +571,11 @@ Future<void> _change(
         await log('travel_retry');
         await payments.begin(tx, id, deal.agreed!, now);
       case BookingAction.decline:
+        // Отказ может закончиться паузой, и следующая заявка должна её увидеть.
+        await lockMaster();
         await update("status = 'declined'");
         await log('declined');
+        await startPauses(tx, now, master: master);
       case BookingAction.cancel:
         await update("status = 'cancelled'");
         await log('cancelled');
@@ -543,7 +620,9 @@ Future<void> _change(
         });
         await log('done');
         // Клиент закрыл работу без кода: значит, мастер приезжал.
-        await movePayment(tx, id, 'released', now);
+        for (final kind in PaymentKind.values) {
+          await movePayment(tx, id, 'released', now, kind: kind);
+        }
       case BookingAction.noShow:
         await update("status = 'no_show', no_show_at = @now::timestamptz", {
           'now': now,
@@ -553,10 +632,7 @@ Future<void> _change(
       case BookingAction.dispute:
         final reason = body.text('reason', max: 1000);
         // Споры одного мастера идут по очереди, иначе предел не удержать.
-        await tx.rows(
-          'SELECT 1 AS yes FROM masters WHERE id = @id FOR NO KEY UPDATE',
-          {'id': master},
-        );
+        await lockMaster();
         final used = await tx.row(
           '''
           SELECT count(*)::int AS count FROM disputes d
@@ -582,6 +658,33 @@ Future<void> _change(
         if (!await movePayment(tx, id, 'disputed', now) && deal.isPaid) {
           throw const ApiError(409, 'disputeClosed');
         }
+      case BookingAction.workOffer:
+        await nameWorkPrice(workPrice());
+        await log('work_offer');
+      case BookingAction.workAccept:
+        final price = bill.price!;
+        if (body['price'] != price) {
+          throw ApiError(409, 'priceChanged', {'price': price});
+        }
+        // Клиент согласился на списание, когда называл эту сумму.
+        await nameWorkPrice(price, accepted: true);
+        await log('work_agreed');
+        await payments.begin(tx, id, price, now, kind: PaymentKind.work);
+      case BookingAction.workPay:
+        final price = workPrice();
+        if (bill.price case final named? when named != price) {
+          throw ApiError(409, 'priceChanged', {'price': named});
+        }
+        await log('work_pay');
+        await payments.begin(tx, id, price, now, kind: PaymentKind.work);
+      case BookingAction.workProblem:
+        await tx.rows(
+          'INSERT INTO work_problems (booking_id, reason, created_at) '
+          'VALUES (@id, @reason, @now::timestamptz)',
+          {'id': id, 'reason': body.text('reason', max: 1000), 'now': now},
+        );
+        await log('work_problem');
+        await movePayment(tx, id, 'disputed', now, kind: PaymentKind.work);
       case BookingAction.review:
         await saveReview(tx, id, body, now);
         await log('reviewed');
@@ -618,7 +721,7 @@ Future<ApiError> _wrongCode(
 /// Адрес и точку мастер видит, только когда заявка за ним. Пока он не ответил,
 /// есть `area`: точка, округлённая до километра. После отказа и отмены
 /// не видно ничего.
-const _select =
+final _select =
     '''
   SELECT b.id, s.side, b.auto_accepted AS "autoAccepted",
     b.starts_at AS "startsAt", b.ends_at AS "endsAt",
@@ -652,17 +755,31 @@ const _select =
 ''';
 
 /// Запись для приложения: вместо служебных колонок сроки и список того,
-/// что сейчас можно сделать.
-Row _json(Row row, Settings settings, DateTime now, {required bool canPay}) {
+/// что сейчас можно сделать. [decline]: чем для мастера кончится отказ.
+Row _json(
+  Row row,
+  Settings settings,
+  DateTime now, {
+  required bool canPay,
+  DeclineResult? decline,
+}) {
   final visit = Visit(row, settings, canPay: canPay);
   final isAccepted = visit.status == 'accepted';
+  final actions = visit.actions(now);
+  if (!actions.contains(BookingAction.decline.path)) decline = null;
   return {
     for (final MapEntry(:key, :value) in row.entries)
       if (key == 'status' || !key.contains('_')) key: value,
-    'actions': visit.actions(now),
+    'actions': actions,
     // Чей ответ ждём до `respondBy`.
     'turn': visit.status == 'pending' ? visit.deal.turn : null,
     'travel': visit.travel,
+    'bill': visit.bill.toJson(visit.side, now),
+    // Сколько баллов прибавит отказ, какой станет уровень и сколько дней
+    // продлится пауза, если дойдёт до неё.
+    'declineCost': decline?.cost,
+    'declineLevel': decline?.level,
+    'declinePauseDays': decline?.pauseDays,
     // Сроки только те, что сейчас важны, остальные null.
     'arriveFrom': isAccepted ? visit.arriveFrom : null,
     'onTimeUntil': isAccepted ? visit.onTimeUntil : null,
@@ -682,8 +799,21 @@ Future<List<Row>> _query(
 ]) async {
   final settings = await Settings.load(db);
   final rows = await db.rows('$_select $tail', {'user': user, ...values});
+  final isAsked = rows.any(
+    (row) => row['side'] == 'master' && row['status'] == 'pending',
+  );
+  final declines = isAsked
+      ? await declineResults(db, user, now)
+      : const <int, DeclineResult>{};
   return [
-    for (final row in rows) _json(row, settings, now, canPay: payments.isOn),
+    for (final row in rows)
+      _json(
+        row,
+        settings,
+        now,
+        canPay: payments.isOn,
+        decline: declines[row['id']],
+      ),
   ];
 }
 

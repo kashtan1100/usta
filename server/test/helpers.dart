@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
+import 'package:usta_server/payments.dart';
 import 'package:usta_server/postgres_process.dart';
 
 /// Чистая база `usta_test`. Рабочую базу `usta` тесты не трогают.
@@ -23,6 +24,10 @@ Future<Pool<void>> openTestDatabase() async {
   await db.execute('DROP SCHEMA public CASCADE');
   await db.execute('CREATE SCHEMA public');
   await migrate(db);
+  // Часы в тестах свои: отказы считаем с любого времени.
+  await db.execute(
+    "UPDATE settings SET value = 0 WHERE key = 'reliability_from'",
+  );
   return db;
 }
 
@@ -131,4 +136,41 @@ class TestClient {
     token = result['token'] as String;
     return result['me'] as Map<String, dynamic>;
   }
+}
+
+/// Провайдер, который помнит, что списал, и умеет ломаться.
+class Bank implements PaymentProvider {
+  final charged = <String, int>{};
+  final refunded = <String>{};
+  int calls = 0;
+  ChargeResult answer = ChargeResult.paid;
+
+  /// Деньги списались, а ответ до нас не дошёл.
+  bool loseAnswer = false;
+  bool refundsBroken = false;
+
+  @override
+  String get name => 'bank';
+
+  @override
+  Future<ChargeResult> charge(Charge charge) async {
+    calls++;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    if (answer == ChargeResult.paid) charged[charge.key] = charge.amount;
+    if (loseAnswer) throw StateError('ответ потерялся');
+    return answer;
+  }
+
+  @override
+  Future<void> refund(Charge charge) async {
+    if (refundsBroken) throw StateError('возврат не прошёл');
+    if (!charged.containsKey(charge.key)) throw StateError('не списывали');
+    refunded.add(charge.key);
+  }
+
+  /// Сколько денег сейчас снято с клиентов.
+  int get balance => [
+    for (final MapEntry(:key, :value) in charged.entries)
+      if (!refunded.contains(key)) value,
+  ].fold(0, (sum, amount) => sum + amount);
 }

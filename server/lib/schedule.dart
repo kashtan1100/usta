@@ -4,6 +4,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'db.dart';
 import 'http.dart';
+import 'reliability.dart';
 
 /// Когда мастер свободен и до какого времени он должен ответить.
 ///
@@ -196,6 +197,7 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
     final now = clock();
     final settings = await Settings.load(db);
     final lastDay = settings.lastDay(now);
+    final paused = await pausedUntil(db, master, now);
     final free = await freeWindows(
       db,
       [master],
@@ -204,13 +206,16 @@ void addScheduleRoutes(Router router, Pool<void> db, Clock clock) {
       lastDay: lastDay,
     );
     return json({
+      // На паузе заявок нет ни на какой день, поэтому и окон тоже.
+      'pausedUntil': paused,
       'from': dayText(dayOf(now)),
       'to': dayText(lastDay),
       // Если окно начнётся раньше, ответ будет до его начала.
       'answerBy': settings.answerBy(now),
       'days': [
-        for (final MapEntry(key: day, value: hours) in free[master]!.entries)
-          {'day': dayText(day), 'hours': hours},
+        if (paused == null)
+          for (final MapEntry(key: day, value: hours) in free[master]!.entries)
+            {'day': dayText(day), 'hours': hours},
       ],
     });
   });

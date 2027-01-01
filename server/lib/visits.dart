@@ -2,6 +2,7 @@ import 'db.dart';
 import 'http.dart';
 import 'schedule.dart';
 import 'travel.dart';
+import 'work_pay.dart';
 
 /// Правила записи: кто, что и когда может с ней сделать. Здесь только
 /// решения, базу меняет `bookings.dart`.
@@ -30,6 +31,18 @@ enum BookingAction {
 
   /// Мастер не согласен с неявкой.
   dispute({'master'}),
+
+  /// Назвать цену работы. Клиент так возражает на цену мастера.
+  workOffer(sides, 'work-offer'),
+
+  /// Мастер согласен на сумму клиента.
+  workAccept({'master'}, 'work-accept'),
+
+  /// Клиент платит за работу: названную цену или сам вводит сумму.
+  workPay({'client'}, 'work-pay'),
+
+  /// Клиент заплатил заранее, а с работой что-то не так.
+  workProblem({'client'}, 'work-problem'),
   review({'client'});
 
   const BookingAction(this.actors, [this._path]);
@@ -54,6 +67,9 @@ class Visit {
   /// Договор о проезде.
   late final deal = Deal(row, _settings);
 
+  /// Счёт за работу.
+  late final bill = Bill(row, _settings);
+
   String get side => row['side'] as String;
   String get status => row['status'] as String;
   bool get auto => row['auto_accepted'] as bool;
@@ -63,7 +79,6 @@ class Visit {
   DateTime get ends => row['ends_at'] as DateTime;
   DateTime? get lockedUntil => row['code_locked_until'] as DateTime?;
   DateTime? get _noShowAt => row['no_show_at'] as DateTime?;
-  DateTime? get _finishedAt => row['finished_at'] as DateTime?;
 
   Duration _minutes(String key) => Duration(minutes: _settings[key]);
 
@@ -75,8 +90,10 @@ class Visit {
   DateTime get noShowFrom => ends.add(_minutes('no_show_minutes'));
   DateTime? get disputeBy =>
       _noShowAt?.add(Duration(hours: _settings['dispute_hours']));
+
+  /// От конца работы или от оплаты, смотря что позже. Без оплаты null.
   DateTime? get reviewBy =>
-      _finishedAt?.add(Duration(days: _settings['review_days']));
+      bill.reviewFrom?.add(Duration(days: _settings['review_days']));
 
   DateTime get _lateCancelFrom =>
       starts.subtract(_minutes('late_cancel_minutes'));
@@ -88,6 +105,7 @@ class Visit {
 
   /// `travel` для приложения: и договор, и что будет с деньгами.
   Row? get travel => deal.toJson(
+    side,
     isPending: status == 'pending',
     refundUntil: deal.isPaid && status == 'accepted' ? _lateCancelFrom : null,
     refundAt: deal.isPaid && status == 'no_show' ? disputeBy : null,
@@ -124,6 +142,12 @@ class Visit {
     BookingAction.finish => status == 'done',
     BookingAction.noShow => status == 'no_show',
     BookingAction.dispute => hasDispute,
+    // Свою цену мастер может исправить: повтор это только та же сумма,
+    // её проверяет `bookings.dart`.
+    BookingAction.workOffer => false,
+    BookingAction.workAccept => bill.isTaken || bill.isAccepted,
+    BookingAction.workPay => bill.isCharging || bill.isPaid,
+    BookingAction.workProblem => bill.problem != null,
     BookingAction.review => hasReview,
   };
 
@@ -175,12 +199,45 @@ class Visit {
         return isRefunded || now.isAfter(disputeBy!)
             ? const ApiError(409, 'disputeClosed')
             : null;
+      case BookingAction.workOffer ||
+          BookingAction.workAccept ||
+          BookingAction.workPay:
+        return bill.isOpen ? _billRefusal(action, now) : changed;
+      case BookingAction.workProblem:
+        // Деньги у мастера или уже решаем, что с ними делать.
+        return bill.payment == 'paid' ? null : changed;
       case BookingAction.review:
         if (hasReview) return const ApiError(409, 'reviewExists');
         if (status != 'done') return const ApiError(409, 'notDone');
-        return now.isAfter(reviewBy!)
-            ? const ApiError(409, 'reviewClosed')
-            : null;
+        final until = reviewBy;
+        if (until == null) return const ApiError(409, 'reviewUnpaid');
+        return now.isAfter(until) ? const ApiError(409, 'reviewClosed') : null;
+    }
+  }
+
+  /// Счёт за работу: кто и когда называет сумму, соглашается и платит.
+  ApiError? _billRefusal(BookingAction action, DateTime now) {
+    if (bill.isCharging) return _paymentBusy;
+    if (bill.isTaken) return const ApiError(409, 'workPaid');
+    if (!canPay) return _paymentOff;
+    const notYourTurn = ApiError(409, 'notYourTurn');
+    final by = bill.offeredBy;
+    if (by == null && bill.isLate(now)) {
+      return const ApiError(409, 'workClosed');
+    }
+    switch (action) {
+      case BookingAction.workOffer when side == 'master':
+        // Свою цену можно и исправить, пока клиент не ответил.
+        return bill.offersLeft > 0 ? null : const ApiError(409, 'offersLimit');
+      case BookingAction.workOffer:
+        return by == 'master' ? null : notYourTurn;
+      case BookingAction.workAccept:
+        return by == 'client' ? null : notYourTurn;
+      default:
+        // Мастер молчит слишком долго: клиент платит сумму, которую назвал.
+        // Иначе мастер ушёл бы от отзыва, просто не отвечая.
+        final from = bill.payFrom;
+        return from != null && now.isBefore(from) ? notYourTurn : null;
     }
   }
 
@@ -223,9 +280,10 @@ int _seconds(DateTime now, DateTime until) =>
     (until.difference(now).inMilliseconds / 1000).ceil();
 
 /// Колонки для [Visit]. В запросе запись называется `b`.
-const visitColumns =
+final visitColumns =
     '''
   $dealColumns,
+  $billColumns,
   b.status, b.auto_accepted, b.starts_at, b.ends_at, b.code_locked_until,
   b.no_show_at, b.finished_at,
   EXISTS (SELECT 1 FROM disputes WHERE booking_id = b.id) AS has_dispute,

@@ -1,0 +1,189 @@
+import 'package:postgres/postgres.dart';
+import 'package:shelf/shelf.dart';
+import 'package:shelf_router/shelf_router.dart';
+
+import 'bookings.dart';
+import 'db.dart';
+import 'http.dart';
+import 'schedule.dart';
+
+/// Надёжность мастера: сколько заявок он берёт и что бывает за отказы.
+///
+/// Очки, доли и уровни считает база, функции в миграции 008. На звёзды это
+/// не влияет. Здесь паузы и то, что видит сам мастер.
+
+/// Отправляет на паузу всех, кому пора. С [master] только его.
+///
+/// Вызывать можно сколько угодно раз и одновременно: вторую паузу поверх
+/// идущей не даст база.
+Future<void> startPauses(Session db, DateTime now, {int? master}) => db.rows(
+  '''
+  INSERT INTO master_pauses (master_id, starts_at, ends_at, points, total)
+  SELECT master_id, @now::timestamptz, @now::timestamptz
+    + make_interval(days => next_pause_days(master_id, @now::timestamptz)),
+    points, total
+  FROM master_reliability(@now::timestamptz, @master::bigint)
+  WHERE level = 'paused' AND paused_until IS NULL
+  ON CONFLICT DO NOTHING
+  ''',
+  {'now': now, 'master': master},
+);
+
+/// До какого времени у мастера нет новых заявок. null: паузы нет.
+Future<DateTime?> pausedUntil(Session db, int master, DateTime now) async {
+  final row = await db.row(
+    'SELECT max(ends_at) AS until FROM master_pauses '
+    'WHERE master_id = @master AND ends_at > @now::timestamptz',
+    {'master': master, 'now': now},
+  );
+  return row!['until'] as DateTime?;
+}
+
+/// Чем для мастера кончится отказ от каждой из его заявок без ответа.
+typedef DeclineResult = ({double cost, String level, int? pauseDays});
+
+/// Считает теми же правилами, что и сам отказ: второй отказ одному клиенту
+/// ничего не добавит, а во время паузы счёта нет.
+Future<Map<int, DeclineResult>> declineResults(
+  Session db,
+  int master,
+  DateTime now,
+) async => {
+  for (final row in await db.rows(
+    '''
+    WITH waiting AS (
+      SELECT id, client_id, setting(CASE
+        WHEN travel_level IN ('outside', 'unknown') THEN 'decline_far_points'
+        ELSE 'decline_points' END) AS cost
+      FROM bookings WHERE master_id = @master AND status = 'pending'
+    ), before AS (
+      SELECT client_id, max(points) AS points
+      FROM reliability_answers(@now::timestamptz, @master)
+      WHERE counted AND kind IN ('declined', 'declined_far', 'silent')
+      GROUP BY client_id
+    )
+    SELECT w.id, x.cost, CASE WHEN r.paused_until IS NULL
+        THEN reliability_level(r.points + x.cost, r.total + x.added)
+        ELSE 'paused' END AS level,
+      r.paused_until IS NULL AS counts,
+      next_pause_days(@master, @now::timestamptz) AS days
+    FROM waiting w
+    CROSS JOIN master_reliability(@now::timestamptz, @master) r
+    LEFT JOIN before b ON b.client_id = w.client_id
+    CROSS JOIN LATERAL (SELECT
+      CASE WHEN r.paused_until IS NULL
+        THEN greatest(w.cost - coalesce(b.points, 0), 0) ELSE 0 END AS cost,
+      CASE WHEN b.client_id IS NULL THEN 1 ELSE 0 END AS added) x
+    ''',
+    {'master': master, 'now': now},
+  ))
+    row['id'] as int: (
+      cost: _points(row['cost']),
+      level: row['level'] as String,
+      pauseDays: row['counts'] as bool && row['level'] == 'paused'
+          ? row['days'] as int
+          : null,
+    ),
+};
+
+/// В базе сотые балла, наружу баллы.
+double _points(Object? hundredths) => (hundredths as int) / 100;
+
+void addReliabilityRoutes(Router router, Pool<void> db, Clock clock) {
+  /// Уровень вошедшего мастера и всё, что к нему привело.
+  router.get('/me/reliability', (Request request) async {
+    final user = await requireMaster(request, db);
+    final now = clock();
+    await closeOverdue(db, now);
+    await startPauses(db, now, master: user);
+    return json(await _load(db, user, now));
+  });
+}
+
+Future<Row> _load(Session db, int master, DateTime now) async {
+  final settings = await Settings.load(db);
+  final pause = await db.row(
+    'SELECT starts_at, ends_at, points, total FROM master_pauses '
+    'WHERE master_id = @master AND ends_at > @now::timestamptz '
+    'ORDER BY ends_at DESC LIMIT 1',
+    {'master': master, 'now': now},
+  );
+  // Пока идёт пауза, показываем, с чем мастер на неё ушёл.
+  final moment = pause == null ? now : pause['starts_at'] as DateTime;
+  final values = {'master': master, 'moment': moment};
+  final totals = (await db.row(
+    '''
+    SELECT r.points::int AS points, r.total::int AS total,
+      reliability_level(r.points, r.total) AS level,
+      next_pause_days(@master, @now::timestamptz) AS days,
+      -- Сколько ещё отказов новым клиентам до уровня хуже нынешнего.
+      (SELECT n FROM generate_series(1, 1000) n
+        WHERE reliability_level(r.points + n * setting('decline_points'),
+          r.total + n) NOT IN (reliability_level(r.points, r.total), 'ok')
+        ORDER BY n LIMIT 1) AS declines
+    FROM master_reliability(@moment::timestamptz, @master) r
+    ''',
+    {...values, 'now': now},
+  ))!;
+  final declines = totals['declines'] as int?;
+  final next = pause != null || declines == null
+      ? null
+      : await db.row(
+          'SELECT reliability_level(@points::bigint, @total::bigint) AS level',
+          {
+            'points':
+                (totals['points'] as int) +
+                declines * settings['decline_points'],
+            'total': (totals['total'] as int) + declines,
+          },
+        );
+  final public = await db.row(
+    'SELECT accepts_of_10 FROM master_reliability(@now::timestamptz, @master)',
+    {'master': master, 'now': now},
+  );
+  final items = await db.rows('''
+    SELECT r.booking_id AS "bookingId", r.kind, r.at, r.points, r.once, r.counted,
+      b.starts_at AS "startsAt", c.name AS "clientName", b.task
+    FROM reliability_answers(@moment::timestamptz, @master) r
+    JOIN bookings b ON b.id = r.booking_id
+    JOIN users c ON c.id = b.client_id
+    WHERE r.kind <> 'answered'
+    ORDER BY r.at DESC, r.booking_id DESC LIMIT 100
+    ''', values);
+  final points = (pause ?? totals)['points'] as int;
+  final total = (pause ?? totals)['total'] as int;
+  return {
+    'level': pause == null ? totals['level'] : 'paused',
+    'points': _points(points),
+    'total': total,
+    // Вниз: 29,9% это ещё не 30.
+    'percent': total == 0 ? 0 : points ~/ total,
+    'days': settings['reliability_days'],
+    'pausedUntil': pause?['ends_at'],
+    'nextPauseDays': totals['days'],
+    'next': next == null
+        ? null
+        : {'level': next['level'], 'declines': declines},
+    'levels': [
+      for (final level in ['warning', 'lowered', 'paused'])
+        {
+          'level': level,
+          'points': _points(settings['${level}_points']),
+          'percent': settings['${level}_percent'],
+        },
+    ],
+    'acceptsOf10': public!['accepts_of_10'],
+    'items': [
+      for (final row in items)
+        {
+          for (final MapEntry(:key, :value) in row.entries)
+            if (key != 'once' && key != 'points') key: value,
+          'points': _points(row['points']),
+          // Почему не считается: `sameClient` или осталось до прошлой паузы.
+          'reason': row['counted'] as bool
+              ? null
+              : (row['once'] as bool ? 'beforePause' : 'sameClient'),
+        },
+    ],
+  };
+}

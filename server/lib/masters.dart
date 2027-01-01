@@ -29,13 +29,17 @@ Future<List<Row>> loadMasters(
   int? id,
   bool exact = false,
 }) async {
-  final masters = await _loadMasters(db, id, exact: exact);
+  final masters = await _loadMasters(db, id, now, exact: exact);
   final free = await freeThisWeek(db, [
     for (final master in masters) master['id'] as int,
   ], now);
   return [
     for (final master in masters)
-      {...master, 'freeThisWeek': free.contains(master['id'])},
+      {
+        ...master,
+        'freeThisWeek':
+            free.contains(master['id']) && !(master['paused'] as bool),
+      },
   ];
 }
 
@@ -47,9 +51,15 @@ const workJson = '''
       'price', price, 'place', place, 'done', done
     )''';
 
-Future<List<Row>> _loadMasters(Session db, int? id, {required bool exact}) =>
-    db.rows(
-      '''
+/// `listGroup`: сначала все из группы 0, потом 1, потом 2, как бы ни
+/// сортировало приложение. Почему мастер ниже, клиенту не говорим.
+Future<List<Row>> _loadMasters(
+  Session db,
+  int? id,
+  DateTime now, {
+  required bool exact,
+}) => db.rows(
+  '''
   SELECT m.id, m.full_name AS name, m.trades, m.other_trade AS "otherTrade",
          m.experience, m.districts, m.price_from AS "priceFrom", m.about,
          m.search_words AS "searchWords",
@@ -67,9 +77,15 @@ Future<List<Row>> _loadMasters(Session db, int? id, {required bool exact}) =>
          (SELECT count(*)::int FROM disputes d
            JOIN bookings b ON b.id = d.booking_id
            WHERE b.master_id = m.id AND d.winner IS NULL) AS "openDisputes",
+         q.accepts_of_10 AS "acceptsOf10",
+         q.paused_until IS NOT NULL AS paused,
+         CASE WHEN q.paused_until IS NOT NULL THEN 2
+              WHEN q.level IN ('lowered', 'paused') THEN 1
+              ELSE 0 END AS "listGroup",
          coalesce(w.items, '[]') AS works, coalesce(v.items, '[]') AS reviews
   FROM masters m
   LEFT JOIN master_ratings r ON r.master_id = m.id
+  JOIN master_reliability(@now::timestamptz, @id::bigint) q ON q.master_id = m.id
   LEFT JOIN LATERAL (
     SELECT jsonb_agg($workJson ORDER BY created_at DESC, id DESC) AS items
     FROM works WHERE master_id = m.id
@@ -85,7 +101,7 @@ Future<List<Row>> _loadMasters(Session db, int? id, {required bool exact}) =>
   ) v ON true
   WHERE CASE WHEN @id::bigint IS NULL THEN w.items IS NOT NULL
              ELSE m.id = @id::bigint END
-  ORDER BY r.rating DESC NULLS LAST, m.id
+  ORDER BY "listGroup", r.rating DESC NULLS LAST, m.id
   ''',
-      {'id': id, 'exact': exact},
-    );
+  {'id': id, 'exact': exact, 'now': now},
+);

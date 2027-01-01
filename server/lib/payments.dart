@@ -6,11 +6,14 @@ import 'config.dart';
 import 'db.dart';
 import 'schedule.dart';
 
-/// Плата за проезд: списать, вернуть, отдать мастеру.
+/// Плата за проезд и за работу: списать, вернуть, отдать мастеру.
 ///
-/// Состояния и порядок шагов описаны у таблицы `payments` в миграции 007,
+/// Состояния и порядок шагов описаны у таблицы `payments` в миграциях 007 и 008,
 /// за порядком следит сама база. Данные карт сервер не принимает и не хранит:
 /// их вводят только на странице провайдера.
+
+/// За что платят. За одну запись каждый вид списывается один раз.
+enum PaymentKind { travel, work }
 
 /// Одно списание. По [key] провайдер узнаёт повтор: сколько бы раз его
 /// ни попросили, спишет и вернёт он один раз.
@@ -41,19 +44,20 @@ abstract interface class PaymentProvider {
   Future<void> refund(Charge charge);
 }
 
-/// Тестовая оплата: денег нет, всё сразу «прошло». Цена, которая кончается
+/// Тестовая оплата: денег нет, всё сразу «прошло». Сумма, которая кончается
 /// на 13, в первый раз не проходит, а со второго проходит: так видно экраны.
 class TestPayments implements PaymentProvider {
   static const testName = 'test';
 
-  final _refused = <int>{};
+  final _refused = <(int, int)>{};
 
   @override
   String get name => testName;
 
   @override
   Future<ChargeResult> charge(Charge charge) async =>
-      charge.amount % 100 == 13 && _refused.add(charge.bookingId)
+      charge.amount % 100 == 13 &&
+          _refused.add((charge.bookingId, charge.amount))
       ? ChargeResult.failed
       : ChargeResult.paid;
 
@@ -77,18 +81,26 @@ class Payments {
   bool get isOn => provider != null;
 
   /// Новая попытка. Вызывать там же, где меняем запись: в её транзакции
-  /// и под её замком. Второй раз за ту же запись не даст база.
-  Future<void> begin(Session tx, int booking, int amount, DateTime now) =>
-      tx.rows(
-        'INSERT INTO payments (booking_id, provider, amount, created_at) '
-        'VALUES (@booking, @provider, @amount, @now::timestamptz)',
-        {
-          'booking': booking,
-          'provider': provider!.name,
-          'amount': amount,
-          'now': now,
-        },
-      );
+  /// и под её замком. Второй раз за то же самое не даст база. Комиссия
+  /// записывается здесь и потом не меняется.
+  Future<void> begin(
+    Session tx,
+    int booking,
+    int amount,
+    DateTime now, {
+    PaymentKind kind = PaymentKind.travel,
+  }) => tx.rows(
+    'INSERT INTO payments '
+    '(booking_id, kind, provider, amount, fee, created_at) VALUES (@booking, '
+    '@kind, @provider, @amount, service_fee(@amount), @now::timestamptz)',
+    {
+      'kind': kind.name,
+      'booking': booking,
+      'provider': provider!.name,
+      'amount': amount,
+      'now': now,
+    },
+  );
 
   /// Обращается к провайдеру за всем, что начато: новое сразу, без ответа
   /// раз в минуту. С [booking] только за эту запись.
@@ -108,12 +120,13 @@ class Payments {
           AND (tried_at IS NULL
             OR tried_at <= @now::timestamptz - interval '1 minute')
         ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)
-      RETURNING id, booking_id, key::text AS key, amount, status
+      RETURNING id, booking_id, kind, key::text AS key, amount, status
       ''',
       {'now': clock(), 'provider': provider.name, 'booking': booking},
     );
     for (final row in rows) {
       final id = row['id'] as int;
+      final kind = PaymentKind.values.byName(row['kind'] as String);
       final Charge charge = (
         key: row['key'] as String,
         bookingId: row['booking_id'] as int,
@@ -123,10 +136,16 @@ class Payments {
         if (row['status'] == 'charging') {
           final result = await provider.charge(charge).timeout(_timeout);
           if (result == ChargeResult.waiting) continue;
-          await _charged(db, id, charge, isPaid: result == ChargeResult.paid);
+          await _charged(
+            db,
+            id,
+            kind,
+            charge,
+            isPaid: result == ChargeResult.paid,
+          );
         } else {
           await provider.refund(charge).timeout(_timeout);
-          await _refunded(db, id, charge);
+          await _refunded(db, id, kind, charge);
         }
       } catch (error) {
         // Прошло или нет, неизвестно: состояние прежнее, спросим ещё раз.
@@ -137,10 +156,12 @@ class Payments {
 
   static const _timeout = Duration(seconds: 20);
 
-  /// Деньги списаны и запись подтверждена: это один шаг.
+  /// Деньги списаны, и тем же шагом подтверждена запись, если платили
+  /// за проезд, или отдана плата мастеру, если работа уже закончена.
   Future<void> _charged(
     Pool<void> db,
     int id,
+    PaymentKind kind,
     Charge charge, {
     required bool isPaid,
   }) => db.runTx((tx) async {
@@ -168,13 +189,25 @@ class Payments {
     await logBooking(
       tx,
       charge.bookingId,
-      isPaid ? 'travel_paid' : 'travel_failed',
+      '${kind.name}_${isPaid ? 'paid' : 'failed'}',
       'system',
       now,
     );
     if (!isPaid) return;
-    if (booking!['status'] == 'pending' &&
-        now.isBefore(booking['starts_at'] as DateTime)) {
+    final status = booking!['status'] as String;
+    if (kind == PaymentKind.work) {
+      // Работа ещё идёт: деньги ждут. Закончена: сразу мастеру.
+      if (status == 'working') return;
+      await movePayment(
+        tx,
+        charge.bookingId,
+        status == 'done' ? 'released' : 'refunding',
+        now,
+        kind: kind,
+      );
+      return;
+    }
+    if (status == 'pending' && now.isBefore(booking['starts_at'] as DateTime)) {
       await tx.rows("UPDATE bookings SET status = 'accepted' WHERE id = @id", {
         'id': charge.bookingId,
       });
@@ -185,9 +218,12 @@ class Payments {
     }
   });
 
-  Future<void> _refunded(Pool<void> db, int id, Charge charge) => db.runTx((
-    tx,
-  ) async {
+  Future<void> _refunded(
+    Pool<void> db,
+    int id,
+    PaymentKind kind,
+    Charge charge,
+  ) => db.runTx((tx) async {
     final now = clock();
     final changed = await tx.row(
       '''
@@ -197,7 +233,13 @@ class Payments {
       {'id': id, 'now': now},
     );
     if (changed == null) return;
-    await logBooking(tx, charge.bookingId, 'travel_refunded', 'system', now);
+    await logBooking(
+      tx,
+      charge.bookingId,
+      '${kind.name}_refunded',
+      'system',
+      now,
+    );
   });
 }
 
@@ -207,19 +249,48 @@ Future<bool> movePayment(
   Session tx,
   int booking,
   String status,
-  DateTime now,
-) async {
+  DateTime now, {
+  PaymentKind kind = PaymentKind.travel,
+}) async {
   final moved = await tx.row(
     '''
     UPDATE payments SET status = @status, tried_at = NULL,
       settled_at = CASE WHEN @status = 'released' THEN @now::timestamptz END
-    WHERE booking_id = @id AND status = 'paid' RETURNING id
+    WHERE booking_id = @id AND kind = @kind AND status = 'paid' RETURNING id
     ''',
-    {'id': booking, 'status': status, 'now': now},
+    {'id': booking, 'kind': kind.name, 'status': status, 'now': now},
   );
   if (moved == null) return false;
-  await logBooking(tx, booking, 'travel_$status', 'system', now);
+  await logBooking(tx, booking, '${kind.name}_$status', 'system', now);
   return true;
+}
+
+/// Последняя попытка оплаты в записи `b`, колонка для запроса.
+String lastPayment(PaymentKind kind) =>
+    '''
+  (SELECT jsonb_build_object('status', status, 'amount', amount, 'fee', fee,
+    'paidAt', paid_at, 'settledAt', settled_at,
+    'isTest', provider = '${TestPayments.testName}')
+    FROM payments WHERE booking_id = b.id AND kind = '${kind.name}'
+    ORDER BY id DESC LIMIT 1)''';
+
+/// Платёж для приложения. Комиссию и сколько останется мастеру видит только
+/// он сам. Деньги вернули: нет ни комиссии, ни заработка.
+Row? paymentJson(Row? payment, String side, [Row more = const {}]) {
+  if (payment == null) return null;
+  final amount = payment['amount'] as int;
+  final isBack = const {
+    'failed',
+    'refunding',
+    'refunded',
+  }.contains(payment['status']);
+  final fee = isBack ? 0 : payment['fee'] as int;
+  return {
+    for (final MapEntry(:key, :value) in payment.entries)
+      if (key != 'fee') key: value,
+    if (side == 'master') ...{'fee': fee, 'payout': isBack ? 0 : amount - fee},
+    ...more,
+  };
 }
 
 /// Журнал записи, только дописывается.

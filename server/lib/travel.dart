@@ -42,7 +42,8 @@ class Deal {
 
   /// `travel` в JSON записи. [refundUntil]: до какого времени отмена вернёт
   /// деньги, [refundAt]: когда вернём сами, если мастер не откроет спор.
-  Row? toJson({
+  Row? toJson(
+    String side, {
     required bool isPending,
     required DateTime? refundUntil,
     required DateTime? refundAt,
@@ -65,22 +66,18 @@ class Deal {
       'maxPrice': isOpen ? _settings['travel_max'] : null,
       // Клиент назвал цену сам и этим уже согласился на списание.
       'chargeOnAccept': isOpen && offeredBy == 'client',
-      'payment': _payment == null
-          ? null
-          : {..._payment!, 'refundUntil': refundUntil, 'refundAt': refundAt},
+      'payment': paymentJson(_payment, side, {
+        'refundUntil': refundUntil,
+        'refundAt': refundAt,
+      }),
     };
   }
 }
 
 /// Колонки для [Deal]. В запросе запись называется `b`.
-const dealColumns =
-    '''
+final dealColumns = '''
   b.travel_level, b.travel_km, b.travel_beyond_km, b.travel_price,
   b.turn AS travel_turn,
   (SELECT jsonb_agg(jsonb_build_object('side', side, 'price', price, 'at', at)
     ORDER BY id) FROM travel_offers WHERE booking_id = b.id) AS travel_offers,
-  (SELECT jsonb_build_object('status', status, 'amount', amount,
-    'paidAt', paid_at, 'settledAt', settled_at,
-    'isTest', provider = '${TestPayments.testName}')
-    FROM payments WHERE booking_id = b.id ORDER BY id DESC LIMIT 1)
-    AS travel_payment''';
+  ${lastPayment(PaymentKind.travel)} AS travel_payment''';

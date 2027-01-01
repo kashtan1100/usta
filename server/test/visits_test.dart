@@ -95,6 +95,13 @@ void main() {
     return id;
   }
 
+  /// Клиент сам вводит сумму и платит. С такой суммой вес отзыва ровно 1.
+  Future<Map<String, dynamic>> pay(int id) => client.ok(
+    'POST',
+    '/bookings/$id/work-pay',
+    {'price': 200000, 'agreeToPay': true},
+  );
+
   /// Неявка, отмеченная клиентом.
   Future<int> missed({String day = '2027-01-05'}) async {
     final id = await book(day: day);
@@ -119,7 +126,7 @@ void main() {
       expect(booking['status'], 'working');
       expect(booking['arrival'], 'on_time');
       expect(DateTime.parse(booking['arrivedAt'] as String), now);
-      expect(booking['actions'], ['finish']);
+      expect(booking['actions'], ['finish', 'work-offer']);
     });
 
     test('вовремя до конца окна и ещё 15 минут, потом опоздание', () async {
@@ -230,7 +237,7 @@ void main() {
       final id = await book();
       now = at(5, 10);
       await arrive(id);
-      expect(await actions(client, id), ['finish']);
+      expect(await actions(client, id), ['finish', 'work-pay']);
       expect(
         (await client.ok('POST', '/bookings/$id/finish'))['status'],
         'done',
@@ -244,7 +251,8 @@ void main() {
       now = at(5, 12);
       final done = await client.ok('POST', '/bookings/$id/finish');
       expect((done['status'], done['arrival']), ('done', null));
-      expect(done['actions'], ['review']);
+      expect(done['actions'], ['work-pay']);
+      expect((await pay(id))['actions'], ['review']);
       expect(await events('rating_events', id), isEmpty);
     });
 
@@ -287,7 +295,7 @@ void main() {
           at(20, 10),
           reason: 'время срока, а не проверки',
         );
-        expect(done['actions'], ['review']);
+        expect(done['actions'], ['work-pay']);
       },
     );
   });
@@ -444,6 +452,11 @@ void main() {
         'notDone',
       );
       await master.ok('POST', '/bookings/$id/finish');
+      expect(
+        await client.fail('POST', '/bookings/$id/review', review),
+        'reviewUnpaid',
+      );
+      await pay(id);
       for (final app in [master, other]) {
         expect(
           await app.fail('POST', '/bookings/$id/review', review),
@@ -493,6 +506,7 @@ void main() {
 
     test('две недели после окончания', () async {
       final id = await doneBooking();
+      await pay(id);
       now = at(19, 10, 0, 1);
       expect(
         await client.fail('POST', '/bookings/$id/review', review),
@@ -536,6 +550,7 @@ void main() {
 
   test('мастер видит, что повлияло на рейтинг', () async {
     final first = await doneBooking();
+    await pay(first);
     await client.ok('POST', '/bookings/$first/review', {'stars': 5});
     final second = await missed(day: '2027-01-06');
     var page = await master.ok('GET', '/me/rating');
@@ -630,6 +645,7 @@ void main() {
 
   test('календарь и история', () async {
     final done = await doneBooking();
+    await pay(done);
     await client.ok('POST', '/bookings/$done/review', {'stars': 5});
     final cancelled = await book(day: '2027-01-08');
     await client.ok('POST', '/bookings/$cancelled/cancel');
