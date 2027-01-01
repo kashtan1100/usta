@@ -19,19 +19,17 @@ void main() {
     for (final row in list! as List) row['id'],
   ];
 
-  /// Входит снова: прошлые ключи блокировка стёрла.
-  Future<Row> enter(TestClient app, String phone) async {
-    await w.db.execute('TRUNCATE logins');
-    return app.signIn(phone);
-  }
-
   group('запреты', () {
-    test('ключи стёрты, после входа открыт только аккаунт', () async {
+    test('человек остаётся вошедшим, но открыт только аккаунт', () async {
       await put(w.clientId);
-      expect(await w.client.fail('GET', '/me'), 'unauthorized');
-      final me = await enter(w.client, '901234561');
+      final me = await w.client.ok('GET', '/me');
       expect(me['blocked']['reason'], 'Грубость');
-      expect(await w.client.fail('GET', '/bookings'), 'blocked');
+      expect(await w.client.fail('GET', '/chats'), 'blocked');
+      // Сняли блокировку: входить заново не нужно.
+      await w.admin.ok('POST', '/staff/users/${w.clientId}/unblock', {
+        'reason': 'Ошибка',
+      });
+      await w.client.ok('GET', '/chats');
     });
 
     test('заблокированному не написать, не позвонить, не заказать', () async {
@@ -72,7 +70,6 @@ void main() {
       await w.admin.ok('POST', '/staff/users/${w.masterId}/unblock', {
         'reason': 'Ошибка',
       });
-      await enter(w.master, '901234563');
       await put(w.clientId);
       expect(
         await w.master.fail('POST', '/chats/client/${w.clientId}/messages', {

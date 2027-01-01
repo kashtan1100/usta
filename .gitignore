@@ -49,3 +49,6 @@ app.*.map.json
 
 # Входы и темы двух окон .\run-two
 /.run-two/
+
+# То же у окна .\run
+/.run-one/

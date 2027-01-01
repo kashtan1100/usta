@@ -6,6 +6,7 @@ import 'package:postgres/postgres.dart';
 
 import 'db.dart';
 import 'http.dart';
+import 'login_texts.dart';
 
 /// Кем человек оказался: номер, аккаунт Telegram или Google.
 typedef Identity = ({
@@ -88,10 +89,14 @@ class Logins {
       db.rows('DELETE FROM logins WHERE id = @id::uuid', {'id': id});
 
   /// Вход, который подтвердят в Telegram или Google по строке state.
+  ///
+  /// [texts]: на каком языке ответить. Он едет в самой строке state, поэтому
+  /// известен, даже когда ссылка устарела.
   Future<({String id, String state, String verifier})> startExternal(
-    String provider,
-  ) async {
-    final state = randomToken(24);
+    String provider, {
+    LoginTexts texts = LoginTexts.ru,
+  }) async {
+    final state = '${randomToken(24)}${texts.name}';
     final verifier = randomToken();
     final row = await db.row(
       '''
@@ -103,6 +108,10 @@ class Logins {
     );
     return (id: row!['id'] as String, state: state, verifier: verifier);
   }
+
+  /// Язык из строки state, см. [startExternal].
+  static LoginTexts textsOf(String state) =>
+      LoginTexts.of(state.length > 32 ? state.substring(32) : null);
 
   /// Ссылка Google срабатывает один раз. null, если она чужая, старая
   /// или уже использована.

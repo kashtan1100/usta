@@ -190,6 +190,12 @@ class FakeServer {
   /// Ссылки, которые приложение открыло.
   final opened = <Uri>[];
 
+  /// Подключены, но только на компьютере с сервером.
+  List<String> onComputer = [];
+
+  /// Чем ответить вместо обычного: сбой, чужая программа на этом адресе.
+  http.Response Function(http.Request request)? answerWith;
+
   /// Что запрашивали: «POST /auth/start».
   final requests = <String>[];
 
@@ -1164,6 +1170,7 @@ class FakeServer {
   Future<http.Response> _answer(http.Request request) async {
     requests.add('${request.method} ${request.url.path}');
     if (offline) throw http.ClientException('нет связи');
+    if (answerWith case final answer?) return answer(request);
     final isFile = request.url.path == '/files';
     final body = isFile || request.body.isEmpty
         ? const <String, dynamic>{}
@@ -1194,6 +1201,7 @@ class FakeServer {
         result = {
           for (final name in ['phone', 'telegram', 'google'])
             name: methods.contains(name),
+          'onComputer': onComputer,
         };
       case 'POST /auth/start':
         _provider = body['provider'] as String;
@@ -1697,7 +1705,15 @@ class FakeServer {
     }
     return http.Response.bytes(
       utf8.encode(
-        jsonEncode(error == null ? result : {'error': error, ...details}),
+        jsonEncode(
+          error == null
+              ? result
+              : {
+                  'error': error,
+                  if (error == 'unauthorized') 'session': 'none',
+                  ...details,
+                },
+        ),
       ),
       switch (error) {
         null => 200,

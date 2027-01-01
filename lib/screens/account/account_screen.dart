@@ -82,12 +82,17 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Widget _guest(Translations t) => AppPage(
     title: t('profile.title'),
-    bottom: AppButton(label: t('login.submit'), onPressed: _signIn),
+    bottom: AppButton(
+      label: t(session.isWaiting ? 'common.retry' : 'login.submit'),
+      onPressed: _signIn,
+    ),
     children: [
       AppEmpty(
         icon: AppIcons.profile,
-        title: t('account.guest'),
-        hint: t('account.guestHint'),
+        title: t(session.isWaiting ? 'account.waiting' : 'account.guest'),
+        hint: t(
+          session.isWaiting ? 'account.waitingHint' : 'account.guestHint',
+        ),
       ),
       const LanguageChooser(),
       const ThemeChooser(),

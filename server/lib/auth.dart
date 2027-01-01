@@ -7,6 +7,7 @@ import 'account.dart';
 import 'config.dart';
 import 'google.dart';
 import 'http.dart';
+import 'login_texts.dart';
 import 'logins.dart';
 import 'schedule.dart';
 import 'sms.dart';
@@ -45,13 +46,18 @@ void addAuthRoutes(
   }
 
   // Какие способы входа подключены.
-  router.get(
-    '/auth/methods',
-    (_) => json({
+  router.get('/auth/methods', (Request request) {
+    // Google подключён, но отсюда до него не дойти.
+    final isElsewhere = google.isReady && !GoogleLogin.isSameComputer(request);
+    return json({
       for (final provider in ['phone', 'telegram', 'google'])
         provider: isReady(provider),
-    }),
-  );
+      if (isElsewhere) ...{
+        'google': false,
+        'onComputer': ['google'],
+      },
+    });
+  });
 
   router.post('/auth/start', (Request request) async {
     final body = await readJson(request);
@@ -88,7 +94,13 @@ void addAuthRoutes(
       });
     }
 
-    final (:id, :state, :verifier) = await logins.startExternal(provider);
+    if (provider == 'google' && !GoogleLogin.isSameComputer(request)) {
+      throw const ApiError(503, 'methodOnComputer');
+    }
+    final (:id, :state, :verifier) = await logins.startExternal(
+      provider,
+      texts: LoginTexts.of(body['lang']),
+    );
     return json({
       'loginId': id,
       'url': provider == 'telegram'

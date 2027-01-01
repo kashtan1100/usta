@@ -33,6 +33,7 @@ const _words = {
   'geolokatsiya': 'геолокация',
   'filtr': 'фильтр',
   'kafel': 'кафель',
+  'kompyuter': 'компьютер',
   'mebel': 'мебель',
   'profil': 'профиль',
   'rol': 'роль',

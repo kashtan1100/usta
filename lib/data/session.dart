@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,10 @@ import 'json.dart';
 /// Кто вошёл и в какой роли. Данные хранит сервер, на устройстве лежат роль,
 /// ключ входа и последний ответ: без связи приложение помнит, кто это.
 ///
+/// Вошедший остаётся вошедшим, пока сам не выйдет. Ключ стираем, только когда
+/// наш сервер точно ответил, что такого больше нет. Обрыв, сбой сервера
+/// и непонятная запись на устройстве это не выход.
+///
 /// Всё, что меняет данные, спрашивает сервер и при отказе бросает
 /// [ApiException].
 final session = Session();
@@ -33,6 +38,10 @@ class Session extends ChangeNotifier {
   Account? _account;
   MasterForm? _draft;
 
+  /// Повтор, пока ключ есть, а чей он, ещё не узнали.
+  Timer? _retry;
+  int _retries = 0;
+
   /// Номера запросов: ответ, который опоздал, не затирает более новый.
   int _request = 0;
   int _applied = 0;
@@ -43,6 +52,10 @@ class Session extends ChangeNotifier {
   /// null, если не вошли.
   Account? get account => _account;
   bool get isSignedIn => _account != null;
+
+  /// Вход сохранён, но данные человека ещё не пришли: нет связи. Войти заново
+  /// не нужно, приложение само спрашивает сервер.
+  bool get isWaiting => _token != null && _account == null;
 
   /// Ключ входа, для соединения звонков. Остальным хватает [request].
   String? get token => _token;
@@ -74,25 +87,38 @@ class Session extends ChangeNotifier {
   Future<void> restore() async {
     final storage = await SharedPreferences.getInstance();
     _role = UserRole.values.asNameMap()[storage.getString(_roleKey)];
-    final token = storage.getString(_tokenKey);
+    _token = storage.getString(_tokenKey);
+    if (_token == null) return;
     final saved = storage.getString(_accountKey);
-    if (token == null || saved == null) return;
-    try {
-      _account = accountFromJson(jsonDecode(saved) as Json);
-      _token = token;
-      _role = _account!.role;
-    } catch (_) {
-      // Запись от другой версии приложения: просто войдут ещё раз.
+    if (saved != null) {
+      try {
+        _account = accountFromJson(jsonDecode(saved) as Json);
+        _role = _account!.role;
+      } catch (_) {
+        // Запись от другой версии приложения. Ключ верный, спросим сервер.
+      }
+    }
+    if (isWaiting) {
+      // Сервер рядом: первый экран сразу покажет, что человек вошёл.
+      await refresh().timeout(_restoreWait, onTimeout: () {});
     }
   }
 
-  /// Свежие данные с сервера. Нет связи: остаются прежние.
+  static const _restoreWait = Duration(seconds: 2);
+
+  /// Свежие данные с сервера. Нет связи: остаются прежние, а если их ещё
+  /// не было, спросим снова.
   Future<void> refresh() async {
-    if (!isSignedIn) return;
+    _retry?.cancel();
+    if (_token == null) return;
     try {
       await _send('GET', '/me');
+      _retries = 0;
     } on ApiException {
-      return;
+      if (!isWaiting) return;
+      _retry?.cancel();
+      final wait = min(30, 2 << min(_retries++, 4));
+      _retry = Timer(Duration(seconds: wait), refresh);
     }
   }
 
@@ -104,7 +130,11 @@ class Session extends ChangeNotifier {
       body: {'loginId': login.id, 'code': code, 'role': ?(role ?? _role)?.name},
     );
     _token = json['token'] as String;
-    await _apply(++_request, json['me'] as Json);
+    // Ключ сразу и отдельно: код уже потрачен, второй раз он не подойдёт.
+    final storage = await SharedPreferences.getInstance();
+    await storage.remove(_accountKey);
+    await storage.setString(_tokenKey, _token!);
+    await _apply(++_request, json['me']);
   }
 
   /// Ещё один способ входа в этот же аккаунт.
@@ -184,10 +214,23 @@ class Session extends ChangeNotifier {
     try {
       return await send(token);
     } on ApiException catch (error) {
-      // Ключ больше не действует. Роль остаётся, войти попросим снова.
-      if (error.code == 'unauthorized' && token == _token) await _forget();
+      if (error.isSignedOut && token == _token) await _onRejected(token);
       rethrow;
     }
+  }
+
+  /// Сервер больше не знает этот ключ. Роль остаётся, войти попросим снова.
+  Future<void> _onRejected(String token) async {
+    final storage = await SharedPreferences.getInstance();
+    // В соседней вкладке могли выйти и войти заново: там лежит новый ключ.
+    await storage.reload();
+    if (token != _token) return;
+    final saved = storage.getString(_tokenKey);
+    if (saved == null || saved == token) return _forget();
+    _applied = ++_request;
+    _account = null;
+    await restore();
+    notifyListeners();
   }
 
   /// То же для адресов, которые отвечают аккаунтом целиком.
@@ -197,13 +240,20 @@ class Session extends ChangeNotifier {
     Map<String, Object?>? body,
   ]) async {
     final number = ++_request;
-    await _apply(number, await request(method, path, body) as Json);
+    await _apply(number, await request(method, path, body));
   }
 
-  Future<void> _apply(int request, Json json) async {
+  Future<void> _apply(int request, dynamic json) async {
     if (request < _applied) return;
+    final Account account;
+    try {
+      account = accountFromJson(json as Json);
+    } catch (_) {
+      // Более новый или вовсе не наш сервер: вход остаётся.
+      throw const ApiException(ApiException.server);
+    }
     _applied = request;
-    _account = accountFromJson(json);
+    _account = account;
     _role = _account!.role;
     await _save(account: json);
   }
@@ -212,6 +262,7 @@ class Session extends ChangeNotifier {
   Future<void> _forget() async {
     // Ответы на старые запросы больше не нужны.
     _applied = ++_request;
+    _retry?.cancel();
     _token = null;
     _account = null;
     _draft = null;
@@ -238,6 +289,8 @@ class Session extends ChangeNotifier {
 
   /// Для тестов: как только что установленное приложение.
   void reset() {
+    _retry?.cancel();
+    _retries = 0;
     _role = null;
     _token = null;
     _account = null;

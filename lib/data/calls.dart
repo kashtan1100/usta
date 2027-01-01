@@ -429,14 +429,18 @@ class Calls extends ChangeNotifier {
   void _onClosed(CallSocket socket) {
     _socket = null;
     _isReady = false;
-    // Вход устарел: session узнает об этом и забудет его.
+    // Ключ не приняли. Вышел ли человек, решает ответ `/me`: если вход в силе
+    // (заблокирован или связь пропала), попробуем снова, но не сразу.
     if (socket.isRejected) {
       unawaited(session.refresh());
+      _retry = Timer(_rejectedWait, _open);
       return;
     }
     final wait = min(30, 1 << min(_failures++, 5));
     _retry = Timer(Duration(seconds: wait), _open);
   }
+
+  static const _rejectedWait = Duration(minutes: 1);
 
   /// Ждёт соединения: без него сервер не сможет ответить.
   Future<void> _ready() async {

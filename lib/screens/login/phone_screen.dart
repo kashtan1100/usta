@@ -21,6 +21,16 @@ import 'code_screen.dart';
 /// [role]: кем войти, если роль ещё не выбрана.
 Future<bool> requireSignIn(BuildContext context, {UserRole? role}) async {
   if (session.isSignedIn) return true;
+  if (session.isWaiting) {
+    // Вход сохранён, не хватает только связи.
+    await session.refresh();
+    if (session.isSignedIn) return true;
+    if (!context.mounted) return false;
+    if (session.isWaiting) {
+      showAppMessage(context, context.t('error.offline'));
+      return false;
+    }
+  }
   final signedIn = await openScreen<bool>(context, PhoneScreen(role: role));
   return signedIn ?? false;
 }
@@ -47,7 +57,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
   LoginProvider? _starting;
 
   /// null, пока сервер не ответил. Тогда нажать можно, откажет он сам.
-  Set<LoginProvider>? _ready;
+  ReadyLogins? _methods;
 
   /// Последний код на номер. Вернулись и просят его же: СМС ещё в пути,
   /// второе сервер раньше времени не отправит.
@@ -61,14 +71,15 @@ class _PhoneScreenState extends State<PhoneScreen> {
 
   Future<void> _loadMethods() async {
     try {
-      final ready = await Auth.methods();
-      if (mounted) setState(() => _ready = ready);
+      final methods = await Auth.methods();
+      if (mounted) setState(() => _methods = methods);
     } on ApiException {
       return;
     }
   }
 
-  bool _isOff(LoginProvider provider) => _ready?.contains(provider) == false;
+  bool _isOff(LoginProvider provider) =>
+      _methods?.ready.contains(provider) == false;
 
   Future<void> _getCode() async {
     if (_isOff(LoginProvider.phone)) return;
@@ -169,7 +180,12 @@ class _PhoneScreenState extends State<PhoneScreen> {
 
   /// В макете их нет, только телефон.
   Widget _otherMethods(Translations t) {
-    final off = LoginProvider.values.where(_isOff);
+    final onComputer = _methods?.onComputer ?? const <LoginProvider>{};
+    final off = LoginProvider.values
+        .where(_isOff)
+        .where((provider) => !onComputer.contains(provider));
+    String names(Iterable<LoginProvider> providers) =>
+        providers.map((provider) => t(provider.labelKey)).join(', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
@@ -189,9 +205,13 @@ class _PhoneScreenState extends State<PhoneScreen> {
           ),
         if (off.isNotEmpty)
           Text(
-            t('login.offMethods', {
-              'names': off.map((provider) => t(provider.labelKey)).join(', '),
-            }),
+            t('login.offMethods', {'names': names(off)}),
+            textAlign: TextAlign.center,
+            style: context.text.caption,
+          ),
+        if (onComputer.isNotEmpty)
+          Text(
+            t('login.onComputer', {'names': names(onComputer)}),
             textAlign: TextAlign.center,
             style: context.text.caption,
           ),

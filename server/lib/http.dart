@@ -16,7 +16,11 @@ class ApiError implements Exception {
   /// Что ещё нужно приложению: сколько секунд ждать.
   final Map<String, Object?> details;
 
-  static const unauthorized = ApiError(401, 'unauthorized');
+  /// Ключа входа нет или он больше не действует. По `session` приложение
+  /// отличает наш ответ от чужого: только тогда оно забывает вошедшего.
+  static const unauthorized = ApiError(401, 'unauthorized', {
+    'session': 'none',
+  });
   static const notFound = ApiError(404, 'notFound');
   static const badRequest = ApiError(400, 'badRequest');
 }

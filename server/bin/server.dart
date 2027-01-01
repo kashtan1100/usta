@@ -7,6 +7,7 @@ import 'package:usta_server/calls.dart';
 import 'package:usta_server/config.dart';
 import 'package:usta_server/db.dart';
 import 'package:usta_server/files.dart';
+import 'package:usta_server/google.dart';
 import 'package:usta_server/logins.dart';
 import 'package:usta_server/payments.dart';
 import 'package:usta_server/postgres_process.dart';
@@ -43,6 +44,8 @@ Future<void> main() async {
   final token = config.telegramToken;
   final telegram = token == null ? null : TelegramBot(token, Logins(db));
   if (telegram != null) unawaited(telegram.run());
+  final google = GoogleLogin(config, Logins(db));
+  unawaited(google.check());
   // База отключилась, пока сервер работает: запускаем её снова.
   final payments = Payments(paymentsFrom(config));
   watchOverdue(db, payments: payments, onError: PostgresProcess(config).start);
@@ -56,6 +59,7 @@ Future<void> main() async {
       db,
       config,
       telegram: telegram,
+      google: google,
       payments: payments,
       calls: calls,
       files: files,

@@ -1,6 +1,14 @@
 import '../models/account.dart';
 import 'api.dart';
 import 'json.dart';
+import 'language.dart';
+
+/// Какие способы входа открыты. [onComputer]: подключены, но работают только
+/// на том компьютере, где запущен сервер.
+typedef ReadyLogins = ({
+  Set<LoginProvider> ready,
+  Set<LoginProvider> onComputer,
+});
 
 /// Начатый вход. Любой способ заканчивается кодом: его присылает СМС или бот
 /// в Telegram, а после входа в Google он виден в браузере.
@@ -41,12 +49,19 @@ abstract final class Auth {
   static const resendDelay = Duration(seconds: 60);
 
   /// Какие способы подключены на сервере.
-  static Future<Set<LoginProvider>> methods() async {
+  static Future<ReadyLogins> methods() async {
     final json = await api.send('GET', '/auth/methods') as Json;
-    return {
-      for (final provider in LoginProvider.values)
-        if (json[provider.name] == true) provider,
-    };
+    final onComputer = json['onComputer'] as List? ?? const [];
+    return (
+      ready: {
+        for (final provider in LoginProvider.values)
+          if (json[provider.name] == true) provider,
+      },
+      onComputer: {
+        for (final provider in LoginProvider.values)
+          if (onComputer.contains(provider.name)) provider,
+      },
+    );
   }
 
   /// [phone] нужен только для входа по номеру.
@@ -57,7 +72,12 @@ abstract final class Auth {
     final json = await api.send(
       'POST',
       '/auth/start',
-      body: {'provider': provider.name, 'phone': ?phone},
+      body: {
+        'provider': provider.name,
+        'phone': ?phone,
+        // На этом языке ответит бот или страница с кодом.
+        'lang': '${language.current.locale}',
+      },
     );
     final url = json['url'] as String?;
     return LoginAttempt(

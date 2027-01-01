@@ -226,7 +226,6 @@ Future<BlockPlan> _block(
       'role': staff.role.name,
     },
   );
-  await tx.rows('DELETE FROM sessions WHERE user_id = @id', {'id': user});
   for (final row in plan.cancelled) {
     await cancelByStaff(tx, row['id'] as int, now);
   }

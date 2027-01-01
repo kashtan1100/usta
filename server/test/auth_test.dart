@@ -354,6 +354,60 @@ void main() {
       expect(replies.last['text'], contains('устарела'));
     });
 
+    test('код копируется одним нажатием, язык как в приложении', () async {
+      final login = await app.ok('POST', '/auth/start', {
+        'provider': 'telegram',
+        'lang': 'uz_Cyrl',
+      });
+      expect(state(login), matches(RegExp(r'^[A-Za-z0-9_-]{20,64}$')));
+      updates.add(message('/start ${state(login)}'));
+      await bot.poll();
+      expect(replies.single['text'], startsWith('Usta иловасига кириш коди'));
+      final button =
+          ((replies.single['reply_markup'] as Map)['inline_keyboard'] as List)
+              .single[0];
+      expect(button['copy_text'], {'text': codeFrom(replies.single)});
+      // Ссылка устарела, а язык всё равно тот же.
+      await db.execute(
+        "UPDATE logins SET expires_at = now() - interval '1 second'",
+      );
+      updates.add(message('/start ${state(login)}'));
+      await bot.poll();
+      expect(replies.last['text'], contains('эскирган'));
+      expect(replies.last, isNot(contains('reply_markup')));
+    });
+
+    test('ввели не то, устарело, вошли второй раз', () async {
+      final login = await begin();
+      updates.add(message('/start ${state(login)}'));
+      await bot.poll();
+      final value = codeFrom(replies.last);
+      expect(
+        await app.fail('POST', '/auth/verify', code(login, wrong(value))),
+        'wrongCode',
+      );
+      final first = await app.ok('POST', '/auth/verify', code(login, value));
+      // Код уже сработал: ссылка больше ничего не даёт.
+      updates.add(message('/start ${state(login)}'));
+      await bot.poll();
+      expect(replies.last['text'], contains('устарела'));
+
+      final again = await begin();
+      updates.add(message('/start ${state(again)}'));
+      await bot.poll();
+      final second = await app.ok(
+        'POST',
+        '/auth/verify',
+        code(again, codeFrom(replies.last)),
+      );
+      expect(second['me']['id'], first['me']['id']);
+      // Вход на втором устройстве не выкидывает с первого.
+      for (final result in [first, second]) {
+        app.token = result['token'] as String;
+        await app.ok('GET', '/me');
+      }
+    });
+
     test('без ключа способ выключен', () async {
       final off = TestClient(createHandler(db, config()));
       expect((await off.ok('GET', '/auth/methods'))['telegram'], isFalse);
@@ -364,13 +418,133 @@ void main() {
     });
   });
 
+  group('Telegram отказал', () {
+    /// Бот отвечает по списку: ответ, обрыв (null), в конце останавливается.
+    Future<(List<String>, TelegramBot, int)> play(
+      List<(int, Object)?> script,
+    ) async {
+      final log = <String>[];
+      var asked = 0;
+      late final TelegramBot bot;
+      bot = TelegramBot(
+        'secret-token',
+        Logins(db),
+        retryDelay: Duration.zero,
+        log: log.add,
+        client: MockClient((request) async {
+          final step = script[asked++];
+          if (asked == script.length) bot.stop();
+          if (step == null) throw http.ClientException('${request.url}');
+          final (status, body) = step;
+          return http.Response(
+            jsonEncode(
+              status == 200
+                  ? {'ok': true, 'result': body}
+                  : {
+                      'ok': false,
+                      'error_code': status,
+                      'description': body,
+                      if (status == 429) 'parameters': {'retry_after': 1},
+                    },
+            ),
+            status,
+          );
+        }),
+      );
+      await bot.run();
+      expect(log.join(), isNot(contains('secret-token')));
+      return (log, bot, asked);
+    }
+
+    const me = (200, {'username': 'usta_test_bot'});
+    const none = (200, <Object>[]);
+    const conflict = (409, 'Conflict: terminated by other getUpdates request');
+
+    test('ключ неверный: понятно, один раз и без самого ключа', () async {
+      final (log, bot, _) = await play([
+        (401, 'Unauthorized'),
+        (401, 'Unauthorized'),
+        (404, 'Not Found'),
+      ]);
+      expect(log.single, contains('Проверьте TELEGRAM_BOT_TOKEN'));
+      expect(bot.isReady, isFalse);
+    });
+
+    test('ключ отозвали на ходу: кнопка закрывается', () async {
+      final (log, bot, _) = await play([
+        me,
+        none,
+        (401, 'Unauthorized'),
+        (401, 'Unauthorized'),
+      ]);
+      expect(log, hasLength(2));
+      expect(log.first, contains('@usta_test_bot'));
+      expect(bot.isReady, isFalse);
+    });
+
+    test('второй сервер и чужой webhook', () async {
+      final (log, bot, _) = await play([me, conflict, conflict, none, none]);
+      expect(log, [
+        contains('вход работает'),
+        contains('ещё один запущенный сервер'),
+        contains('вход работает'),
+      ]);
+      expect(bot.isReady, isTrue);
+      const webhook = (
+        409,
+        "Conflict: can't use getUpdates method while webhook is active",
+      );
+      final (other, _, _) = await play([me, webhook, webhook]);
+      expect(other.last, contains('webhook'));
+    });
+
+    test('обрыв связи бот переживает', () async {
+      final (log, bot, _) = await play([null, null, me, none, null, null]);
+      expect(log.first, contains('нет связи'));
+      expect(log.last, contains('нет связи'));
+      expect(bot.isReady, isTrue);
+    });
+
+    test('код дойдёт, даже если ответ отправился не сразу', () async {
+      final login = await Logins(db).startExternal('telegram');
+      final (_, _, asked) = await play([
+        me,
+        (
+          200,
+          [
+            {
+              'update_id': 1,
+              'message': {
+                'text': '/start ${login.state}',
+                'chat': {'id': 77, 'type': 'private'},
+                'from': {'id': 77, 'first_name': 'Nigora'},
+              },
+            },
+          ],
+        ),
+        null,
+        (429, 'Too Many Requests'),
+        (200, {'message_id': 1}),
+        none,
+      ]);
+      expect(asked, 6);
+    });
+  });
+
   group('Google', () {
+    late List<String> log;
+    late GoogleLogin google;
+
+    /// Что ответит Google. null: как обычно.
+    http.Response Function()? answer;
     late Map<String, String> asked;
     late Map<String, Object?> claims;
     late TestClient app;
 
     setUp(() {
       asked = {};
+      log = [];
+      answer = null;
       claims = {
         'iss': 'https://accounts.google.com',
         'aud': 'usta-client',
@@ -384,12 +558,14 @@ void main() {
         createHandler(
           db,
           settings,
-          google: GoogleLogin(
+          google: google = GoogleLogin(
             settings,
             Logins(db),
+            log: log.add,
             client: MockClient((request) async {
               expect('${request.url}', 'https://oauth2.googleapis.com/token');
               asked = request.bodyFields;
+              if (answer case final answer?) return answer();
               final payload = base64Url
                   .encode(utf8.encode(jsonEncode(claims)))
                   .replaceAll('=', '');
@@ -455,6 +631,116 @@ void main() {
       );
     });
 
+    test('код копируется, страница на языке приложения', () async {
+      final login = await app.ok('POST', '/auth/start', {
+        'provider': 'google',
+        'lang': 'en',
+      });
+      final state = Uri.parse(login['url'] as String).queryParameters['state'];
+      final response = await app.handler(
+        Request(
+          'GET',
+          Uri.parse(
+            'http://localhost:8090/auth/google/callback?state=$state&code=a',
+          ),
+        ),
+      );
+      final body = await response.readAsString();
+      expect(body, contains('<html lang="en">'));
+      expect(body, contains('Copy the code'));
+      // Браузер выполнит только наш скрипт, отпечаток должен совпасть.
+      final script = RegExp('<script>(.*)</script>').firstMatch(body)![1]!;
+      final hash = base64.encode(sha256.convert(utf8.encode(script)).bytes);
+      expect(
+        response.headers['content-security-policy'],
+        contains("script-src 'sha256-$hash'"),
+      );
+      expect(await page('state=$state&code=a'), contains('link has expired'));
+    });
+
+    test('с телефона закрыт, с этого компьютера открыт', () async {
+      Future<(int, Map<String, dynamic>)> ask(
+        String host,
+        String method,
+        String path, [
+        Object? body,
+      ]) async {
+        final response = await app.handler(
+          Request(
+            method,
+            Uri.parse('http://$host:8090$path'),
+            body: body == null ? null : jsonEncode(body),
+          ),
+        );
+        return (
+          response.statusCode,
+          jsonDecode(await response.readAsString()) as Map<String, dynamic>,
+        );
+      }
+
+      for (final host in ['192.168.1.5', '10.0.2.2']) {
+        final (_, methods) = await ask(host, 'GET', '/auth/methods');
+        expect(methods['google'], isFalse);
+        expect(methods['onComputer'], ['google']);
+        final (_, refused) = await ask(host, 'POST', '/auth/start', {
+          'provider': 'google',
+        });
+        expect(refused['error'], 'methodOnComputer');
+      }
+      final (_, here) = await ask('127.0.0.1', 'GET', '/auth/methods');
+      expect(here['google'], isTrue);
+      expect(here, isNot(contains('onComputer')));
+    });
+
+    test('ключи проверяются при запуске', () async {
+      http.Response error(String code, int status) =>
+          http.Response(jsonEncode({'error': code}), status);
+      answer = () => error('invalid_grant', 400);
+      await google.check();
+      expect(log, ['Google: вход работает']);
+      expect(google.isReady, isTrue);
+
+      // Сначала обрыв: подождёт и спросит снова.
+      var tries = 0;
+      answer = () => tries++ == 0
+          ? throw http.ClientException('обрыв')
+          : error('redirect_uri_mismatch', 400);
+      await google.check(retryDelay: Duration.zero);
+      expect(log.last, contains('http://localhost:8090/auth/google/callback'));
+      expect(google.isReady, isTrue);
+
+      answer = () => error('invalid_client', 401);
+      await google.check();
+      expect(log.last, contains('Проверьте GOOGLE_CLIENT_ID'));
+      expect((await app.ok('GET', '/auth/methods'))['google'], isFalse);
+      expect(log.join(), isNot(contains('usta-secret')));
+
+      final half = Config.load(
+        overrides: {'GOOGLE_CLIENT_ID': 'a', 'GOOGLE_CLIENT_SECRET': ''},
+      );
+      await GoogleLogin(half, Logins(db), log: log.add).check();
+      expect(log.last, contains('не хватает GOOGLE_CLIENT_SECRET'));
+    });
+
+    test('обрыв и неверный ключ посреди входа', () async {
+      var (login, query) = await begin();
+      answer = () => throw http.ClientException('обрыв usta-secret');
+      expect(
+        await page('state=${query['state']}&code=abc'),
+        contains('Не получилось войти'),
+      );
+      expect(
+        await app.fail('POST', '/auth/verify', code(login, '1234')),
+        'wrongCode',
+      );
+      answer = () => http.Response('{"error":"invalid_client"}', 401);
+      (_, query) = await begin();
+      await page('state=${query['state']}&code=abc');
+      expect(log.last, contains('ключи не подошли'));
+      expect(log.join(), isNot(contains('usta-secret')));
+      expect(google.isReady, isFalse);
+    });
+
     test('чужой state, отказ и ответ для другого приложения', () async {
       expect(await page('state=abc&code=abc'), contains('Ссылка устарела'));
       expect(await page('code=abc'), contains('Ссылка устарела'));
@@ -483,6 +769,33 @@ void main() {
   });
 
   group('привязка', () {
+    // Сессии общие для всех способов: срока у них нет.
+    test('вход держится, пока не вышли сами', () async {
+      await app.signIn('901234567');
+      final phone = app.token;
+      await minuteLater();
+      await app.signIn('901234567');
+      final tablet = app.token;
+      await db.execute(
+        "UPDATE sessions SET created_at = created_at - interval '3 years', "
+        "seen_at = seen_at - interval '3 years'",
+      );
+      // Сервер перезапустили: таблицы проверяются заново.
+      expect(await migrate(db), isEmpty);
+      final restarted = TestClient(createHandler(db, config()));
+      for (final token in [phone, tablet]) {
+        restarted.token = token;
+        await restarted.ok('GET', '/me');
+      }
+      // Вышли на планшете: телефон остаётся.
+      await restarted.ok('POST', '/auth/signout');
+      final (status, body) = await restarted.send('GET', '/me');
+      expect(status, 401);
+      expect(body, {'error': 'unauthorized', 'session': 'none'});
+      restarted.token = phone;
+      await restarted.ok('GET', '/me');
+    });
+
     test('второй способ ведёт в тот же аккаунт', () async {
       final me = await app.signIn('901234567');
       final logins = Logins(db);

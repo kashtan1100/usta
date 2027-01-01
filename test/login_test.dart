@@ -177,6 +177,46 @@ void main() {
     expect(find.text('Пока не подключено: Telegram, Google'), findsOneWidget);
   });
 
+  testWidgets('Google с телефона закрыт, и написано почему', (tester) async {
+    server
+      ..methods = {'phone', 'telegram'}
+      ..onComputer = ['google'];
+    await openPhone(tester);
+    expect(button(tester, 'Войти через Google').onPressed, isNull);
+    expect(button(tester, 'Войти через Telegram').onPressed, isNotNull);
+    expect(
+      find.text(
+        'Google: вход работает только на компьютере, где запущен сервер',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Пока не подключено'), findsNothing);
+  });
+
+  testWidgets('скопированный код вставляется одним нажатием', (tester) async {
+    String? copied = 'привет';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData' && copied != null
+          ? {'text': copied}
+          : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await openPhone(tester);
+    await tap(tester, find.text('Войти через Telegram'));
+    await tap(tester, find.text('Вставить код'));
+    expect(find.text('Сначала скопируйте код из четырёх цифр'), findsOneWidget);
+    expect(find.byType(CodeScreen), findsOneWidget);
+    copied = '4817\n';
+    await tap(tester, find.text('Вставить код'));
+    expect(find.byType(MasterFormScreen), findsOneWidget);
+  });
+
   testWidgets('нет связи: вход и анкета ничего не теряют', (tester) async {
     await openPhone(tester);
     await type(tester, '901234567');

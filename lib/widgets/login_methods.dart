@@ -22,7 +22,7 @@ class LoginMethods extends StatefulWidget {
 
 class _LoginMethodsState extends State<LoginMethods> {
   /// null, пока сервер не ответил. Тогда нажать можно, откажет он сам.
-  Set<LoginProvider>? _ready;
+  ReadyLogins? _methods;
   bool _busy = false;
 
   @override
@@ -33,8 +33,8 @@ class _LoginMethodsState extends State<LoginMethods> {
 
   Future<void> _load() async {
     try {
-      final ready = await Auth.methods();
-      if (mounted) setState(() => _ready = ready);
+      final methods = await Auth.methods();
+      if (mounted) setState(() => _methods = methods);
     } on ApiException {
       return;
     }
@@ -87,7 +87,8 @@ class _LoginMethodsState extends State<LoginMethods> {
 
   Widget _row(LoginProvider provider, String? value) {
     final t = context.t;
-    final isOff = value == null && _ready?.contains(provider) == false;
+    final isOff = value == null && _methods?.ready.contains(provider) == false;
+    final onComputer = _methods?.onComputer.contains(provider) ?? false;
     return AppCard(
       onTap: value != null || isOff ? null : () => _connect(provider),
       child: AppListRow(
@@ -96,6 +97,7 @@ class _LoginMethodsState extends State<LoginMethods> {
         subtitle: switch (value) {
           _? when provider == LoginProvider.phone => t.phone(value),
           _? => value,
+          null when onComputer => t('account.onComputer'),
           null => t(isOff ? 'account.off' : 'account.connect'),
         },
         trailing: isOff

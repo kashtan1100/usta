@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/api.dart';
 import '../../data/auth.dart';
@@ -145,6 +146,25 @@ class _CodeScreenState extends State<CodeScreen> {
       ? _openLink()
       : _restart();
 
+  /// Вернулись со скопированным кодом: одно нажатие вместо четырёх цифр.
+  Future<void> _paste() async {
+    String? text;
+    try {
+      text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    } on Exception {
+      // Браузер не разрешил, введут руками.
+    }
+    if (!mounted) return;
+    final code = text?.replaceAll(RegExp(r'\s'), '') ?? '';
+    if (!RegExp('^\\d{$_length}\$').hasMatch(code)) {
+      showAppMessage(context, context.t('login.pasteEmpty'));
+      return;
+    }
+    _code.text = code;
+    setState(() => _error = null);
+    await _submit();
+  }
+
   Future<void> _submit() async {
     if (_checking || _code.text.length < _length) return;
     setState(() => _checking = true);
@@ -209,6 +229,12 @@ class _CodeScreenState extends State<CodeScreen> {
           },
           onSubmitted: _submit,
         ),
+        if (!_isPhone)
+          AppButton(
+            label: t('login.paste'),
+            kind: AppButtonKind.secondary,
+            onPressed: _checking ? null : _paste,
+          ),
         if (_isPhone && _wait > Duration.zero)
           Text(
             t('login.resendIn', {'time': t.clock(_wait)}),

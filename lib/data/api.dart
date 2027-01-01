@@ -17,6 +17,7 @@ class ApiException implements Exception {
     this.max,
     this.until,
     this.bookingId,
+    this.isSignedOut = false,
   });
 
   /// До сервера не достучались.
@@ -42,6 +43,10 @@ class ApiException implements Exception {
 
   /// Какая запись мешает: `unpaidWork`.
   final int? bookingId;
+
+  /// Наш сервер точно сказал: такого ключа входа больше нет. Одного кода
+  /// `unauthorized` мало, так отвечают и чужие программы на этом же адресе.
+  final bool isSignedOut;
 
   @override
   String toString() => 'ApiException($code)';
@@ -124,6 +129,10 @@ class Api {
         max: _int(json['max']),
         until: DateTime.tryParse('${json['until']}'),
         bookingId: _int(json['bookingId']),
+        isSignedOut:
+            response.statusCode == 401 &&
+            code == 'unauthorized' &&
+            json['session'] == 'none',
       );
     }
     throw const ApiException(ApiException.server);

@@ -12,15 +12,24 @@ class Config {
       for (final line in file.readAsLinesSync()) {
         final split = line.indexOf('=');
         if (split < 1 || line.trimLeft().startsWith('#')) continue;
-        values[line.substring(0, split).trim()] = line
-            .substring(split + 1)
-            .trim();
+        values[line.substring(0, split).trim()] = _unquote(
+          line.substring(split + 1).trim(),
+        );
       }
     }
     return Config._({...values, ...Platform.environment, ...overrides});
   }
 
   final Map<String, String> _values;
+
+  /// Ключ могли вписать в кавычках, они не его часть.
+  static String _unquote(String value) {
+    final isQuoted =
+        value.length > 1 &&
+        (value.startsWith('"') || value.startsWith("'")) &&
+        value.endsWith(value[0]);
+    return isQuoted ? value.substring(1, value.length - 1) : value;
+  }
 
   /// Настройка или null, если её нет или она пустая.
   String? _optional(String key) {
