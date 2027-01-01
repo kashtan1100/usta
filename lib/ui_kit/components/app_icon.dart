@@ -41,6 +41,7 @@ enum AppIcons {
   microphone,
   microphoneOff,
   speaker,
+  support,
   // Вход
   telegram,
   google,

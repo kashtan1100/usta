@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'avatar.dart';
 import 'booking.dart';
 import 'call.dart';
@@ -55,6 +57,8 @@ class Message {
     this.key,
     this.text = '',
     this.photo,
+    this.bytes,
+    this.author,
     this.call,
     this.state = MessageState.sent,
   });
@@ -68,21 +72,33 @@ class Message {
   final bool fromMe;
   final String text;
 
-  /// Имя рисунка для `AppImage`.
+  /// Имя рисунка для `AppImage`, в поддержке имя загруженного фото.
   final String? photo;
+
+  /// Своё настоящее фото: видно сразу, не дожидаясь сервера.
+  final Uint8List? bytes;
+
+  /// Имя сотрудника поддержки. В обычном чате null.
+  final String? author;
 
   /// Звонок, который закончился. [fromMe]: звонил я.
   final CallRecord? call;
   final MessageState state;
 
-  Message withState(MessageState state) => Message(
+  Message withState(MessageState state) => _copy(state: state);
+
+  Message withPhoto(String photo) => _copy(photo: photo);
+
+  Message _copy({MessageState? state, String? photo}) => Message(
     id: id,
     key: key,
     time: time,
     fromMe: fromMe,
     text: text,
-    photo: photo,
-    state: state,
+    photo: photo ?? this.photo,
+    bytes: bytes,
+    author: author,
+    state: state ?? this.state,
   );
 }
 

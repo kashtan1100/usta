@@ -15,6 +15,7 @@ import '../models/rating.dart';
 import '../models/reliability.dart';
 import '../models/review.dart';
 import '../models/schedule.dart';
+import '../models/support.dart';
 import '../models/trade.dart';
 import '../models/travel.dart';
 import '../models/travel_zone.dart';
@@ -135,6 +136,13 @@ Account accountFromJson(Json json) {
             hourPrice: master['hourPrice'] as int?,
             point: _point(master['point']),
           ),
+    block: switch (json['blocked']) {
+      {'until': final String? until, 'reason': final String reason} => (
+        until: until == null ? null : DateTime.parse(until).toLocal(),
+        reason: reason,
+      ),
+      _ => null,
+    },
   );
 }
 
@@ -745,6 +753,7 @@ Message messageFromJson(Json json) => Message(
   fromMe: json['mine'] as bool,
   text: json['text'] as String,
   photo: json['photo'] as String?,
+  author: json['agent'] as String?,
   call: switch (json['call']) {
     {'status': final String status, 'seconds': final int seconds} => CallRecord(
       _callResult(status),
@@ -778,3 +787,25 @@ CallInfo callFromJson(Json json) {
 /// Незнакомый итог (сервер новее приложения) считаем неудачей.
 CallResult _callResult(String status) =>
     CallResult.values.asNameMap()[status] ?? CallResult.failed;
+
+/// Обращение из `server/lib/support.dart`.
+TicketInfo ticketFromJson(Json json) {
+  final booking = json['booking'] as Json?;
+  return TicketInfo(
+    id: json['id'] as int,
+    // Тему добавили на сервере, а приложение старое.
+    topic: SupportTopic.values.asNameMap()[json['topic']] ?? SupportTopic.other,
+    state: TicketState.values.byName(json['state'] as String),
+    agent: json['agent'] as String?,
+    booking: booking == null
+        ? null
+        : TicketBooking(
+            id: booking['id'] as int,
+            task: booking['task'] as String,
+            startsAt: DateTime.parse(booking['startsAt'] as String),
+          ),
+    createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+    last: messageFromJson(json['last'] as Json),
+    unread: json['unread'] as int,
+  );
+}

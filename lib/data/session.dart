@@ -44,6 +44,9 @@ class Session extends ChangeNotifier {
   Account? get account => _account;
   bool get isSignedIn => _account != null;
 
+  /// Доступ закрыт: открыта только поддержка. null, если всё хорошо.
+  AccountBlock? get block => _account?.block;
+
   /// Ключ входа, для соединения звонков. Остальным хватает [request].
   String? get token => _token;
 
@@ -125,11 +128,16 @@ class Session extends ChangeNotifier {
   Future<void> setName(String name) => _send('PATCH', '/me', {'name': name});
 
   /// Своё фото: квадрат PNG или JPEG.
-  Future<void> setPhoto(Uint8List bytes) async {
+  Future<void> setPhoto(Uint8List bytes) async =>
+      _setAvatar('PUT', {'file': await upload(bytes, kind: 'avatar')});
+
+  /// Загружает фото и возвращает его имя на сервере. [kind]: `avatar`,
+  /// `photo` или `support`.
+  Future<String> upload(Uint8List bytes, {required String kind}) async {
     final json = await _authorized(
-      (token) => api.sendFile('/files?kind=avatar', bytes, token: token),
+      (token) => api.sendFile('/files?kind=$kind', bytes, token: token),
     );
-    await _setAvatar('PUT', {'file': json['file'] as String});
+    return json['file'] as String;
   }
 
   Future<void> setAvatarPreset(AvatarPreset preset) =>
@@ -186,6 +194,8 @@ class Session extends ChangeNotifier {
     } on ApiException catch (error) {
       // Ключ больше не действует. Роль остаётся, войти попросим снова.
       if (error.code == 'unauthorized' && token == _token) await _forget();
+      // Заблокировали, пока приложение открыто: узнаём причину и срок.
+      if (error.code == 'blocked' && block == null) unawaited(refresh());
       rethrow;
     }
   }

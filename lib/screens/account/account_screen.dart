@@ -11,6 +11,7 @@ import '../../widgets/account_actions.dart';
 import '../../widgets/avatar_field.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
 import '../login/phone_screen.dart';
 import '../master_form/master_form_screen.dart';
@@ -125,6 +126,7 @@ class _AccountScreenState extends State<AccountScreen> {
             onChanged: (_) => setState(() => _showError = false),
           ),
         ],
+        const SupportCard(),
         const LoginMethods(),
         const LanguageChooser(),
         const ThemeChooser(),

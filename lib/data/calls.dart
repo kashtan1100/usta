@@ -390,8 +390,9 @@ class Calls extends ChangeNotifier {
   }
 
   /// Вошли, вышли или сменили аккаунт: соединение нужно другое.
+  /// Заблокированному не звонят.
   void _onSession() {
-    final owner = session.account?.id;
+    final owner = session.block == null ? session.account?.id : null;
     if (owner == _owner) return;
     _owner = owner;
     _disconnect();

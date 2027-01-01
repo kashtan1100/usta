@@ -7,9 +7,9 @@ import '../data/session.dart';
 import '../l10n/error_labels.dart';
 import '../l10n/translations.dart';
 import '../models/avatar.dart';
-import '../screens/photo/camera_screen.dart';
 import '../screens/photo/crop_screen.dart';
 import '../ui_kit/ui_kit.dart';
+import 'device_photo.dart';
 import 'master_avatar.dart';
 
 /// Аватар вошедшего человека: поставить, сменить, убрать. Сохраняется сразу,
@@ -28,7 +28,7 @@ class AvatarField extends StatefulWidget {
 }
 
 /// Что человек выбрал в панели.
-enum _Choice { shoot, pick, remove }
+enum _Choice { remove }
 
 class _AvatarFieldState extends State<AvatarField> {
   bool _saving = false;
@@ -55,36 +55,14 @@ class _AvatarFieldState extends State<AvatarField> {
     );
     if (!mounted) return;
     switch (choice) {
-      case _Choice.shoot:
-        await _take(
-          photoSource.usesOwnCamera
-              ? () => openScreen<Uint8List>(context, const CameraScreen())
-              : photoSource.shoot,
-        );
-      case _Choice.pick:
-        await _take(photoSource.pick);
+      case final PhotoFrom from:
+        final bytes = await takeDevicePhoto(context, from);
+        if (bytes != null && mounted) await _crop(bytes);
       case _Choice.remove:
         await _send(session.removeAvatar, 'avatar.removed');
       case final AvatarPreset preset:
         await _send(() => session.setAvatarPreset(preset), 'avatar.saved');
     }
-  }
-
-  Future<void> _take(Future<Uint8List?> Function() take) async {
-    try {
-      final bytes = await take();
-      if (bytes != null && mounted) await _crop(bytes);
-    } on PhotoException catch (error) {
-      if (mounted) _explain(error.problem);
-    }
-  }
-
-  void _explain(PhotoProblem problem) {
-    final t = context.t;
-    showAppMessage(
-      context,
-      '${t('photo.${problem.name}')}. ${t('photo.${problem.name}Hint')}',
-    );
   }
 
   Future<void> _crop(Uint8List bytes) async {
@@ -100,7 +78,7 @@ class _AvatarFieldState extends State<AvatarField> {
         showAppMessage(context, context.t('avatar.saved'));
       }
     } on PhotoException catch (error) {
-      if (mounted) _explain(error.problem);
+      if (mounted) explainPhotoProblem(context, error.problem);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -170,18 +148,7 @@ class _Choices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
       children: [
-        AppButton(
-          kind: AppButtonKind.secondary,
-          icon: AppIcons.camera,
-          label: t('photo.shoot'),
-          onPressed: () => choose(_Choice.shoot),
-        ),
-        AppButton(
-          kind: AppButtonKind.secondary,
-          icon: AppIcons.picture,
-          label: t('photo.pick'),
-          onPressed: () => choose(_Choice.pick),
-        ),
+        ...photoFromButtons(context),
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Text(t('avatar.ready'), style: context.text.label),

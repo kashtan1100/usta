@@ -17,6 +17,7 @@ import 'package:usta/data/links.dart';
 import 'package:usta/data/places.dart' as app_places;
 import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
+import 'package:usta/data/support.dart' as app_support;
 import 'package:usta/data/test_data.dart';
 import 'package:usta/models/master.dart';
 import 'package:usta/models/master_form.dart';
@@ -24,6 +25,7 @@ import 'package:usta/models/schedule.dart';
 import 'package:usta/models/user_role.dart';
 
 import 'fake_calls.dart';
+import 'fake_support.dart';
 
 /// Сервер в памяти: отвечает как настоящий, но без сети и базы.
 /// В каталоге мастера из `testMasters`.
@@ -60,6 +62,9 @@ class FakeServer {
 
   /// Переписки вошедшего человека, обе стороны.
   final chats = <FakeChat>[];
+
+  /// Поддержка: обращения и ответы.
+  final support = FakeSupport();
 
   /// Идущий звонок, как его видит вошедший. null, если звонка нет.
   Map<String, dynamic>? call;
@@ -223,6 +228,7 @@ class FakeServer {
     app.bookings.reset();
     await restart();
     app_chats.chats.reset();
+    app_support.support.reset();
     return server;
   }
 
@@ -1171,6 +1177,7 @@ class FakeServer {
     final isBackground =
         const {'GET /masters', 'GET /bookings'}.contains(requests.last) ||
         requests.last.startsWith('GET /chats') ||
+        requests.last.startsWith('GET /support') ||
         RegExp(r'^GET /bookings/\d+/slots$').hasMatch(requests.last);
     final signedIn = request.headers['authorization'] == 'Bearer token';
     var error = isBackground ? null : failWith;
@@ -1184,6 +1191,18 @@ class FakeServer {
     switch (requests.last) {
       case _ when error != null:
         break;
+      // Доступ закрыт: остались только свой аккаунт и поддержка.
+      case final path
+          when (me?['blocked']) != null &&
+              signedIn &&
+              !path.contains(' /support') &&
+              path != 'GET /me' &&
+              path != 'POST /auth/signout' &&
+              query['kind'] != 'support':
+        error = 'blocked';
+      case final path when signedIn && path.contains(' /support/'):
+        result = support.answer(request.method, request.url, body, bookings);
+        if (result == null) error = 'notFound';
       case 'GET /masters':
         final own = me?['master'] as Map<String, dynamic>?;
         result = [

@@ -7,7 +7,10 @@ import '../ui_kit/ui_kit.dart';
 
 /// «Сменить роль» и «Выйти», одинаковые у клиента и у мастера.
 class AccountActions extends StatelessWidget {
-  const AccountActions({super.key});
+  const AccountActions({super.key, this.canChangeRole = true});
+
+  /// false: доступ закрыт, и роль менять незачем.
+  final bool canChangeRole;
 
   Future<void> _signOut(BuildContext context) async {
     final t = context.t;
@@ -34,16 +37,17 @@ class AccountActions extends StatelessWidget {
   Widget _buttons(BuildContext context) => Row(
     spacing: AppSpacing.md,
     children: [
-      Expanded(
-        child: AppButton(
-          label: context.t('profile.changeRole'),
-          kind: AppButtonKind.secondary,
-          onPressed: () {
-            FocusManager.instance.primaryFocus?.unfocus();
-            openScreen(context, const RoleScreen());
-          },
+      if (canChangeRole)
+        Expanded(
+          child: AppButton(
+            label: context.t('profile.changeRole'),
+            kind: AppButtonKind.secondary,
+            onPressed: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              openScreen(context, const RoleScreen());
+            },
+          ),
         ),
-      ),
       if (session.isSignedIn)
         Expanded(
           child: AppButton(

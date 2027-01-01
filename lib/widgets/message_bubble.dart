@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
-import '../../l10n/call_labels.dart';
-import '../../l10n/error_labels.dart';
-import '../../l10n/formats.dart';
-import '../../l10n/translations.dart';
-import '../../models/chat.dart';
-import '../../ui_kit/ui_kit.dart';
+import '../data/api.dart';
+import '../l10n/call_labels.dart';
+import '../l10n/error_labels.dart';
+import '../l10n/formats.dart';
+import '../l10n/translations.dart';
+import '../models/chat.dart';
+import '../screens/photo/photo_screen.dart';
+import '../ui_kit/ui_kit.dart';
 
-/// Сообщение в переписке: своё справа, собеседника слева.
+/// Сообщение в переписке: своё справа, собеседника слева. Сотрудник поддержки
+/// подписан именем.
 /// Если не ушло, под ним причина и что можно сделать.
 class MessageBubble extends StatelessWidget {
   const MessageBubble(
     this.message, {
     super.key,
     this.error,
+    this.photoOf,
     required this.onRetry,
     required this.onDiscard,
   });
@@ -23,13 +26,16 @@ class MessageBubble extends StatelessWidget {
 
   /// Почему не ушло.
   final ApiException? error;
+
+  /// Загруженное фото сообщения. null: в нём рисунок из приложения.
+  final ImageProvider Function(Message message, {bool isLarge})? photoOf;
   final VoidCallback onRetry;
   final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final photo = message.photo;
+    final hasPhoto = message.photo != null || message.bytes != null;
     final note = switch (message.state) {
       MessageState.sent => t.time(message.time),
       MessageState.sending => t('chat.sending'),
@@ -50,19 +56,17 @@ class MessageBubble extends StatelessWidget {
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             children: [
+              if (message.author case final author?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+                  child: Text(author, style: context.text.small),
+                ),
               if (message.call != null)
                 _call(context, note)
-              else if (photo == null)
+              else if (!hasPhoto)
                 _text(context, note)
               else
-                Semantics(
-                  image: true,
-                  label: '${t('common.photo')}, $note',
-                  child: SizedBox(
-                    width: 200,
-                    child: AppImage(photo, height: 150, radius: AppRadius.card),
-                  ),
-                ),
+                SizedBox(width: 200, child: _photo(context, note)),
               if (message.state == MessageState.failed) ..._failed(context),
             ],
           ),
@@ -71,6 +75,36 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
+  Widget _photo(BuildContext context, String note) {
+    final label = '${context.t('common.photo')}, $note';
+    final photoOf = this.photoOf;
+    if (photoOf == null) {
+      return Semantics(
+        image: true,
+        label: label,
+        child: AppImage(message.photo!, height: 150, radius: AppRadius.card),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: AppSpacing.xxs,
+      children: [
+        AppPhoto(
+          photoOf(message),
+          label: label,
+          height: 150,
+          radius: AppRadius.card,
+          onTap: () =>
+              openScreen(context, PhotoScreen(photoOf(message, isLarge: true))),
+        ),
+        // Загрузка на мобильном интернете долгая: видно, что она идёт.
+        if (message.state != MessageState.failed)
+          ExcludeSemantics(child: Text(note, style: context.text.small)),
+      ],
+    );
+  }
+
+  /// Причина, «Удалить» и «Повторить».
   List<Widget> _failed(BuildContext context) {
     final t = context.t;
     final error = this.error;

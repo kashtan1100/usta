@@ -15,6 +15,7 @@ import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
 import '../../widgets/reliability_card.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
 import '../../widgets/trade_chips.dart';
 import '../account/account_screen.dart';
@@ -192,6 +193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         context.t.zoneSummary(master.zone),
         const ZoneScreen(),
       ),
+      const SupportCard(),
     ],
   );
 

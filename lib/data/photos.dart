@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
+import 'session.dart';
 
 /// Почему фото не получилось взять. Тексты: `photo.<имя>`.
 enum PhotoProblem {
@@ -34,6 +35,16 @@ ImageProvider Function(String file, {bool isLarge}) photoImage = (
   isLarge = false,
 }) => NetworkImage('${api.url}/files/$file/${isLarge ? 'l' : 's'}');
 
+/// Фото из обращения в поддержку: сервер отдаёт его только хозяину, поэтому
+/// с ключом входа. Тесты подменяют его своим.
+ImageProvider Function(String file, {bool isLarge}) supportImage =
+    (file, {isLarge = false}) => NetworkImage(
+      '${api.url}/support/files/$file/${isLarge ? 'l' : 's'}',
+      headers: {
+        if (session.token case final token?) 'authorization': 'Bearer $token',
+      },
+    );
+
 /// Камера и галерея устройства. Тесты подменяют его своим.
 PhotoSource photoSource = PhotoSource();
 
@@ -56,9 +67,11 @@ class PhotoSource {
   Future<Uint8List?> pick() => _take(ImageSource.gallery);
 
   /// Фото с системной камеры телефона. null: передумали.
-  Future<Uint8List?> shoot() => _take(ImageSource.camera);
+  /// [isSelfie]: сразу передняя камера.
+  Future<Uint8List?> shoot({bool isSelfie = true}) =>
+      _take(ImageSource.camera, isSelfie: isSelfie);
 
-  Future<Uint8List?> _take(ImageSource source) async {
+  Future<Uint8List?> _take(ImageSource source, {bool isSelfie = true}) async {
     // На телефоне система уменьшит сама и заодно превратит HEIC в JPEG.
     // На Windows этого нет, а в браузере лишняя работа.
     final side = !kIsWeb && _isPhone ? 2048.0 : null;
@@ -69,7 +82,9 @@ class PhotoSource {
         maxWidth: side,
         maxHeight: side,
         imageQuality: side == null ? null : 92,
-        preferredCameraDevice: CameraDevice.front,
+        preferredCameraDevice: isSelfie
+            ? CameraDevice.front
+            : CameraDevice.rear,
         // Иначе iPhone просит доступ ко всем фото сразу.
         requestFullMetadata: false,
       );

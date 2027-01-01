@@ -11,6 +11,7 @@ import 'package:usta/data/catalog.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/language.dart';
 import 'package:usta/data/schedule.dart';
+import 'package:usta/data/session.dart';
 import 'package:usta/l10n/booking_labels.dart';
 import 'package:usta/l10n/travel_labels.dart';
 import 'package:usta/l10n/formats.dart';
@@ -23,6 +24,7 @@ import 'package:usta/models/search.dart';
 import 'package:usta/models/text_search.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/screens/account/account_screen.dart';
+import 'package:usta/screens/blocked/blocked_screen.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
@@ -49,6 +51,7 @@ import 'package:usta/screens/reviews/reviews_screen.dart';
 import 'package:usta/screens/role/role_screen.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/screens/search/search_screen.dart';
+import 'package:usta/screens/support/new_ticket_screen.dart';
 import 'package:usta/screens/work/work_screen.dart';
 import 'package:usta/screens/zone/zone_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
@@ -58,6 +61,7 @@ import 'fake_photos.dart';
 import 'fake_server.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
+import 'support_states.dart';
 
 const files = {
   AppLanguage.russian: 'ru',
@@ -488,6 +492,7 @@ void main() {
                 body: {'movedFrom': old},
               );
           }
+          addTickets(server);
           server
             ..addClientChats()
             // Кнопки и ползунки зоны, она же на странице мастера.
@@ -590,6 +595,7 @@ void main() {
             ReviewScreen(master: master, booking: items.last),
             ChatScreen(ChatPeer.master(master)),
             DisputeScreen(items[3]),
+            ...await supportScreens(items.first),
             for (final booking in items) BookingScreen(booking),
             const MovesScreen(),
             for (final booking in items)
@@ -609,6 +615,7 @@ void main() {
             if (screen is OrderScreen ||
                 screen is PickTimeScreen ||
                 screen is NewWorkScreen ||
+                screen is NewTicketScreen ||
                 screen is ReviewScreen) {
               if (button.evaluate().isNotEmpty) {
                 await tester.tap(button.last);
@@ -619,6 +626,21 @@ void main() {
             navigator.popUntil((route) => route.isFirst);
             await tester.pumpAndSettle();
           }
+
+          // Доступ закрыли, потом вернули.
+          for (final until in [null, FakeServer.day(400)]) {
+            server.me!['blocked'] = {
+              'until': until?.toIso8601String(),
+              'reason': 'Грубость в переписке с клиентами',
+            };
+            await session.refresh();
+            await tester.pumpAndSettle();
+            expect(find.byType(BlockedScreen), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'закрыт');
+          }
+          server.me!['blocked'] = null;
+          await session.refresh();
+          await tester.pumpAndSettle();
 
           // «Только мой район»: у мастера, в каталоге и в заявке.
           server

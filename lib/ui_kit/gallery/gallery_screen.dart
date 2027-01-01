@@ -779,6 +779,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
             AppPhotoButton(label: 'Фото', onTap: () {}),
             AppPhotoButton(label: 'accent', accent: true, onTap: () {}),
+            // Настоящего фото в витрине нет: так выглядит то, что не открылось.
+            const AppPhoto(AssetImage('нет'), label: 'Фото', height: 108),
           ],
         ),
         AppGallery(

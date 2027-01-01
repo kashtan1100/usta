@@ -11,8 +11,10 @@ import '../../l10n/translations.dart';
 import '../../models/earnings.dart';
 import '../../models/payment.dart';
 import '../../models/schedule.dart';
+import '../../models/support.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/paged_view.dart';
+import '../../widgets/support_card.dart';
 import '../booking/booking_screen.dart';
 
 /// Доход вошедшего мастера: сколько уже его, сколько ждёт и за какие записи.
@@ -92,6 +94,7 @@ class _IncomeScreenState extends State<IncomeScreen> {
               ),
             ),
         ],
+        const AskSupportCard(topic: SupportTopic.payment, toMe: true),
         AppSection(
           title: t('income.list'),
           child: PagedView(

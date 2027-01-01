@@ -50,6 +50,7 @@ import 'package:usta/widgets/master_row.dart';
 
 import 'fake_photos.dart';
 import 'fake_server.dart';
+import 'support_states.dart';
 import 'money_states.dart';
 import 'reliability_states.dart';
 
@@ -784,6 +785,11 @@ void main() {
         await open(find.text('Сохранить'), BookingScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('поддержка: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        await checkSupportScreens(tester);
       });
 
       testWidgets('фото: $name, шрифт x$textScale', (tester) async {
