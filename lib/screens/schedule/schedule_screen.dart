@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
+import '../../data/bookings.dart';
 import '../../data/schedule.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
@@ -40,13 +43,29 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Future<void> _save(MasterSchedule schedule) async {
+    final waiting = schedule.waitingClosed;
+    if (waiting > 0) {
+      final t = context.t;
+      final confirmed = await showAppConfirm(
+        context,
+        title: t('schedule.closeTitle'),
+        text: t('schedule.closeText', {'count': waiting}),
+        confirmLabel: t('common.save'),
+        cancelLabel: t('common.back'),
+        isDanger: false,
+      );
+      if (!confirmed || !mounted) return;
+    }
     setState(() => _saving = true);
     String message;
     try {
       final saved = await saveSchedule(schedule);
       if (!mounted) return;
       _schedule = saved;
-      message = context.t('profile.saved');
+      message = saved.moved == 0
+          ? context.t('profile.saved')
+          : context.t('schedule.savedMoved', {'count': saved.moved});
+      if (saved.moved > 0) unawaited(bookings.load());
     } on ApiException catch (error) {
       if (!mounted) return;
       message = context.t.error(error);
@@ -183,6 +202,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 (schedule.isWorking(day) && !schedule.busyDays.contains(day)),
             isSelected: schedule.daysOff.contains,
             isMarked: schedule.busyDays.contains,
+            isBusy: schedule.fullDays.contains,
             onTap: (day) => _set(schedule.toggleDayOff(day)),
           ),
         ],

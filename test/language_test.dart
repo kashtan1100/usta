@@ -10,12 +10,14 @@ import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/calls.dart';
 import 'package:usta/data/language.dart';
+import 'package:usta/data/schedule.dart';
 import 'package:usta/l10n/booking_labels.dart';
 import 'package:usta/l10n/travel_labels.dart';
 import 'package:usta/l10n/formats.dart';
 import 'package:usta/l10n/translations.dart';
 import 'package:usta/models/chat.dart';
 import 'package:usta/models/master_form.dart';
+import 'package:usta/models/schedule.dart';
 import 'package:usta/models/search.dart';
 import 'package:usta/models/text_search.dart';
 import 'package:usta/models/trade.dart';
@@ -32,6 +34,8 @@ import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
+import 'package:usta/screens/move/moves_screen.dart';
+import 'package:usta/screens/move/pick_time_screen.dart';
 import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/place/place_screen.dart';
 import 'package:usta/screens/place/places_screen.dart';
@@ -290,7 +294,56 @@ void main() {
               )
               ..addBooking(toMe: toMe, status: 'done', days: -3)
               ..addBooking(toMe: toMe, status: 'closed', days: -4)
-              ..addBooking(toMe: toMe, status: 'expired', days: -5);
+              ..addBooking(toMe: toMe, status: 'expired', days: -5)
+              // Другое время: ждём мастера, ждём клиента, своё время,
+              // мастер закрыл день и промолчал, время так и не нашли.
+              ..addBooking(
+                toMe: toMe,
+                body: {
+                  if (toMe) 'rivals': 3,
+                  if (toMe)
+                    'silence': {
+                      'result': 'moving',
+                      'cost': 0,
+                      'level': 'ok',
+                      'pauseDays': null,
+                    },
+                },
+              )
+              ..addMoving(toMe: toMe, turn: 'master')
+              ..addMoving(
+                toMe: toMe,
+                options: [(1, 12, true), (2, 15, true), (3, 9, false)],
+              )
+              ..addMoving(toMe: toMe, options: [(1, 12, false)])
+              ..addMoving(toMe: toMe, reason: 'schedule', silent: true)
+              ..addBooking(
+                toMe: toMe,
+                status: 'expired',
+                days: -6,
+                body: {
+                  'move': {'reason': 'taken', 'silent': false},
+                },
+              )
+              // Работа на два окна, с часом приезда.
+              ..addBooking(
+                toMe: toMe,
+                status: 'accepted',
+                days: 8,
+                body: {
+                  'endsAt': windowStart(
+                    FakeServer.day(8),
+                    15,
+                  ).toIso8601String(),
+                  'arriveAt': windowStart(
+                    FakeServer.day(8),
+                    10,
+                  ).toIso8601String(),
+                },
+              );
+            for (final hour in windowHours) {
+              server.taken.add('${dayText(FakeServer.day(1))} $hour');
+            }
             // Договор о проезде: с начала, чужая цена, своя цена.
             for (final (offers, actions) in [
               (<int>[], ['accept', 'offer', 'decline', 'cancel']),
@@ -452,6 +505,9 @@ void main() {
             ChatScreen(ChatPeer.master(master)),
             DisputeScreen(items[3]),
             for (final booking in items) BookingScreen(booking),
+            const MovesScreen(),
+            for (final booking in items)
+              if (booking.isMoving) PickTimeScreen(booking),
           ]) {
             navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
             await tester.pumpAndSettle();
@@ -462,6 +518,7 @@ void main() {
               matching: find.byType(AppButton),
             );
             if (screen is OrderScreen ||
+                screen is PickTimeScreen ||
                 screen is NewWorkScreen ||
                 screen is ReviewScreen) {
               if (button.evaluate().isNotEmpty) {

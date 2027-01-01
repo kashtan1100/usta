@@ -29,6 +29,8 @@ class AppColors {
     required this.danger,
     required this.dangerFill,
     required this.onDanger,
+    required this.busy,
+    required this.onBusy,
     required this.favorite,
     required this.star,
     required this.starEmpty,
@@ -91,6 +93,11 @@ class AppColors {
   final Color dangerFill;
   final Color onDanger;
 
+  /// Занятый день и занятое окно. Рядом всегда слово или пояснение:
+  /// красный различают не все.
+  final Color busy;
+  final Color onBusy;
+
   /// Сердечко мастера, который уже в избранном.
   final Color favorite;
 
@@ -146,6 +153,8 @@ class AppColors {
     danger: Color(0xFFB5534C),
     dangerFill: Color(0xFFB5534C),
     onDanger: Color(0xFFFFFFFF),
+    busy: Color(0xFFF3C9C4),
+    onBusy: Color(0xFF8A2C26),
     favorite: Color(0xFFB5534C),
     star: Color(0xFFC98F33),
     starEmpty: Color(0xFFD3DEDA),
@@ -179,6 +188,8 @@ class AppColors {
     danger: Color(0xFFE69A92),
     dangerFill: Color(0xFFA94D47),
     onDanger: Color(0xFFFFFFFF),
+    busy: Color(0xFF6B302C),
+    onBusy: Color(0xFFFFD0CA),
     favorite: Color(0xFFE39289),
     star: Color(0xFFE0AC54),
     starEmpty: Color(0xFF637877),

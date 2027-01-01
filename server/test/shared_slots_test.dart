@@ -435,7 +435,10 @@ void main() {
         vera.send('POST', '/bookings/$third/take', {'optionId': optionId(v)}),
       ]);
       expect(results.where((result) => result.$1 == 200), hasLength(1));
-      // Вариантов не осталось: ждём, что мастер предложит ещё.
+      // Второму честно: время заняли, вариантов больше нет.
+      final (_, refused) = results.firstWhere((result) => result.$1 != 200);
+      expect((refused['error'], refused['left']), ('optionTaken', 0));
+      // Ждём, что мастер предложит ещё.
       final (loser, app) = results.first.$1 == 200
           ? (third, vera)
           : (second, bek);

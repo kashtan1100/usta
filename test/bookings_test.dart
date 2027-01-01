@@ -170,6 +170,15 @@ void main() {
     expect(find.textContaining('осталось 42 минуты'), findsNWidgets(3));
 
     await tap(tester, find.text('Принять').first);
+    // Сначала время: на сколько окон и во сколько приедет.
+    expect(server.bookings[0]['status'], 'pending');
+    await tap(tester, find.text('9–15'));
+    await tap(tester, find.text('10:30'));
+    await tap(tester, find.text('Принять').last);
+    expect(server.bodies.last, {
+      'hours': [9, 12],
+      'arriveAt': '10:30',
+    });
     expect(server.bookings[0]['status'], 'accepted');
     expect(find.text('Предстоящие'), findsOneWidget);
     await wait(tester);
@@ -185,6 +194,7 @@ void main() {
       ..['status'] = 'accepted'
       ..['autoAccepted'] = true;
     await tap(tester, find.text('Принять'));
+    await tap(tester, find.text('Принять').last);
     expect(
       find.text('Время на ответ вышло, заявка закрепилась за вами'),
       findsOneWidget,
@@ -197,7 +207,7 @@ void main() {
     await wait(tester);
 
     // Кода клиента мастер не видит, отменить не может.
-    await tap(tester, find.text('Завтра, 9–12'));
+    await tap(tester, find.text('Завтра, 9–15'));
     expect(find.text('Код для мастера'), findsNothing);
     expect(find.text('Отменить запись'), findsNothing);
     await tap(tester, find.byTooltip('Назад'));
@@ -379,9 +389,9 @@ void main() {
     await tap(tester, find.byKey(ValueKey(free)));
     expect(calendar().isSelected(free), isTrue);
 
-    server.failWith = 'dayWaiting';
+    server.failWith = 'dayBooked';
     await tap(tester, find.text('Сохранить'));
-    expect(find.textContaining('Сначала ответьте'), findsOneWidget);
+    expect(find.textContaining('Уберите этот день'), findsOneWidget);
     expect(calendar().isSelected(free), isTrue, reason: 'правки остались');
     await wait(tester);
 

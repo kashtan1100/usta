@@ -23,9 +23,23 @@ class AnswerCost {
   final int? pauseDays;
 }
 
-/// Что будет, если мастер промолчит до конца срока. [accepts]: заявка
-/// закрепится за ним сама, иначе закроется.
-typedef Silence = ({bool accepts, AnswerCost cost});
+/// Что станет с заявкой, если мастер промолчит до конца срока.
+enum SilenceResult {
+  /// Закрепится за ним сама.
+  accepted,
+
+  /// Закроется.
+  expired,
+
+  /// Время достанется тому, кто просил раньше, а этой подберут другое.
+  moving,
+
+  /// Новое время выберет сам клиент.
+  clientChooses,
+}
+
+/// Чем для мастера кончится молчание. [result] null: сервер новее приложения.
+typedef Silence = ({SilenceResult? result, AnswerCost cost});
 
 class Reliability {
   const Reliability({

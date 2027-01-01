@@ -33,7 +33,11 @@ class BookingPlace extends StatelessWidget {
     // О проезде договариваются по расстоянию от зоны, оно в [BookingTravel].
     // Второе, от мастера, рядом только путало бы.
     final distance = booking.isDeal ? null : clientDistance(booking);
-    final canGo = booking.toMe && booking.status.isActive && !booking.isWaiting;
+    final canGo =
+        booking.toMe &&
+        booking.status.isActive &&
+        !booking.isWaiting &&
+        !booking.isMoving;
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(

@@ -11,6 +11,8 @@ import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
 import 'package:usta/models/booking.dart';
 import 'package:usta/models/master_form.dart';
+import 'package:usta/models/schedule.dart';
+import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/models/user_role.dart';
@@ -29,6 +31,8 @@ import 'package:usta/screens/login/phone_screen.dart';
 import 'package:usta/screens/master/master_screen.dart';
 import 'package:usta/screens/master_form/master_form_screen.dart';
 import 'package:usta/screens/new_work/new_work_screen.dart';
+import 'package:usta/screens/move/moves_screen.dart';
+import 'package:usta/screens/move/pick_time_screen.dart';
 import 'package:usta/screens/order/order_screen.dart';
 import 'package:usta/screens/place/place_screen.dart';
 import 'package:usta/screens/place/places_screen.dart';
@@ -490,7 +494,11 @@ void main() {
         await open(find.text('Завтра, 9–12'), BookingScreen);
         await open(find.text('Отказать'), Dialog);
         await open(find.widgetWithText(AppButton, 'Назад'), BookingScreen);
-        await open(find.text('Принять'), BookingScreen);
+        await tester.tap(find.text('Принять'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await open(find.text('11:30'), BottomSheet);
+        await open(find.text('Принять').last, BookingScreen);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await open(find.byTooltip('Назад'), BookingsScreen);
@@ -596,6 +604,65 @@ void main() {
         }
         await open(find.byTooltip('Следующий месяц'), ScheduleScreen);
         await open(find.text('Сохранить'), ScheduleScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('другое время: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+          ),
+        );
+        for (final hour in windowHours) {
+          server.taken.add('${dayText(FakeServer.day(2))} $hour');
+        }
+        server
+          ..taken.add('${dayText(FakeServer.day(3))} 9')
+          ..wanted['${dayText(FakeServer.day(3))} 12'] = 21
+          ..addBooking(toMe: true, body: {'rivals': 2})
+          ..addMoving(toMe: true, turn: 'master')
+          ..addMoving(toMe: true, options: [(3, 12, true)])
+          ..addMoving(options: [(3, 12, true), (4, 9, true), (2, 9, false)]);
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
+
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await open(find.text('Записи').first, BookingsScreen);
+        await open(find.textContaining('1 клиент ждёт'), MovesScreen);
+        await open(find.byTooltip(RegExp('Убрать: ')).first, MovesScreen);
+        await open(find.text('Добавить время'), PickTimeScreen);
+        await open(find.text('Готово'), PickTimeScreen);
+        expect(find.text('Выберите, когда нужен мастер'), findsOneWidget);
+        final day = find.byKey(ValueKey(FakeServer.day(3)));
+        if (day.evaluate().isEmpty) {
+          await open(find.byTooltip('Следующий месяц'), PickTimeScreen);
+        }
+        await open(day, PickTimeScreen);
+        expect(find.text('9–12 · Занято'), findsOneWidget);
+        await open(find.text('12–15'), PickTimeScreen);
+        await open(find.text('12–21'), PickTimeScreen);
+        await open(find.text('14:30'), PickTimeScreen);
+        await open(find.text('Готово'), MovesScreen);
+        await open(find.text('Предложить'), MovesScreen);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await open(find.byTooltip('Назад'), BookingsScreen);
+
+        await open(find.text('Мои заявки, 1'), BookingsScreen);
+        await open(find.text('Выбрать время'), BookingScreen);
+        await open(find.text('Другое время'), PickTimeScreen);
+        await open(find.byTooltip('Назад'), BookingScreen);
+        await open(find.textContaining('12–15'), BookingScreen);
+        await open(find.text('Согласиться на это время'), BookingScreen);
+        expect(find.text('0482'), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
       });

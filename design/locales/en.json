@@ -38,7 +38,9 @@
     "meters": "{count} m",
     "kilometers": "{count} km",
     "less": "Less",
-    "greater": "More"
+    "greater": "More",
+    "busy": "Taken",
+    "busyLegend": "Red: fully booked"
   },
   "nav": {
     "home": "Home",
@@ -171,7 +173,6 @@
     "bookingChanged": "This booking has already changed",
     "cancelClosed": "The booking time has passed, it can’t be cancelled",
     "dayBooked": "One of the days off already has a booking. Remove that day",
-    "dayWaiting": "One of the days off has a new request. Answer it first",
     "noHours": "Keep at least one working time slot. To take a break, mark days off",
     "wrongArrivalCode": "That code didn’t work. {count, plural, one {# attempt} other {# attempts}} left",
     "codeLocked": "Too many wrong codes. Try again in {time}",
@@ -213,7 +214,11 @@
     "callNotReady": "No connection to the server. Try again",
     "tooManyCalls": "Too many calls in a row. Send a message or call later",
     "outOfZone": "The master doesn’t come here: they work only in their own area",
-    "zoneNeedsPoint": "Mark the address on the map: the master works only in their own area"
+    "zoneNeedsPoint": "Mark the address on the map: the master works only in their own area",
+    "slotHeld": "Another client is paying for this time right now. Wait a couple of minutes or choose another",
+    "optionTaken": "This time has just been taken. {count, plural, one {# option is left} other {# options are left}}",
+    "optionsTaken": "This time has just been taken and there are no other options. Choose your own time",
+    "movesLimit": "You can’t suggest more times: it’s the client’s choice now"
   },
   "newWork": {
     "title": "New project",
@@ -385,7 +390,14 @@
     "sent": "Request sent",
     "noSlots": "No free time yet",
     "noSlotsHint": "This pro is fully booked. Check back later or choose another",
-    "slotsError": "Couldn’t load free times"
+    "slotsError": "Couldn’t load free times",
+    "allBusy": "Every day is taken",
+    "noWork": "This pro hasn’t opened any times yet. Check back later or choose another",
+    "noSlotsToMe": "Open new hours in your schedule or decline the client",
+    "otherMasters": "Other pros",
+    "wanted": "{count, plural, one {# person has already asked for this time} other {# people have already asked for this time}}. The pro decides who gets it",
+    "silent": "If there’s no answer, the booking is confirmed automatically",
+    "silentWanted": "If there’s no answer, the time goes to whoever asked first"
   },
   "review": {
     "title": "Job review",
@@ -422,7 +434,7 @@
     "decline": "Decline",
     "declined": "You declined the client",
     "declineTitle": "Decline the client?",
-    "declineText": "The time will be free again. You can’t bring the request back",
+    "declineText": "The client will see that you declined. You can’t undo this",
     "cancel": "Cancel booking",
     "cancelled": "Booking cancelled",
     "cancelTitle": "Cancel the booking?",
@@ -438,7 +450,7 @@
     "cancelledByMe": "You cancelled",
     "cancelledByClient": "Client cancelled",
     "answerBy": "The pro will answer by {time}",
-    "answerByHint": "If there’s no answer, the booking is confirmed automatically",
+    "answerByHint": "If there’s no answer, the booking is confirmed automatically. If someone asked for this time before you, we’ll help you find another",
     "answerMe": "Answer by {time}",
     "answerMeLeft": "Answer by {time}, {left} left",
     "answerMeHint": "After that the booking becomes yours automatically, you can’t decline it, and your rating will drop",
@@ -506,7 +518,8 @@
     "area": "Client’s rough location",
     "point": "Place on the map",
     "dayEmpty": "No bookings on this day",
-    "calendarError": "Couldn’t load the calendar"
+    "calendarError": "Couldn’t load the calendar",
+    "cancelAskText": "The request will be closed. You can’t undo this"
   },
   "schedule": {
     "title": "My schedule",
@@ -515,7 +528,10 @@
     "hoursHint": "Mark the times when clients can book you. Accepted bookings won’t change",
     "dayOff": "Day off",
     "daysOff": "Days off",
-    "daysOffHint": "Tap a day to close it for booking. Days with a dot can’t be closed: they already have bookings"
+    "daysOffHint": "Tap a day to close it for booking. Days with a dot can’t be closed: they already have accepted bookings",
+    "closeTitle": "Close this time?",
+    "closeText": "{count, plural, one {# request is waiting for this time} other {# requests are waiting for this time}}. You’ll need to suggest another time to these clients",
+    "savedMoved": "Saved. Suggest another time to {count, plural, one {# client} other {# clients}}"
   },
   "rating": {
     "mine": "My rating",
@@ -783,5 +799,68 @@
     "refused": "The master doesn’t come here",
     "refusedHint": "They work only in their own area and don’t negotiate travel. Choose another place or another master",
     "onlyZoneHint": "The master works only in their own area. Mark the address and we’ll show whether they go there"
+  },
+  "move": {
+    "title": "Suggest another time",
+    "count": "{count, plural, one {# client is waiting for your suggestion} other {# clients are waiting for your suggestion}}",
+    "hint": "The time these clients wanted is taken. We’ve filled in the nearest free times: check and send them",
+    "empty": "No one to suggest to",
+    "emptyHint": "When several clients ask for the same time, the others will appear here",
+    "waiting": "Clients are choosing",
+    "wanted": "Wanted: {time}",
+    "isToMe": "Needs another time",
+    "rivals": "{count, plural, one {# more client wants this time} other {# more clients want this time}}",
+    "othersWait": "Request accepted. Suggest another time to the others",
+    "answerMeHint": "After that the time goes to the client who asked first, and your rating will drop",
+    "offerLabel": "What to suggest",
+    "noOptions": "Add at least one time",
+    "addOption": "Add a time",
+    "change": "Change: {time}",
+    "remove": "Remove: {time}",
+    "propose": "Suggest",
+    "proposed": "Sent. The client will choose a time",
+    "addTitle": "Suggest a time",
+    "add": "Done",
+    "chooseTitle": "Another time",
+    "choose": "Choose a time",
+    "send": "Send to the pro",
+    "sendHint": "The pro will see the new time and answer. Your request stays the same",
+    "sent": "The new time has been sent to the pro",
+    "choosePay": "If the pro accepts the new time, {price} for travel will be charged right away without asking",
+    "wantedToMe": "{name} wanted: {time}",
+    "wantedMine": "You wanted: {time}. The pro can’t make it then",
+    "offeredMine": "The pro suggests",
+    "offeredToMe": "You suggested",
+    "allTaken": "All of these times have been taken. Choose another yourself",
+    "take": "Agree to this time",
+    "taken": "Agreed, the booking is confirmed",
+    "takenDeal": "The time is set. Now agree on the travel fee",
+    "takenMine": "The pro is busy at this time: they accepted another job",
+    "takenToMe": "You accepted another client for this time",
+    "scheduleMine": "The pro closed this time and can’t come",
+    "scheduleToMe": "You closed this time in your schedule",
+    "waitMine": "The pro will suggest another by {time}. You can also choose one yourself now",
+    "silentMine": "The pro didn’t suggest anything in time. Choose a time yourself or find another pro",
+    "ownMine": "Choose another time yourself",
+    "pickMine": "Agree to one of the suggested times or choose your own",
+    "untilMine": "Answer by {time} or the request will close. This won’t affect you",
+    "untilToMe": "Suggest another by {time}. If you don’t, your reliability will drop and the client will choose the time",
+    "waitToMe": "The client will choose by {time}",
+    "noteToMe": "Suggest another time by {time}",
+    "noteWait": "The pro can’t make this time and will suggest another by {time}",
+    "noteOffer": "The pro can’t make this time and suggests another. Answer by {time}",
+    "noteOwn": "The pro can’t make this time. Choose another by {time}",
+    "expiredMine": "Another time wasn’t chosen in time, and the request closed",
+    "expiredToMe": "The client didn’t choose another time in time, and the request closed"
+  },
+  "visit": {
+    "title": "Accept the request",
+    "length": "How long the job will take",
+    "arrive": "Roughly when you’ll arrive",
+    "about": "Around {time}",
+    "aboutMine": "The pro will arrive around {time}",
+    "aboutToMe": "You said you’d arrive around {time}",
+    "long": "Arrival by {arrive}, work until {end}",
+    "rivals": "{count, plural, one {# more client wants this time} other {# more clients want this time}}: you’ll suggest another one to them next"
   }
 }

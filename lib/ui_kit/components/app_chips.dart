@@ -16,6 +16,7 @@ class AppChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.muted = false,
+    this.busy = false,
     this.icon,
   });
 
@@ -28,12 +29,19 @@ class AppChip extends StatelessWidget {
   /// Цвет фона экрана вместо белого: на белой карточке.
   final bool muted;
 
+  /// Занято: чип красный, со словом «Занято», и выбрать его нельзя.
+  final bool busy;
+
   /// Иконка перед подписью.
   final AppIcons? icon;
 
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
+    final label = busy
+        ? '${this.label} · ${context.t('common.busy')}'
+        : this.label;
+    final onTap = busy ? null : this.onTap;
     final foreground = selected ? context.colors.onInverse : context.colors.ink;
     return Semantics(
       selected: selected,
@@ -47,6 +55,7 @@ class AppChip extends StatelessWidget {
               ? context.colors.background
               : context.colors.surface,
           foreground: foreground,
+          busy: busy,
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
         child: icon == null
@@ -136,11 +145,14 @@ ButtonStyle _chipStyle(
   required Color background,
   required Color foreground,
   required EdgeInsets padding,
+  bool busy = false,
 }) => FilledButton.styleFrom(
   backgroundColor: background,
   foregroundColor: foreground,
-  disabledBackgroundColor: context.colors.track,
-  disabledForegroundColor: context.colors.textSecondary,
+  disabledBackgroundColor: busy ? context.colors.busy : context.colors.track,
+  disabledForegroundColor: busy
+      ? context.colors.onBusy
+      : context.colors.textSecondary,
   minimumSize: const Size(0, AppSizes.touch),
   padding: padding,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

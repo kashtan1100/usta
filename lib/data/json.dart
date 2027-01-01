@@ -251,7 +251,7 @@ Booking bookingFromJson(Json json) {
     silence: silence == null
         ? null
         : (
-            accepts: silence['result'] == 'accepted',
+            result: SilenceResult.values.asNameMap()[silence['result']],
             cost: AnswerCost(
               cost: (silence['cost'] as num).toDouble(),
               level: _level(silence['level']),
@@ -259,8 +259,43 @@ Booking bookingFromJson(Json json) {
             ),
           ),
     phone: json['phone'] as String?,
+    windowEnds: _time(json['windowEndsAt']),
+    arriveAt: _time(json['arriveAt']),
+    rivals: json['rivals'] as int? ?? 0,
+    move: json['move'] == null
+        ? null
+        : _move(json['move'] as Json, masterTurn: json['turn'] == 'master'),
   );
 }
+
+Json visitTimeToJson(VisitTime visit) => {
+  'hours': visit.hours,
+  'arriveAt': ?visit.arriveAt,
+};
+
+Move _move(Json json, {required bool masterTurn}) => Move(
+  reason: MoveReason.values.asNameMap()[json['reason']] ?? MoveReason.taken,
+  silent: json['silent'] as bool,
+  masterTurn: masterTurn,
+  roundsLeft: json['roundsLeft'] as int? ?? 0,
+  options: [
+    for (final option in json['options'] as List? ?? const [])
+      MoveOption(
+        id: option['id'] as int,
+        starts: DateTime.parse(option['startsAt'] as String),
+        ends: DateTime.parse(option['endsAt'] as String),
+        arriveAt: _time(option['arriveAt']),
+        isFree: option['free'] as bool,
+      ),
+  ],
+  suggested: [
+    for (final time in json['suggested'] as List? ?? const [])
+      (
+        starts: DateTime.parse(time['startsAt'] as String),
+        ends: DateTime.parse(time['endsAt'] as String),
+      ),
+  ],
+);
 
 TravelQuote travelQuoteFromJson(Json json) => TravelQuote(
   level: TravelLevel.values.asNameMap()[json['level']],
@@ -455,11 +490,22 @@ FreeSlots freeSlotsFromJson(Json json) => FreeSlots(
   to: _day(json['to']),
   answerBy: DateTime.parse(json['answerBy'] as String),
   pausedUntil: _time(json['pausedUntil']),
-  days: {
-    for (final day in json['days'] as List)
-      _day(day['day']): (day['hours'] as List).cast<int>(),
-  },
+  days: _windows(json['days']),
+  busy: _windows(json['busy']),
+  wanted: _counts(json['wanted']),
 );
+
+/// Часы начала окон по дням.
+Map<DateTime, List<int>> _windows(dynamic json) => {
+  for (final day in json as List? ?? const [])
+    _day(day['day']): (day['hours'] as List).cast<int>(),
+};
+
+/// Сколько заявок на каждое окно.
+Map<(DateTime, int), int> _counts(dynamic json) => {
+  for (final item in json as List? ?? const [])
+    (_day(item['day']), item['hour'] as int): item['count'] as int,
+};
 
 MasterSchedule scheduleFromJson(Json json) => MasterSchedule(
   from: _day(json['from']),
@@ -468,10 +514,10 @@ MasterSchedule scheduleFromJson(Json json) => MasterSchedule(
     for (final day in json['hours'] as List) (day as List).cast<int>().toSet(),
   ],
   daysOff: _strings(json['daysOff']).map(_day).toSet(),
-  busyDays: {
-    ..._strings(json['bookedDays']).map(_day),
-    ..._strings(json['waitingDays']).map(_day),
-  },
+  busyDays: _strings(json['bookedDays']).map(_day).toSet(),
+  fullDays: _strings(json['fullDays']).map(_day).toSet(),
+  waiting: _counts(json['waiting']),
+  moved: json['moved'] as int? ?? 0,
 );
 
 /// «2027-01-05» это день без времени.

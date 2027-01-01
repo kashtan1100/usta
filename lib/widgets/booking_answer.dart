@@ -8,10 +8,14 @@ import '../l10n/translations.dart';
 import '../models/booking.dart';
 import '../models/travel.dart';
 import '../ui_kit/ui_kit.dart';
+import 'accept_form.dart';
 import 'travel_offer_form.dart';
 
 /// Кнопки заявки, которая ждёт ответа: принять, назвать цену проезда,
 /// оплатить, отказать. Какие показать, решает сервер: `booking.can(...)`.
+///
+/// Пока подбирают другое время, здесь только отказать и отменить: само время
+/// в `MoveOffer` и `MoveChoice`.
 class BookingAnswer extends StatefulWidget {
   const BookingAnswer(this.booking, {super.key, this.canCancel = false});
 
@@ -23,8 +27,8 @@ class BookingAnswer extends StatefulWidget {
 
   /// Есть ли что показать.
   static bool isEmpty(Booking booking, {bool canCancel = false}) =>
-      !booking.isWaiting ||
-      !(booking.needsAnswer ||
+      !(booking.isWaiting || booking.isMoving) ||
+      !(booking.isWaiting && booking.needsAnswer ||
           booking.can(BookingAction.decline) ||
           canCancel && booking.can(BookingAction.cancel));
 
@@ -81,25 +85,32 @@ class _BookingAnswerState extends State<BookingAnswer> {
   void _accept() {
     final t = context.t;
     final price = widget.booking.travel?.openPrice;
+    if (widget.booking.toMe) {
+      VisitTime? visit;
+      _send(
+        BookingAction.accept,
+        confirm: (booking) async {
+          visit = await showAcceptForm(context, booking);
+          return visit != null;
+        },
+        change: (booking) => bookings.accept(booking, visit),
+        success: (changed) => widget.booking.rivals > 0 && !changed.isWaiting
+            ? 'move.othersWait'
+            : travelAgreedMessage(changed),
+      );
+      return;
+    }
     _send(
       BookingAction.accept,
-      confirm: !widget.booking.isDeal
-          ? null
-          : price == null
+      confirm: price == null
           ? (_) => _ask(
               title: t('travel.freeTitle'),
               text: t('travel.freeText'),
               label: t('booking.accept'),
             )
-          : (booking) => booking.toMe
-                ? _ask(
-                    title: t('travel.acceptTitle', {'price': t.sum(price)}),
-                    text: t('travel.acceptText', {'price': t.sum(price)}),
-                    label: t('booking.accept'),
-                  )
-                : _askPayment(price),
+          : (_) => _askPayment(price),
       change: bookings.accept,
-      success: _agreedMessage,
+      success: travelAgreedMessage,
     );
   }
 
@@ -107,7 +118,7 @@ class _BookingAnswerState extends State<BookingAnswer> {
     BookingAction.pay,
     confirm: (booking) => _askPayment(booking.travel!.price!),
     change: bookings.pay,
-    success: _agreedMessage,
+    success: travelAgreedMessage,
   );
 
   Future<bool> _askPayment(int price) {
@@ -118,16 +129,6 @@ class _BookingAnswerState extends State<BookingAnswer> {
       label: t('travel.pay', {'price': t.sum(price)}),
     );
   }
-
-  /// Согласие принято, но списание могло и не пройти: это не ошибка сервера.
-  String _agreedMessage(Booking changed) =>
-      switch (changed.travel?.payment?.status) {
-        null => 'booking.accepted',
-        PaymentStatus.failed when changed.toMe => 'travel.acceptedUnpaid',
-        PaymentStatus.failed => 'travel.failedClosed',
-        PaymentStatus.charging => 'travel.charging',
-        _ => changed.toMe ? 'travel.acceptedToMe' : 'travel.acceptedMine',
-      };
 
   void _decline() {
     final t = context.t;
@@ -230,6 +231,17 @@ class _BookingAnswerState extends State<BookingAnswer> {
   );
 }
 
+/// Ключ сообщения после согласия. Списание могло и не пройти: это не ошибка
+/// сервера.
+String travelAgreedMessage(Booking changed) =>
+    switch (changed.travel?.payment?.status) {
+      null => 'booking.accepted',
+      PaymentStatus.failed when changed.toMe => 'travel.acceptedUnpaid',
+      PaymentStatus.failed => 'travel.failedClosed',
+      PaymentStatus.charging => 'travel.charging',
+      _ => changed.toMe ? 'travel.acceptedToMe' : 'travel.acceptedMine',
+    };
+
 /// Спрашивает про отмену и честно говорит, вернутся ли деньги за проезд.
 /// [booking] всегда самая свежая: если, пока человек думал, срок возврата
 /// прошёл или проезд успели оплатить, спросит ещё раз.
@@ -255,7 +267,11 @@ Future<bool> confirmCancel(
 String _cancelText(Translations t, Booking booking) {
   final payment = booking.travel?.payment;
   return [
-    t('booking.cancelText'),
+    t(
+      booking.isWaiting || booking.isMoving
+          ? 'booking.cancelAskText'
+          : 'booking.cancelText',
+    ),
     if (payment != null && payment.status == PaymentStatus.paid)
       t(
         payment.isRefundable(DateTime.now())

@@ -21,8 +21,12 @@ import '../call/call_screen.dart';
 import '../chat/chat_screen.dart';
 import '../dispute/dispute_screen.dart';
 import '../master/master_screen.dart';
+import '../move/move_choice.dart';
+import '../move/move_offer.dart';
+import '../move/pick_time_screen.dart';
 import '../order/order_screen.dart';
 import '../review/review_screen.dart';
+import '../search/search_screen.dart';
 import '../work/work_screen.dart';
 import 'arrival_form.dart';
 import 'booking_place.dart';
@@ -172,6 +176,7 @@ class _BookingPageState extends State<_BookingPage> {
       bottom: _bottom(master),
       children: [
         _status(),
+        ..._move(),
         if (_booking.isDeal) BookingTravel(_booking),
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
@@ -252,7 +257,28 @@ class _BookingPageState extends State<_BookingPage> {
       onPressed: onPressed,
     );
 
-    if (_booking.isWaiting) {
+    if (_booking.isMoving && !_booking.toMe) {
+      return Row(
+        spacing: AppSpacing.md,
+        children: [
+          Expanded(
+            child: button(BookingAction.cancel, 'booking.cancel', _cancel),
+          ),
+          Expanded(
+            child: button(
+              BookingAction.choose,
+              _booking.can(BookingAction.take)
+                  ? 'move.chooseTitle'
+                  : 'move.choose',
+              () => _open(PickTimeScreen(_booking)),
+              // Есть варианты мастера: главное согласиться на один из них.
+              main: !_booking.can(BookingAction.take),
+            ),
+          ),
+        ],
+      );
+    }
+    if (_booking.isWaiting || _booking.isMoving) {
       return BookingAnswer.isEmpty(_booking, canCancel: true)
           ? null
           : BookingAnswer(_booking, canCancel: true);
@@ -296,6 +322,24 @@ class _BookingPageState extends State<_BookingPage> {
     };
   }
 
+  /// Другое время: мастер предлагает, клиент выбирает.
+  List<Widget> _move() {
+    final move = _booking.move;
+    if (move == null || !_booking.isMoving) return const [];
+    return [
+      if (_booking.can(BookingAction.propose))
+        AppCard(child: MoveOffer(_booking))
+      else if (!move.masterTurn && move.options.isNotEmpty)
+        MoveChoice(_booking),
+      if (!_booking.toMe && move.silent)
+        AppButton(
+          label: context.t('order.otherMasters'),
+          kind: AppButtonKind.secondary,
+          onPressed: () => _open(const SearchScreen()),
+        ),
+    ];
+  }
+
   Widget _status() {
     final t = context.t;
     return AppCard(
@@ -305,8 +349,12 @@ class _BookingPageState extends State<_BookingPage> {
         children: [
           AppStatusLabel(t.bookingStatus(_booking), tone: _booking.tone),
           Text(
-            '${t.fullDay(_booking.day)}, '
-            '${_booking.window}',
+            _booking.isMoving
+                // Этого времени уже не будет: говорим, что его хотели.
+                ? t('move.wanted', {
+                    'time': t.bookingWhen(_booking, inside: true),
+                  })
+                : '${t.fullDay(_booking.day)}, ${_booking.window}',
             style: context.text.section,
           ),
           for (final hint in t.bookingHints(_booking))

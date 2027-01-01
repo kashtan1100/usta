@@ -130,22 +130,60 @@ class Bookings extends ChangeNotifier {
 
   /// Соглашается на то, что в [booking] видел человек. Если цену за это время
   /// назвали другую, сервер откажет: `priceChanged`.
-  Future<Booking> accept(Booking booking) {
+  ///
+  /// Мастер подтверждает и время: [visit].
+  Future<Booking> accept(Booking booking, [VisitTime? visit]) {
     final price = booking.travel?.openPrice;
-    return _act(
-      booking,
-      BookingAction.accept,
-      price == null ? null : {'price': price},
-    );
+    return _act(booking, BookingAction.accept, {
+      'price': ?price,
+      ...?_visitJson(visit),
+    });
   }
 
   /// Называет цену за проезд. Клиент этим же соглашается на списание, если
   /// мастер её примет: экран обязан это сказать.
-  Future<Booking> offer(Booking booking, int price) => _act(
+  ///
+  /// Мастер вместе с ценой подтверждает и время: [visit].
+  Future<Booking> offer(Booking booking, int price, [VisitTime? visit]) =>
+      _act(booking, BookingAction.offer, {
+        'price': price,
+        if (!booking.toMe) 'agreeToPay': true,
+        ...?_visitJson(visit),
+      });
+
+  /// Мастер предлагает другое время, на выбор.
+  Future<Booking> propose(Booking booking, List<VisitTime> options) =>
+      _act(booking, BookingAction.propose, {
+        'options': [
+          for (final option in options)
+            {'day': dayText(option.day), ...visitTimeToJson(option)},
+        ],
+      });
+
+  /// Клиент согласен на [option]. Если цена проезда уже согласована, она
+  /// сразу спишется: экран обязан это сказать.
+  Future<Booking> take(Booking booking, MoveOption option) => _act(
     booking,
-    BookingAction.offer,
-    {'price': price, if (!booking.toMe) 'agreeToPay': true},
+    BookingAction.take,
+    {'optionId': option.id, ..._agreedPrice(booking)},
   );
+
+  /// Клиент сам выбрал другое время. Согласованная цена проезда спишется,
+  /// когда мастер его примет: экран обязан это сказать.
+  Future<Booking> choose(Booking booking, DateTime day, int hour) => _act(
+    booking,
+    BookingAction.choose,
+    {'day': dayText(day), 'hour': hour, ..._agreedPrice(booking)},
+  );
+
+  static Json? _visitJson(VisitTime? visit) =>
+      visit == null ? null : visitTimeToJson(visit);
+
+  static Map<String, Object> _agreedPrice(Booking booking) =>
+      switch (booking.agreedPrice) {
+        null => const {},
+        final price => {'price': price, 'agreeToPay': true},
+      };
 
   /// Списание не прошло, пробуем ещё раз.
   Future<Booking> pay(Booking booking) => _act(booking, BookingAction.pay);
@@ -215,6 +253,8 @@ class Bookings extends ChangeNotifier {
       unawaited(catalog.load());
       if (booking.toMe) unawaited(session.refresh());
     }
+    // Остальным на это время теперь подбирают другое.
+    if (action == BookingAction.accept && booking.rivals > 0) unawaited(load());
     return changed;
   }
 

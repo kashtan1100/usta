@@ -84,6 +84,9 @@ class FakeServer {
   /// Окна, занятые другими клиентами: «2027-01-05 9».
   final taken = <String>{};
 
+  /// Сколько других клиентов просят окно: «2027-01-05 9».
+  final wanted = <String, int>{};
+
   /// Расписание вошедшего мастера.
   Map<String, dynamic> schedule = {
     'hours': [
@@ -91,6 +94,12 @@ class FakeServer {
     ],
     'daysOff': <String>[],
   };
+
+  /// Дни вошедшего мастера, занятые полностью.
+  var fullDays = <String>[];
+
+  /// Сколько заявок уйдёт в перенос, когда сохранят расписание.
+  int moved = 0;
 
   /// Зона вошедшего мастера.
   Map<String, dynamic> zones = {
@@ -263,11 +272,171 @@ class FakeServer {
       'silence': toMe && status == 'pending'
           ? {'result': 'accepted', 'cost': 0, 'level': 'ok', 'pauseDays': null}
           : null,
+      'windowEndsAt': end.toIso8601String(),
+      'arriveAt': null,
+      'rivals': 0,
+      'move': null,
       'phone': isAccepted || status == 'working' ? '901112233' : null,
       ...body,
     };
     bookings.add(booking);
     return booking;
+  }
+
+  /// Заявка, которой подбирают другое время: её окно отдали другому.
+  /// [turn]: кого ждём. [options]: что предложил мастер, день от сегодня,
+  /// час и свободно ли ещё.
+  Map<String, dynamic> addMoving({
+    bool toMe = false,
+    int days = 1,
+    int hour = 9,
+    String turn = 'client',
+    String reason = 'taken',
+    bool silent = false,
+    int roundsLeft = 2,
+    List<(int, int, bool)> options = const [],
+    List<(int, int)> suggested = const [(1, 12), (1, 15), (1, 18)],
+    Map<String, dynamic> body = const {},
+  }) {
+    Map<String, Object> time(int days, int hour) {
+      final start = windowStart(day(days), hour);
+      return {
+        'startsAt': start.toIso8601String(),
+        'endsAt': start.add(const Duration(hours: 3)).toIso8601String(),
+      };
+    }
+
+    final side = toMe ? 'master' : 'client';
+    return addBooking(
+      toMe: toMe,
+      days: days,
+      hour: hour,
+      status: 'moving',
+      body: {
+        'turn': turn,
+        'actions': toMe
+            ? ['decline', if (turn == side) 'propose']
+            : [
+                'cancel',
+                if (options.any((option) => option.$3)) 'take',
+                'choose',
+              ],
+        'move': {
+          'reason': reason,
+          'silent': silent,
+          'round': options.isEmpty ? 0 : 1,
+          'roundsLeft': roundsLeft,
+          'options': [
+            for (final (index, (days, hour, free)) in options.indexed)
+              {
+                'id': index + 1,
+                ...time(days, hour),
+                'arriveAt': windowStart(day(days), hour + 1).toIso8601String(),
+                'free': free,
+              },
+          ],
+          'suggested': [
+            if (toMe && turn == side)
+              for (final (days, hour) in suggested) time(days, hour),
+          ],
+        },
+        ...body,
+      },
+    );
+  }
+
+  /// Мастер или клиент решает, какое время взять. Возвращает код отказа.
+  String? _move(
+    Map<String, dynamic> booking,
+    String action,
+    Map<String, dynamic> body,
+  ) {
+    final move = booking['move'] as Map<String, dynamic>;
+    void set(DateTime start, DateTime end) => booking.addAll({
+      'startsAt': start.toIso8601String(),
+      'endsAt': end.toIso8601String(),
+      'windowEndsAt': start.add(const Duration(hours: 3)).toIso8601String(),
+    });
+    final price = booking['travel']?['price'] as int?;
+    final isAgreed = booking['travel']?['agreed'] == true && price != 0;
+    if (isAgreed && action != 'propose') {
+      if (body['price'] != price) return 'priceChanged';
+      if (body['agreeToPay'] != true) return 'agreeToPay';
+    }
+    switch (action) {
+      case 'propose':
+        final options = (body['options'] as List).cast<Map<String, dynamic>>();
+        if (options.any(
+          (o) => taken.contains('${o['day']} ${o['hours'][0]}'),
+        )) {
+          return 'slotTaken';
+        }
+        booking.addAll({
+          'turn': 'client',
+          'actions': ['decline'],
+          'move': {
+            ...move,
+            'suggested': <Object>[],
+            'options': [
+              for (final (index, option) in options.indexed)
+                {'id': index + 1, ..._visitJson(option), 'free': true},
+            ],
+          },
+        });
+      case 'take':
+        final option = (move['options'] as List).firstWhere(
+          (option) => option['id'] == body['optionId'],
+        ) as Map<String, dynamic>;
+        final start = DateTime.parse(option['startsAt'] as String);
+        if (taken.contains(
+          '${dayText(dayOf(start))} ${toTashkent(start).hour}',
+        )) {
+          option['free'] = false;
+          return 'optionTaken';
+        }
+        set(start, DateTime.parse(option['endsAt'] as String));
+        booking.addAll({
+          'status': 'accepted',
+          'arriveAt': option['arriveAt'],
+          'turn': null,
+          'move': null,
+          'actions': ['cancel'],
+          'arrivalCode': arrivalCode,
+        });
+      case 'choose':
+        if (taken.contains('${body['day']} ${body['hour']}')) {
+          return 'slotTaken';
+        }
+        final start = windowStart(
+          DateTime.parse('${body['day']}T00:00:00Z'),
+          body['hour'] as int,
+        );
+        set(start, start.add(const Duration(hours: 3)));
+        booking.addAll({
+          'status': 'pending',
+          'turn': 'master',
+          'move': null,
+          'actions': ['cancel'],
+        });
+    }
+    return null;
+  }
+
+  /// День, часы и час приезда из запроса мастера.
+  static Map<String, Object?> _visitJson(Map<String, dynamic> body) {
+    final date = DateTime.parse('${body['day']}T00:00:00Z');
+    final hours = (body['hours'] as List).cast<int>();
+    final arrive = (body['arriveAt'] as String?)?.split(':').map(int.parse);
+    return {
+      'startsAt': windowStart(date, hours.first).toIso8601String(),
+      'endsAt': windowStart(date, hours.last + 3).toIso8601String(),
+      'arriveAt': arrive == null
+          ? null
+          : windowStart(
+              date,
+              arrive.first,
+            ).add(Duration(minutes: arrive.last)).toIso8601String(),
+    };
   }
 
   /// `travel` записи: адрес за пределами зоны. [offers] начинает мастер,
@@ -587,7 +756,7 @@ class FakeServer {
 
   /// Мастеру адрес виден, только пока он к клиенту едет или уже был.
   static bool _hidesAddress(String status) => const {
-    'pending', 'declined', 'cancelled', 'expired', //
+    'pending', 'moving', 'declined', 'cancelled', 'expired', //
   }.contains(status);
 
   /// Приложение закрыли и открыли: в памяти ничего, на устройстве всё.
@@ -637,7 +806,8 @@ class FakeServer {
         : jsonDecode(request.body) as Map<String, dynamic>;
     final isBackground =
         const {'GET /masters', 'GET /bookings'}.contains(requests.last) ||
-        requests.last.startsWith('GET /chats');
+        requests.last.startsWith('GET /chats') ||
+        RegExp(r'^GET /bookings/\d+/slots$').hasMatch(requests.last);
     final signedIn = request.headers['authorization'] == 'Bearer token';
     var error = isBackground ? null : failWith;
     if (error != null) failWith = null;
@@ -692,14 +862,14 @@ class FakeServer {
               .toUtc()
               .add(const Duration(hours: 1))
               .toIso8601String(),
-          'days': [
-            for (var i = 1; i <= (pausedUntil == null ? 60 : 0); i++)
+          'days': _windows(taken: false),
+          'busy': _windows(taken: true),
+          'wanted': [
+            for (final MapEntry(key: window, value: count) in wanted.entries)
               {
-                'day': dayText(day(i)),
-                'hours': [
-                  for (final hour in windowHours)
-                    if (!taken.contains('${dayText(day(i))} $hour')) hour,
-                ],
+                'day': window.split(' ').first,
+                'hour': int.parse(window.split(' ').last),
+                'count': count,
               },
           ],
         };
@@ -769,6 +939,7 @@ class FakeServer {
                 ? booking['status'] == 'done'
                 : !const {
                     'pending',
+                    'moving',
                     'accepted',
                     'working',
                   }.contains(booking['status']))
@@ -967,15 +1138,38 @@ class FakeServer {
         result = _schedule();
       case 'PUT /me/schedule':
         schedule = body;
-        result = _schedule();
+        result = {..._schedule(), 'moved': moved};
       case final path when path.startsWith('POST /bookings/'):
         final [_, _, id, action] = request.url.path.split('/');
         final booking = bookings[int.parse(id) - 1];
         bodies.add(body);
         final isDeal = booking['travel']?['negotiable'] == true;
+        if (action == 'accept' && body['hours'] != null) {
+          final visit = _visitJson({
+            ...body,
+            'day': dayText(dayOf(DateTime.parse('${booking['startsAt']}'))),
+          });
+          booking.addAll({
+            'endsAt': visit['endsAt'],
+            'arriveAt': visit['arriveAt'],
+          });
+        }
         if (isDeal && const {'accept', 'offer', 'pay'}.contains(action)) {
           error = _deal(booking, action, body);
           if (error == 'travelPrice') details = {'min': 10000, 'max': 500000};
+          result = booking;
+          break;
+        }
+        if (const {'propose', 'take', 'choose'}.contains(action)) {
+          error = _move(booking, action, body);
+          if (error == 'optionTaken') {
+            final options = booking['move']['options'] as List;
+            final left = options.where((o) => o['free'] == true).length;
+            details = {'left': left};
+            (booking['actions'] as List).removeWhere(
+              (action) => action == 'take' && left == 0,
+            );
+          }
           result = booking;
           break;
         }
@@ -1092,8 +1286,32 @@ class FakeServer {
         if (booking['side'] == 'master' && booking['status'] == 'accepted')
           dayText(dayOf(DateTime.parse(booking['startsAt'] as String))),
     ],
-    'waitingDays': <String>[],
+    'fullDays': fullDays,
+    'waiting': [
+      for (final booking in bookings)
+        if (booking['side'] == 'master' && booking['status'] == 'pending')
+          {
+            'day': dayText(
+              dayOf(DateTime.parse(booking['startsAt'] as String)),
+            ),
+            'hour': toTashkent(DateTime.parse(booking['startsAt'] as String))
+                .hour,
+            'count': 1,
+          },
+    ],
   };
+
+  /// Свободные или занятые окна по дням, дней без них нет.
+  List<Map<String, Object>> _windows({required bool taken}) => [
+    for (var i = 1; i <= (pausedUntil == null ? 60 : 0); i++)
+      if ([
+            for (final hour in windowHours)
+              if (this.taken.contains('${dayText(day(i))} $hour') == taken)
+                hour,
+          ]
+          case final hours when hours.isNotEmpty)
+        {'day': dayText(day(i)), 'hours': hours},
+  ];
 
   Map<String, dynamic> _zones() => {
     ...zones,

@@ -7,6 +7,10 @@ const windowHours = [9, 12, 15, 18];
 /// 9 → «9–12»
 String windowLabel(int hour) => '$hour–${hour + 3}';
 
+/// «9–12», а если работа долгая, «9–15».
+String rangeLabel(DateTime starts, DateTime ends) =>
+    '${toTashkent(starts).hour}–${toTashkent(ends).hour}';
+
 /// В Узбекистане часы не переводят, поэтому сдвиг всегда один.
 const _tashkent = Duration(hours: 5);
 
@@ -29,6 +33,8 @@ class FreeSlots {
     required this.to,
     required this.days,
     required this._answerBy,
+    this.busy = const {},
+    this.wanted = const {},
     this.pausedUntil,
   });
 
@@ -41,9 +47,30 @@ class FreeSlots {
 
   /// Часы начала свободных окон. Дней без них здесь нет.
   final Map<DateTime, List<int>> days;
+
+  /// Часы начала занятых окон. Окна, которого нет ни здесь, ни в [days],
+  /// просто не бывает: выходной, прошло или записываться уже поздно.
+  final Map<DateTime, List<int>> busy;
+
+  /// Сколько клиентов уже просят это окно. Свободным оно от этого
+  /// быть не перестаёт.
+  final Map<(DateTime, int), int> wanted;
   final DateTime _answerBy;
 
   bool isFree(DateTime? day, int? hour) => days[day]?.contains(hour) ?? false;
+  bool isBusy(DateTime? day, int? hour) => busy[day]?.contains(hour) ?? false;
+
+  /// Все рабочие окна этого дня заняты.
+  bool isFull(DateTime day) => busy.containsKey(day) && !days.containsKey(day);
+
+  /// Заняты все дни, на которые открыта запись.
+  bool get isAllBusy => days.isEmpty && busy.isNotEmpty;
+
+  /// Свободное окно [hour] и свободные сразу за ним: столько может занять
+  /// одна работа.
+  List<int> freeFrom(DateTime day, int hour) => [
+    for (var next = hour; isFree(day, next); next += 3) next,
+  ];
 
   /// До какого времени ответит мастер, если отправить заявку сейчас.
   DateTime answerBy(DateTime day, int hour) {
@@ -60,6 +87,9 @@ class MasterSchedule {
     required this.hours,
     required this.daysOff,
     this.busyDays = const {},
+    this.fullDays = const {},
+    this.waiting = const {},
+    this.moved = 0,
   });
 
   final DateTime from;
@@ -69,8 +99,29 @@ class MasterSchedule {
   final List<Set<int>> hours;
   final Set<DateTime> daysOff;
 
-  /// Дни с записями и заявками, выходными их не сделать.
+  /// Дни с принятыми записями, выходными их не сделать.
   final Set<DateTime> busyDays;
+
+  /// Дни, в которых заняты все рабочие окна.
+  final Set<DateTime> fullDays;
+
+  /// Сколько заявок без ответа на каждое окно.
+  final Map<(DateTime, int), int> waiting;
+
+  /// Скольким заявкам после сохранения подбирают другое время.
+  final int moved;
+
+  /// Сколько заявок без ответа попадает в закрытое время.
+  int get waitingClosed {
+    var count = 0;
+    waiting.forEach((window, waiting) {
+      final (day, hour) = window;
+      if (daysOff.contains(day) || !hours[day.weekday - 1].contains(hour)) {
+        count += waiting;
+      }
+    });
+    return count;
+  }
 
   bool isWorking(DateTime day) => hours[day.weekday - 1].isNotEmpty;
 
@@ -91,6 +142,8 @@ class MasterSchedule {
         hours: hours ?? this.hours,
         daysOff: daysOff ?? this.daysOff,
         busyDays: busyDays,
+        fullDays: fullDays,
+        waiting: waiting,
       );
 
   static Set<T> _toggle<T>(Set<T> set, T value) =>

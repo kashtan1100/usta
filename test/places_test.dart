@@ -377,6 +377,7 @@ void main() {
       expect(find.byType(AppMap), findsOneWidget);
 
       await tap(tester, find.text('Принять'));
+      await tap(tester, find.text('Принять').last);
       expect(find.textContaining('Чиланзар, дом 12'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await tap(tester, find.text('Маршрут'));

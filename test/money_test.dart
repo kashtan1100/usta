@@ -111,7 +111,7 @@ void main() {
     expect(waiting.decline!.cost, 0.5);
     expect(waiting.decline!.level, ReliabilityLevel.paused);
     expect(waiting.decline!.pauseDays, 7);
-    expect(waiting.silence!.accepts, false);
+    expect(waiting.silence!.result, SilenceResult.expired);
     expect(waiting.silence!.cost.cost, 1);
     expect(waiting.silence!.cost.pauseDays, 7);
   });

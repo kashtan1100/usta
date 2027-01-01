@@ -17,6 +17,11 @@ Future<FreeSlots> loadFreeSlots(int masterId) async => freeSlotsFromJson(
   await api.send('GET', '/masters/$masterId/slots') as Json,
 );
 
+/// То же для времени своей записи: видят оба участника, и на паузе тоже.
+Future<FreeSlots> loadBookingSlots(int bookingId) async => freeSlotsFromJson(
+  await session.request('GET', '/bookings/$bookingId/slots') as Json,
+);
+
 Future<MasterSchedule> loadSchedule() async =>
     scheduleFromJson(await session.request('GET', '/me/schedule') as Json);
 

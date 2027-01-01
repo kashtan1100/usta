@@ -274,7 +274,10 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.text('Цена отправлена'), findsOneWidget);
       expect(booking['travel']['price'], 50000);
-      expect(server.bodies.last, {'price': 50000});
+      expect(server.bodies.last, {
+        'price': 50000,
+        'hours': [9],
+      });
       expect(text('Ждём ответа клиента'), findsOneWidget);
       expect(text('Клиент ответит до'), findsOneWidget);
       expect(button('Назвать цену'), findsNothing);
@@ -292,12 +295,16 @@ void main() {
       await openBooking(tester);
       await tap(tester, button('Без доплаты'));
       expect(text('не оплатят'), findsOneWidget);
-      await tap(tester, button('Назад'));
+      // Закрыли панель: ничего не случилось.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
       expect(booking['status'], 'pending');
       await tap(tester, button('Без доплаты'));
       await tap(tester, button('Принять'));
       expect(booking['status'], 'accepted');
-      expect(server.bodies.last, isEmpty);
+      expect(server.bodies.last, {
+        'hours': [9],
+      });
       expect(find.text('Заявка принята'), findsOneWidget);
       expect(find.text('Без доплаты'), findsOneWidget);
       await wait(tester);
@@ -321,7 +328,10 @@ void main() {
       await tap(tester, button('Принять 30 000 сум'));
       expect(text('30 000 сум сразу спишутся у клиента'), findsOneWidget);
       await tap(tester, button('Принять').last);
-      expect(server.bodies.last, {'price': 30000});
+      expect(server.bodies.last, {
+        'price': 30000,
+        'hours': [9],
+      });
       expect(booking['status'], 'accepted');
       expect(find.text('Клиент оплатил проезд, запись ваша'), findsOneWidget);
       expect(find.text('Тестовая оплата'), findsOneWidget);

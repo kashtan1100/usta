@@ -62,7 +62,19 @@ class BookingCard extends StatelessWidget {
               style: context.text.caption,
             ),
           if (travel != null) Text(travel, style: context.text.captionStrong),
-          if (booking.needsAnswer) BookingAnswer(booking),
+          if (booking.isWaiting && booking.rivals > 0)
+            Text(
+              t('move.rivals', {'count': booking.rivals}),
+              style: context.text.captionStrong,
+            ),
+          if (booking.isMoving && booking.needsAnswer)
+            // Вариантов может быть несколько: они на экране записи.
+            AppButton(
+              label: t(booking.toMe ? 'move.addTitle' : 'move.choose'),
+              onPressed: onTap,
+            )
+          else if (booking.needsAnswer)
+            BookingAnswer(booking),
         ],
       ),
     );

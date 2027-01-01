@@ -52,6 +52,7 @@ void main() {
         'onInverse': (c.onInverse, c.inverse),
         'onDanger': (c.onDanger, c.dangerFill),
         'onZone': (c.onZone, c.zone),
+        'onBusy': (c.onBusy, c.busy),
         'danger на surface': (c.danger, c.surface),
         'danger на background': (c.danger, c.background),
         'onPhotoLabel': (AppColors.onPhotoLabel, AppColors.photoLabel),

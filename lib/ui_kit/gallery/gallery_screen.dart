@@ -282,6 +282,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
         AppChipRow(
           children: [
             const AppChip(label: 'onTap: null', selected: false, onTap: null),
+            const AppChip(
+              label: '9–12',
+              selected: false,
+              busy: true,
+              onTap: null,
+            ),
             AppChip(
               label: 'icon',
               icon: AppIcons.pin,
@@ -428,9 +434,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
           AppCalendar(
             first: first,
             last: DateTime.utc(2027, 2, 20),
-            isEnabled: (day) => day.weekday != DateTime.sunday,
+            isEnabled: (day) =>
+                day.weekday != DateTime.sunday && day.day % 9 != 0,
             isSelected: (day) => day == _date,
             isMarked: (day) => day.day == 14,
+            isBusy: (day) => day.day % 9 == 0,
             onTap: (day) => setState(() => _date = day),
           ),
           const Wrap(

@@ -1,4 +1,5 @@
 import '../models/booking.dart';
+import '../models/reliability.dart';
 import '../models/schedule.dart';
 import '../models/travel.dart';
 import '../ui_kit/components/app_badges.dart';
@@ -7,12 +8,37 @@ import 'translations.dart';
 
 extension BookingLabels on Translations {
   /// «Завтра, 9–12», «5 января, 9–12», прошлая с годом, если он другой.
-  String bookingWhen(Booking booking) {
+  /// С [inside] для середины фразы: «завтра, 9–12».
+  String bookingWhen(Booking booking, {bool inside = false}) {
     final today = dayOf(DateTime.now());
     final day = booking.day;
-    return '${day.isBefore(today) ? date(day, now: today) : dayAhead(day, today: today)}, '
-        '${booking.window}';
+    final text = day.isBefore(today)
+        ? date(day, now: today)
+        : dayAhead(day, today: today);
+    return '${inside ? _insideDay(text) : text}, ${booking.window}';
   }
+
+  /// «завтра», но «January 5» остаётся с большой буквы.
+  static String _insideDay(String day) =>
+      day.contains(RegExp(r'\d')) ? day : day.toLowerCase();
+
+  /// «Завтра, 9–12»: время, которое предлагают.
+  String timeRange(DateTime starts, DateTime ends) =>
+      '${dayAhead(dayOf(starts), today: dayOf(DateTime.now()))}, '
+      '${rangeLabel(starts, ends)}';
+
+  /// То же с часом приезда: «Завтра, 9–15, примерно в 10:30».
+  String visitTime(VisitTime visit) => [
+    timeRange(
+      windowStart(visit.day, visit.hours.first),
+      windowStart(visit.day, visit.hours.last + 3),
+    ),
+    if (visit.arriveAt case final time?)
+      this('visit.about', {'time': time}).toLowerCase(),
+  ].join(', ');
+
+  /// «10:30» в Ташкенте.
+  String tashkentTime(DateTime value) => time(toTashkent(value));
 
   /// Срок: «14:20», а если не сегодня, «09:00, завтра».
   String deadline(DateTime value) {
@@ -20,9 +46,7 @@ extension BookingLabels on Translations {
     final today = dayOf(DateTime.now());
     if (dayOf(value) == today) return time(local);
     final day = dayAhead(dayOf(value), today: today);
-    // «January 5» остаётся с большой буквы.
-    final isDate = day.contains(RegExp(r'\d'));
-    return '${time(local)}, ${isDate ? day : day.toLowerCase()}';
+    return '${time(local)}, ${_insideDay(day)}';
   }
 
   /// Сколько осталось на ответ: «42 минуты», «меньше минуты».
@@ -44,6 +68,8 @@ extension BookingLabels on Translations {
         'booking.isWaiting',
       _ => booking.toMe ? 'booking.isNew' : 'booking.isWaiting',
     },
+    BookingStatus.moving when !booking.needsAnswer => 'booking.isWaiting',
+    BookingStatus.moving => booking.toMe ? 'move.isToMe' : 'travel.isMyTurn',
     BookingStatus.accepted => 'booking.isAccepted',
     BookingStatus.declined =>
       booking.toMe ? 'booking.declinedByMe' : 'booking.declinedByMaster',
@@ -86,6 +112,17 @@ extension BookingLabels on Translations {
           ? this('booking.answerMe', {'time': time})
           : this('booking.answerMeLeft', {'time': time, 'left': left});
     }
+    if (booking.move case final move? when booking.isMoving) {
+      return this(
+        switch (booking.needsAnswer) {
+          true when booking.toMe => 'move.noteToMe',
+          false when booking.toMe => 'move.waitToMe',
+          false => 'move.noteWait',
+          true => move.free.isEmpty ? 'move.noteOwn' : 'move.noteOffer',
+        },
+        {'time': deadline(booking.respondBy)},
+      );
+    }
     final onTimeUntil = booking.onTimeUntil;
     if (booking.can(BookingAction.arrive) && onTimeUntil != null) {
       return now.isAfter(onTimeUntil)
@@ -120,16 +157,33 @@ extension BookingLabels on Translations {
     return switch (booking.status) {
       BookingStatus.pending => [
         ?bookingNote(booking),
+        if (toMe && booking.rivals > 0)
+          this('move.rivals', {'count': booking.rivals}),
         if (!booking.isDeal)
-          this(toMe ? 'booking.answerMeHint' : 'booking.answerByHint')
+          this(switch (booking.silence?.result) {
+            _ when !toMe => 'booking.answerByHint',
+            SilenceResult.moving => 'move.answerMeHint',
+            _ => 'booking.answerMeHint',
+          })
         else if (!booking.travel!.agreed)
           this('travel.noAuto')
         else if (booking.travel?.payment?.status != PaymentStatus.charging)
           this('travel.noPayment'),
       ],
+      BookingStatus.moving => _moveHints(booking),
       BookingStatus.accepted => [
         if (booking.autoAccepted)
           this(toMe ? 'booking.autoToMe' : 'booking.autoMine'),
+        if (booking.arriveAt case final arriveAt?)
+          this(toMe ? 'visit.aboutToMe' : 'visit.aboutMine', {
+            'time': tashkentTime(arriveAt),
+          }),
+        if (booking.windowEnds case final windowEnds?
+            when windowEnds.isBefore(booking.ends))
+          this('visit.long', {
+            'arrive': tashkentTime(windowEnds),
+            'end': tashkentTime(booking.ends),
+          }),
         if (toMe &&
             !booking.can(BookingAction.arrive) &&
             arriveFrom != null &&
@@ -167,8 +221,38 @@ extension BookingLabels on Translations {
         Dispute() => [this('booking.disputeLost')],
       },
       BookingStatus.closed => [this('booking.closedHint')],
-      BookingStatus.expired => [this('booking.expiredHint')],
+      BookingStatus.expired => [
+        this(switch (booking.move) {
+          null => 'booking.expiredHint',
+          _ => toMe ? 'move.expiredToMe' : 'move.expiredMine',
+        }),
+      ],
     };
+  }
+
+  /// Почему время другое, кого ждём и до какого срока.
+  List<String> _moveHints(Booking booking) {
+    final move = booking.move;
+    if (move == null) return const [];
+    final toMe = booking.toMe;
+    final side = toMe ? 'ToMe' : 'Mine';
+    final time = {'time': deadline(booking.respondBy)};
+    return [
+      this('move.${move.reason.name}$side'),
+      if (toMe)
+        this(booking.needsAnswer ? 'move.untilToMe' : 'move.waitToMe', time)
+      else if (move.masterTurn)
+        this('move.waitMine', time)
+      else ...[
+        if (move.silent)
+          this('move.silentMine')
+        else if (move.free.isEmpty)
+          this('move.ownMine')
+        else
+          this('move.pickMine'),
+        this('move.untilMine', time),
+      ],
+    ];
   }
 
   String clientName(Booking booking) =>
@@ -177,7 +261,7 @@ extension BookingLabels on Translations {
 
 extension BookingTone on Booking {
   AppStatusTone get tone => switch (status) {
-    BookingStatus.pending => AppStatusTone.waiting,
+    BookingStatus.pending || BookingStatus.moving => AppStatusTone.waiting,
     BookingStatus.accepted ||
     BookingStatus.working ||
     BookingStatus.done => AppStatusTone.good,

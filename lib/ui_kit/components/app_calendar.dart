@@ -21,6 +21,7 @@ class AppCalendar extends StatefulWidget {
     required this.isSelected,
     required this.onTap,
     this.isMarked,
+    this.isBusy,
     this.month,
     this.onMonthChanged,
     this.today,
@@ -36,6 +37,10 @@ class AppCalendar extends StatefulWidget {
 
   /// Точка под числом: в этот день что-то есть.
   final bool Function(DateTime day)? isMarked;
+
+  /// Всё время этого дня занято: он красный. Нажимается ли он, решает
+  /// [isEnabled]. Под календарём тогда есть пояснение.
+  final bool Function(DateTime day)? isBusy;
 
   /// С какого месяца открыть. Без него это первый, где есть что выбрать.
   final DateTime? month;
@@ -133,10 +138,44 @@ class _AppCalendarState extends State<AppCalendar> {
                     ),
                 ],
               ),
+          if (widget.isBusy != null) _legend(),
         ],
       ),
     );
   }
+
+  /// Что значит красный.
+  Widget _legend() => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.sm,
+      AppSpacing.sm,
+      AppSpacing.sm,
+      AppSpacing.xxs,
+    ),
+    child: Row(
+      spacing: AppSpacing.sm,
+      children: [
+        SizedBox.square(
+          dimension: 16,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.colors.busy,
+              border: Border.fromBorderSide(
+                BorderSide(color: context.colors.onBusy),
+              ),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        Flexible(
+          child: Text(
+            context.t('common.busyLegend'),
+            style: context.text.caption,
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// Листать некуда: вместо стрелки пустое место.
   Widget _arrow(AppIcons icon, String labelKey, int? months) => months == null
@@ -156,14 +195,20 @@ class _AppCalendarState extends State<AppCalendar> {
     final enabled = inRange && widget.isEnabled(day);
     final selected = inRange && widget.isSelected(day);
     final marked = inRange && (widget.isMarked?.call(day) ?? false);
+    final busy = inRange && (widget.isBusy?.call(day) ?? false);
     final color = selected
         ? context.colors.onInverse
+        : busy
+        ? context.colors.onBusy
         : enabled
         ? context.colors.ink
         : context.colors.switchOff;
 
     return Semantics(
-      label: context.t.fullDay(day),
+      label: [
+        context.t.fullDay(day),
+        if (busy) context.t('common.busy'),
+      ].join(', '),
       button: true,
       enabled: enabled,
       selected: selected,
@@ -178,6 +223,7 @@ class _AppCalendarState extends State<AppCalendar> {
           child: Stack(
             alignment: Alignment.center,
             children: [
+              if (busy && !selected) _circle(context.colors.busy),
               if (day == widget.today && !selected)
                 SizedBox.square(
                   dimension: 38,
@@ -190,19 +236,10 @@ class _AppCalendarState extends State<AppCalendar> {
                     ),
                   ),
                 ),
-              if (selected)
-                SizedBox.square(
-                  dimension: 38,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.colors.inverse,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
+              if (selected) _circle(context.colors.inverse),
               Text(
                 '${day.day}',
-                style: enabled || selected
+                style: enabled || selected || busy
                     ? context.text.label.copyWith(color: color)
                     : context.text.body.copyWith(color: color),
               ),
@@ -213,7 +250,9 @@ class _AppCalendarState extends State<AppCalendar> {
                     dimension: 5,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: context.colors.primary,
+                        color: busy && !selected
+                            ? context.colors.onBusy
+                            : context.colors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -225,4 +264,11 @@ class _AppCalendarState extends State<AppCalendar> {
       ),
     );
   }
+
+  Widget _circle(Color color) => SizedBox.square(
+    dimension: 38,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    ),
+  );
 }

@@ -33,6 +33,7 @@
 - Выполненный файл в `server/migrations` не менять, добавлять следующий номер.
 - Пароли и ключи только в `server/.env`. В код, git и переписку не писать.
 - Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`. Новый адрес добавлять и туда.
+- Одно время могут просить несколько клиентов, занимает его только принятая запись. Решать, свободно ли оно, только под `lockMaster` (`server/lib/moves.dart`).
 - Какие кнопки показать у записи, говорит сервер (`server/lib/visits.dart`). Сроки и условия в экранах не повторять.
 
 ## Где что лежит
@@ -41,7 +42,7 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `reliability.dart`: отказы мастера, `earnings.dart`: заработок
+- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок
 - `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
@@ -66,7 +67,8 @@
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
 - `catalog_view.dart`, `paged_view.dart`: сами показывают загрузку и «нет связи»
-- `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `travel_offer_form.dart`: назвать свою цену
+- `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
+- `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `zone_note.dart`: «Работает только в своём районе» под мастером
 - `city_button.dart`: кнопка «Город» поверх карты
@@ -112,6 +114,8 @@
 | Профиль клиента | `account/account_screen.dart` |
 | Записи, с календарём | `bookings/bookings_screen.dart` |
 | Запись | `booking/booking_screen.dart` |
+| Предложить другое время | `move/moves_screen.dart` |
+| Другое время | `move/pick_time_screen.dart` |
 | История | `history/history_screen.dart` |
 | Моё расписание | `schedule/schedule_screen.dart` |
 | Куда выезжаю | `zone/zone_screen.dart` |

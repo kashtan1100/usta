@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/bookings.dart';
+import '../../data/schedule.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
@@ -13,7 +15,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_card.dart';
 
 /// Календарь записей: точка у дней, когда кто-то приходит или приходил,
-/// под ним записи выбранного дня.
+/// под ним записи выбранного дня. У мастера дни, занятые полностью, красные.
 ///
 /// Свежие записи берёт из [bookings], остальные месяца загружает сам.
 class JournalCalendar extends StatefulWidget {
@@ -34,10 +36,43 @@ class _JournalCalendarState extends State<JournalCalendar> {
   ApiException? _error;
   DateTime? _day;
 
+  /// Дни, в которых у мастера заняты все окна.
+  Set<DateTime> _full = const {};
+
+  /// Принятые записи, для которых [_full] уже посчитали.
+  Set<(int, DateTime)>? _busyFor;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadFull();
+  }
+
+  @override
+  void didUpdateWidget(JournalCalendar old) {
+    super.didUpdateWidget(old);
+    _loadFull();
+  }
+
+  /// Считает их сервер: рабочие окна знает он. Заново спрашиваем, только
+  /// когда принятых записей стало больше или меньше.
+  Future<void> _loadFull() async {
+    if (!widget.toMe) return;
+    final busy = {
+      for (final booking in bookings.list ?? const <Booking>[])
+        if (booking.toMe && booking.status == BookingStatus.accepted)
+          (booking.id, booking.ends),
+    };
+    if (setEquals(busy, _busyFor)) return;
+    _busyFor = busy;
+    try {
+      final schedule = await loadSchedule();
+      if (mounted) setState(() => _full = schedule.fullDays);
+    } on ApiException {
+      // Записи в календаре видны и без этого.
+      _busyFor = null;
+    }
   }
 
   Future<void> _load() async {
@@ -114,6 +149,7 @@ class _JournalCalendarState extends State<JournalCalendar> {
           onMonthChanged: _show,
           isEnabled: (_) => true,
           isSelected: (value) => value == day,
+          isBusy: widget.toMe ? _full.contains : null,
           isMarked: (value) =>
               days[value]?.any((booking) => booking.isVisit) ?? false,
           onTap: (value) => setState(() => _day = value == _day ? null : value),

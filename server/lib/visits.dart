@@ -230,7 +230,8 @@ class Visit {
           // Ищет время мастер, но ждать его клиент не обязан.
           BookingAction.choose => null,
           BookingAction.take =>
-            options.isEmpty
+            // Варианты были, но все разобрали, и очередь уже у мастера.
+            moveRound == 0
                 ? changed
                 : options.any((option) => option['free'] as bool)
                 ? null

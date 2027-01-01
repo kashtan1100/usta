@@ -11,6 +11,7 @@ import '../../widgets/booking_card.dart';
 import '../booking/booking_screen.dart';
 import '../history/history_screen.dart';
 import '../login/phone_screen.dart';
+import '../move/moves_screen.dart';
 import 'journal_calendar.dart';
 
 /// Раздел «Записи». Показывается внутри главной, она же его и обновляет.
@@ -148,17 +149,30 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final now = DateTime.now();
     // На эти отвечаю я, первой та, на которую отвечать раньше. У клиента
     // они в «Нужно ваше действие».
-    final fresh = own.where((booking) => toMe && booking.needsAnswer).toList()
-      ..sort((a, b) => a.respondBy.compareTo(b.respondBy));
+    final fresh =
+        own
+            .where(
+              (booking) => toMe && booking.isWaiting && booking.needsAnswer,
+            )
+            .toList()
+          ..sort((a, b) => a.respondBy.compareTo(b.respondBy));
     // А здесь ждём другую сторону.
     final waiting = own
-        .where((booking) => booking.isWaiting && !booking.needsAnswer)
+        .where(
+          (booking) =>
+              (booking.isWaiting || booking.isMoving) && !booking.needsAnswer,
+        )
         .toList();
+    // Кому мастеру предложить другое время: все на одном экране.
+    final moving = own
+        .where((booking) => toMe && booking.isMoving && booking.needsAnswer)
+        .length;
     final attention = own.where((booking) => booking.needsMe(now)).toList();
     final upcoming = own
         .where(
           (booking) =>
               !booking.isWaiting &&
+              !booking.isMoving &&
               !booking.needsMe(now) &&
               booking.status.isActive,
         )
@@ -174,6 +188,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     // Показываем прежние записи, но честно говорим, что они не свежие.
     final failed = [if (error != null) AppErrorText(t.error(error))];
     final urgent = [
+      if (moving > 0) _moves(moving),
       ..._section('booking.attention', attention),
       ..._section('booking.new', fresh),
     ];
@@ -214,6 +229,28 @@ class _BookingsScreenState extends State<BookingsScreen> {
         ],
       ),
     ];
+  }
+
+  Widget _moves(int count) {
+    final t = context.t;
+    return AppCard(
+      selected: true,
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const MovesScreen())),
+      child: AppListRow(
+        leading: AppIcon(
+          AppIcons.calendar,
+          color: context.colors.onPrimarySoft,
+        ),
+        title: t('move.title'),
+        subtitle: t('move.count', {'count': count}),
+        trailing: AppIcon(
+          AppIcons.next,
+          size: 20,
+          color: context.colors.onPrimarySoft,
+        ),
+      ),
+    );
   }
 
   Widget _history({required bool toMe}) {

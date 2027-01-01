@@ -12,6 +12,9 @@ extension ErrorLabels on Translations {
       return this('error.$key', {'time': clock(wait)});
     }
     final left = error.left;
+    if (error.code == 'optionTaken' && (left ?? 0) == 0) {
+      return this('error.optionsTaken');
+    }
     if (left != null) return this('error.${error.code}', {'count': left});
     if (error case ApiException(code: 'masterPaused', :final until?)) {
       return this('error.masterPausedUntil', {'time': deadline(until)});

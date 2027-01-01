@@ -1,15 +1,21 @@
 import 'package:latlong2/latlong.dart';
 
 import 'bill.dart';
+import 'move.dart';
 import 'reliability.dart';
 import 'review.dart';
 import 'schedule.dart';
 import 'travel.dart';
 import 'work.dart';
 
+export 'move.dart';
+
 enum BookingStatus {
   /// Мастер ещё не ответил.
   pending,
+
+  /// Время отдали другому или закрыли, подбирают новое.
+  moving,
   accepted,
   declined,
   cancelled,
@@ -22,11 +28,15 @@ enum BookingStatus {
   /// Время прошло, и никто не отметил, что было. Закрыл сервер.
   closed,
 
-  /// Договаривались о проезде, и кто-то не ответил вовремя. Закрыл сервер.
+  /// Договаривались о проезде или о новом времени, и кто-то не ответил
+  /// вовремя. Закрыл сервер.
   expired;
 
-  /// Время мастера занято.
-  bool get isActive => this == pending || this == accepted || this == working;
+  /// Ещё не кончилась.
+  bool get isActive => switch (this) {
+    pending || moving || accepted || working => true,
+    _ => false,
+  };
 }
 
 /// Что участник может сделать с записью. Можно ли сейчас, решает сервер.
@@ -41,6 +51,15 @@ enum BookingAction {
   pay,
   decline,
   cancel,
+
+  /// Мастер предлагает другое время.
+  propose,
+
+  /// Клиент соглашается на одно из предложенных.
+  take,
+
+  /// Клиент сам выбирает другое время.
+  choose,
 
   /// Мастер вводит код клиента.
   arrive,
@@ -118,7 +137,24 @@ class Booking {
     this.decline,
     this.silence,
     this.phone,
+    this.windowEnds,
+    this.arriveAt,
+    this.rivals = 0,
+    this.move,
   });
+
+  /// Конец первого окна, если работа занимает несколько: приехать мастер
+  /// обещал в первое.
+  final DateTime? windowEnds;
+
+  /// Примерно во сколько приедет мастер. null: он не уточнил.
+  final DateTime? arriveAt;
+
+  /// Сколько ещё клиентов просят это же время. Знает только мастер.
+  final int rivals;
+
+  /// Есть, пока подбирают другое время, и у закрытой, если его не нашли.
+  final Move? move;
 
   /// Телефон второй стороны, 9 цифр. Сервер отдаёт его, только пока запись
   /// принята или идёт, и если номер есть в аккаунте.
@@ -200,25 +236,43 @@ class Booking {
   final Silence? silence;
 
   DateTime get day => dayOf(starts);
-  String get window => windowLabel(toTashkent(starts).hour);
+  String get window => rangeLabel(starts, ends);
 
+  /// Мастер ещё не ответил на заявку.
   bool get isWaiting => status == BookingStatus.pending;
+
+  /// Заявке подбирают другое время. [starts] это то, которое хотел клиент.
+  bool get isMoving => status == BookingStatus.moving;
 
   /// О проезде договариваются, и сама такая заявка не закрепится.
   bool get isDeal => travel?.isNegotiable ?? false;
 
-  /// Заявка ждёт моего ответа или оплаты.
+  /// Плата за проезд, на которой уже сошлись, но которую ещё не списали.
+  /// Нужна, пока подбирают время: за новое её спишут.
+  int? get agreedPrice => switch (travel) {
+    Travel(isNegotiable: true, agreed: true, :final price?)
+        when isMoving && price > 0 =>
+      price,
+    _ => null,
+  };
+
+  /// Заявка ждёт моего ответа, оплаты или выбора времени. Пока время ищет
+  /// мастер, клиент тоже может его выбрать, но это не обязательно.
   bool get needsAnswer =>
       isWaiting &&
-      (can(BookingAction.accept) ||
-          can(BookingAction.offer) ||
-          can(BookingAction.pay));
+          (can(BookingAction.accept) ||
+              can(BookingAction.offer) ||
+              can(BookingAction.pay)) ||
+      isMoving &&
+          (toMe
+              ? can(BookingAction.propose)
+              : can(BookingAction.choose) && !(move?.masterTurn ?? true));
 
   bool can(BookingAction action) => actions.contains(action);
 
   /// Время прошло, а что было, пока неизвестно.
   bool isPast(DateTime now) =>
-      status == BookingStatus.accepted && !now.isBefore(ends);
+      status == BookingStatus.accepted && !now.isBefore(windowEnds ?? ends);
 
   /// Запись ждёт, что вошедший человек что-то отметит или, если он клиент,
   /// ответит про проезд. Новые заявки мастера отдельно: [needsAnswer].
@@ -229,8 +283,10 @@ class Booking {
             can(BookingAction.dispute)
       : isPast(now) || needsAnswer;
 
-  /// Стоит ли отмечать её в календаре: отменённая никого не приведёт.
+  /// Стоит ли отмечать её в календаре: отменённая никого не приведёт,
+  /// а у той, что в переносе, нет времени.
   bool get isVisit =>
+      status != BookingStatus.moving &&
       status != BookingStatus.declined &&
       status != BookingStatus.cancelled &&
       status != BookingStatus.expired;

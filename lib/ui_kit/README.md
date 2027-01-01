@@ -53,7 +53,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Показатель «48 работ» | `AppStat` |
 | Число в кружке, метка «До» и «После» | `AppCountBadge`, `AppPhotoLabel` |
 | Состояние: «Ждёт ответа», «Подтверждена» | `AppStatusLabel` |
-| Выбор дня, одного или нескольких | `AppCalendar` |
+| Выбор дня, одного или нескольких | `AppCalendar`, занятые дни красные: `isBusy` |
+| Занятое окно | `AppChip(busy: true)`, само пишет «Занято» |
 | Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
 | Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, `AppZoneMap`, `AppZoneMark` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
@@ -91,6 +92,7 @@ Container(
 | `brand`, `brandDark`, `brandButton` | `onBrand`, `onBrandSoft` | шапка главной, звонок, своё сообщение |
 | `inverse` | `onInverse` | выбранный чип и день, сообщение внизу |
 | `dangerFill` | `onDanger` | опасная кнопка |
+| `busy` | `onBusy` | занятый день и занятое окно |
 | `zone` | `onZone` | куда мастер ездит, только на карте |
 | `photoLabel` | `onPhotoLabel` | метка поверх фото, в обеих темах одна |
 

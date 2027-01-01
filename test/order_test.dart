@@ -117,8 +117,8 @@ void main() {
     await tap(tester, find.text('Жасур'));
     await tap(tester, find.text('Позвать мастера'));
     await pickDay(tester, 1);
-    await tap(tester, find.text('9–12'));
-    expect(selected(tester, '9–12'), isFalse);
+    await tap(tester, find.text('9–12 · Занято'));
+    expect(selected(tester, '9–12 · Занято'), isFalse);
     await tap(tester, find.text('18–21'));
     expect(selected(tester, '18–21'), isTrue);
   });
@@ -162,7 +162,7 @@ void main() {
     expect(server.me!['name'], 'Нигора');
     expect(find.text('Как вас зовут'), findsNothing);
     expect(find.text('Это время уже заняли. Выберите другое'), findsOneWidget);
-    expect(selected(tester, '9–12'), isFalse);
+    expect(selected(tester, '9–12 · Занято'), isFalse);
     expect(find.text(' Такую же мойку '), findsOneWidget);
     expect(find.byType(AppImageButton), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));

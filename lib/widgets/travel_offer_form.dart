@@ -8,6 +8,7 @@ import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
 import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
+import 'visit_time_form.dart';
 
 /// Назвать свою цену за проезд. Сама отправляет и говорит, что получилось.
 Future<void> showTravelOffer(BuildContext context, Booking booking) async {
@@ -39,6 +40,11 @@ class _OfferFormState extends State<_OfferForm> {
   late int? _price = widget.booking.toMe
       ? widget.booking.travel!.suggestedPrice
       : null;
+
+  /// Мастер вместе с ценой подтверждает и время.
+  late VisitTime? _visit = widget.booking.toMe
+      ? BookingTimeForm.initial(widget.booking)
+      : null;
   String? _error;
   bool _sending = false;
 
@@ -62,7 +68,7 @@ class _OfferFormState extends State<_OfferForm> {
       _error = null;
     });
     try {
-      await bookings.offer(widget.booking, price);
+      await bookings.offer(widget.booking, price, _visit);
       if (mounted) navigator.pop(t('travel.offered'));
     } on ApiException catch (error) {
       // Здесь можно исправить цену или повторить, остальное значит,
@@ -123,6 +129,12 @@ class _OfferFormState extends State<_OfferForm> {
           ].join('. '),
           style: context.text.caption,
         ),
+        if (_visit case final visit?)
+          BookingTimeForm(
+            booking: widget.booking,
+            value: visit,
+            onChanged: (visit) => setState(() => _visit = visit),
+          ),
         Text(
           toMe
               ? t('travel.offerToMe')

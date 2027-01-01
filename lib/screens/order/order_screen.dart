@@ -16,17 +16,20 @@ import '../../models/booking.dart';
 import '../../models/master.dart';
 import '../../models/place.dart';
 import '../../models/schedule.dart';
+import '../../models/search.dart';
 import '../../models/travel.dart';
 import '../../models/travel_zone.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
 import '../../widgets/photo_tiles.dart';
+import '../../widgets/slots_view.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
 import '../login/phone_screen.dart';
 import '../place/place_screen.dart';
 import '../place/places_screen.dart';
+import '../search/search_screen.dart';
 import 'order_travel.dart';
 
 /// Заявка мастеру на день и окно. «Отправить» создаёт запись на сервере
@@ -76,9 +79,8 @@ class _OrderScreenState extends State<OrderScreen> {
   bool _showErrors = false;
   bool _sending = false;
 
-  /// null, пока не загрузили.
-  FreeSlots? _slots;
-  ApiException? _slotsError;
+  late final _loader = SlotsLoader(() => loadFreeSlots(widget.master.id));
+  FreeSlots? get _slots => _loader.slots;
   late final Timer _refresh;
 
   /// Дорога до выбранного места. null, пока сервер не ответил.
@@ -91,32 +93,19 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSlots();
+    _loader.addListener(() => setState(() {}));
     _loadTravel();
-    _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
-      _loadSlots();
-      _loadTravel();
-    });
+    _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _loadTravel());
   }
 
   @override
   void dispose() {
     _refresh.cancel();
+    _loader.dispose();
     _task.dispose();
     _address.dispose();
     _name.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadSlots() async {
-    if (_slotsError != null) setState(() => _slotsError = null);
-    try {
-      final slots = await loadFreeSlots(widget.master.id);
-      if (mounted) setState(() => _slots = slots);
-    } on ApiException catch (error) {
-      // Уже загруженное остаётся: занятое время не пропустит сервер.
-      if (mounted) setState(() => _slotsError = error);
-    }
   }
 
   Future<void> _loadTravel() async {
@@ -245,7 +234,7 @@ class _OrderScreenState extends State<OrderScreen> {
       setState(() => _sending = false);
       showAppMessage(context, context.t.error(error));
       // Время могли занять: покажем, что осталось. Остальное не трогаем.
-      unawaited(_loadSlots());
+      unawaited(_loader.load());
       unawaited(_loadTravel());
       return;
     }
@@ -415,35 +404,23 @@ class _OrderScreenState extends State<OrderScreen> {
     final slots = _slots;
     final day = _day;
     final hour = _hour;
-    if (slots == null || slots.days.isEmpty) {
-      final error = _slotsError;
+    if (slots == null || SlotsPlaceholder.isNeeded(_loader)) {
       return [
         AppField(
           key: _dayKey,
           label: t('order.when'),
-          child: slots != null
-              ? AppEmpty(
-                  icon: AppIcons.calendar,
-                  title: t('order.noSlots'),
-                  hint: switch (slots.pausedUntil) {
-                    null => t('order.noSlotsHint'),
-                    final until => t('error.masterPausedUntil', {
-                      'time': t.deadline(until),
-                    }),
-                  },
-                )
-              : error == null
-              ? AppLoading(label: t('common.loading'))
-              : AppEmpty(
-                  icon: AppIcons.offline,
-                  title: t('order.slotsError'),
-                  hint: t.error(error),
-                  action: AppButton(
-                    label: t('common.retry'),
-                    kind: AppButtonKind.secondary,
-                    onPressed: _loadSlots,
+          child: SlotsPlaceholder(
+            _loader,
+            onFindMaster: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SearchScreen(
+                  filters: SearchFilters(
+                    trade: widget.master.trades.firstOrNull,
                   ),
                 ),
+              ),
+            ),
+          ),
         ),
       ];
     }
@@ -452,11 +429,9 @@ class _OrderScreenState extends State<OrderScreen> {
         key: _dayKey,
         label: t('order.when'),
         errorText: _shown(_dayError),
-        child: AppCalendar(
-          first: slots.from,
-          last: slots.to,
-          isEnabled: slots.days.containsKey,
-          isSelected: (value) => value == day,
+        child: SlotCalendar(
+          slots: slots,
+          day: day,
           onTap: (value) => setState(() => _day = value),
         ),
       ),
@@ -468,20 +443,11 @@ class _OrderScreenState extends State<OrderScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpacing.md,
           children: [
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                for (final value in windowHours)
-                  AppChip(
-                    label: windowLabel(value),
-                    selected: value == (day == null ? _pickedHour : hour),
-                    // Пока день не выбран, занятых окон не видно.
-                    onTap: day == null || slots.isFree(day, value)
-                        ? () => setState(() => _pickedHour = value)
-                        : null,
-                  ),
-              ],
+            SlotWindows(
+              slots: slots,
+              day: day,
+              hour: day == null ? _pickedHour : hour,
+              onTap: (value) => setState(() => _pickedHour = value),
             ),
             if (day != null && hour != null)
               Text(
@@ -496,7 +462,11 @@ class _OrderScreenState extends State<OrderScreen> {
                     t('travel.noAuto')
                   // Не узнали, выезжает ли мастер: обещать не можем.
                   else if (_travel != null || !_travelFailed)
-                    t('booking.answerByHint'),
+                    t(
+                      slots.wanted[(day, hour)] == null
+                          ? 'order.silent'
+                          : 'order.silentWanted',
+                    ),
                 ].nonNulls.map((text) => '$text.').join(' '),
                 style: context.text.caption,
               ),
