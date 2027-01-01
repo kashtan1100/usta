@@ -53,7 +53,7 @@ void addChatRoutes(Router router, Pool<void> db, Clock clock) {
     router.post('$path/read', (Request request, String id) async {
       final user = await requireUser(request, db);
       final pair = ChatPair(user, peer, id);
-      final upTo = (await readJson(request)).integer('upTo', max: _maxId);
+      final upTo = (await readJson(request)).integer('upTo', max: maxJsonId);
       final column = '${pair.side}_read';
       final found = await db.row(
         'UPDATE chats SET $column = greatest($column, least(@upTo, last_id)) '
@@ -65,9 +65,6 @@ void addChatRoutes(Router router, Pool<void> db, Clock clock) {
     });
   }
 }
-
-/// Больше в приложении на JavaScript число не точное.
-const _maxId = 9007199254740991;
 
 /// Кто с кем переписывается и с чьей стороны смотрим.
 class ChatPair {

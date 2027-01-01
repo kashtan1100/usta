@@ -25,6 +25,7 @@ import 'reviews.dart';
 import 'schedule.dart';
 import 'sms.dart';
 import 'staff.dart';
+import 'support.dart';
 import 'telegram.dart';
 import 'zones.dart';
 
@@ -66,6 +67,7 @@ Handler createHandler(
   addAvatarRoutes(router, db, files, clock);
   addPlaceRoutes(router, db);
   addStaffRoutes(router, db, clock);
+  addSupportRoutes(router, db, files, clock);
   addFavoriteRoutes(router, db);
   addMapRoutes(router, config, client: mapClient);
   addAuthRoutes(

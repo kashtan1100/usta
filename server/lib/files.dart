@@ -29,10 +29,14 @@ const maxFileBytes = 10 * 1024 * 1024;
 void addFileRoutes(Router router, Files files) {
   // Тело это сам файл, `kind` одно из имён PhotoKind.
   router.post('/files', (Request request) async {
-    final user = await requireUser(request, files._db);
-    final kind =
-        PhotoKind.values.asNameMap()[request.url.queryParameters['kind']] ??
-        (throw ApiError.badRequest);
+    final kind = PhotoKind.values
+        .asNameMap()[request.url.queryParameters['kind']];
+    final user = await requireUser(
+      request,
+      files._db,
+      allowBlocked: kind == PhotoKind.support,
+    );
+    if (kind == null) throw ApiError.badRequest;
     return json({'file': await files.add(user, kind, request)});
   });
 
@@ -41,15 +45,9 @@ void addFileRoutes(Router router, Files files) {
     String name,
     String size,
   ) async {
-    final file = files._file(name, size);
-    final Uint8List bytes;
-    try {
-      bytes = await file.readAsBytes();
-    } on FileSystemException {
-      throw ApiError.notFound;
-    }
+    // Закрытые фото лежат отдельно, отсюда их не открыть.
     return Response.ok(
-      bytes,
+      await files.read(name, size),
       headers: {
         'content-type': 'image/jpeg',
         // Под этим именем картинка не поменяется никогда: у новой новое имя.
@@ -78,8 +76,24 @@ class Files {
   final _queue = Queue<Completer<void>>();
 
   /// Имя прошло проверку адреса: чужой путь в него не вписать.
-  File _file(String name, String size) =>
-      File(p.join(_folder, '$name-$size.jpg'));
+  File _file(String name, String size, {required bool isPrivate}) =>
+      File(p.join(_folder, isPrivate ? _privateFolder : '', '$name-$size.jpg'));
+
+  static const _privateFolder = 'private';
+
+  /// Сама картинка. [isPrivate]: закрытая, можно ли её этому человеку,
+  /// проверяет тот, кто спросил.
+  Future<Uint8List> read(
+    String name,
+    String size, {
+    bool isPrivate = false,
+  }) async {
+    try {
+      return await _file(name, size, isPrivate: isPrivate).readAsBytes();
+    } on FileSystemException {
+      throw ApiError.notFound;
+    }
+  }
 
   /// Принимает фото и возвращает его имя.
   Future<String> add(int user, PhotoKind kind, Request request) async {
@@ -91,12 +105,13 @@ class Files {
         final bytes = await _read(request);
         return _prepare(bytes, kind);
       });
-      await Directory(_folder).create(recursive: true);
       for (final MapEntry(:key, :value) in sizes.entries) {
-        await _file(name, key).writeAsBytes(value, flush: true);
+        final file = _file(name, key, isPrivate: kind.isPrivate);
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(value, flush: true);
       }
     } catch (_) {
-      await _delete(name);
+      await _delete(name, kind);
       rethrow;
     }
     return name;
@@ -221,12 +236,15 @@ class Files {
   Future<void> clean() async {
     final now = _clock();
     final rows = await _db.rows(
-      'SELECT name FROM files WHERE deleted_at IS NULL '
+      'SELECT name, kind FROM files WHERE deleted_at IS NULL '
       'AND delete_after <= @now::timestamptz',
       {'now': now},
     );
     for (final row in rows) {
-      await _delete(row['name'] as String);
+      await _delete(
+        row['name'] as String,
+        PhotoKind.values.byName(row['kind'] as String),
+      );
     }
     await _db.rows(
       'DELETE FROM files WHERE deleted_at IS NOT NULL '
@@ -236,10 +254,10 @@ class Files {
   }
 
   /// Удаляет оба размера с диска.
-  Future<void> _delete(String name) async {
+  Future<void> _delete(String name, PhotoKind kind) async {
     try {
       for (final size in const ['s', 'l']) {
-        final file = _file(name, size);
+        final file = _file(name, size, isPrivate: kind.isPrivate);
         if (await file.exists()) await file.delete();
       }
     } on FileSystemException catch (error) {
