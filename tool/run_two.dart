@@ -62,7 +62,7 @@ class RunTwo {
       socket = await HttpServer.bind(InternetAddress.loopbackIPv4, _port);
     } on SocketException {
       _say(await _whoIsHere());
-      exit(1);
+      await _exit(1);
     }
     socket.listen(_answer);
     _listenKeys();
@@ -389,7 +389,7 @@ class RunTwo {
       stdin.echoMode = true;
     }
     if (server != null) _say('Сервер остановлен, база работает.');
-    exit(code);
+    await _exit(code);
   }
 
   /// Порт занят: нами же или чужой программой.
@@ -423,5 +423,19 @@ class RunTwo {
     return '${result.stdout}';
   }
 
-  void _say(String text) => stdout.writeln(text);
+  /// Не `stdout.writeln`: пока в окне команды выделен текст, Windows держит
+  /// вывод, и программа замерла бы вместе с раздачей страниц.
+  void _say(String text) => _output.writeln(text);
+
+  late final _output = stdout.nonBlocking..encoding = utf8;
+
+  /// Выходит, дописав последние строки. Текст выделен: не ждём.
+  Future<Never> _exit(int code) async {
+    try {
+      await _output.flush().timeout(const Duration(seconds: 1));
+    } on Object {
+      // Окна уже нет.
+    }
+    exit(code);
+  }
 }

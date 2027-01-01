@@ -42,6 +42,9 @@ class Session extends ChangeNotifier {
   Account? get account => _account;
   bool get isSignedIn => _account != null;
 
+  /// Ключ входа, для соединения звонков. Остальным хватает [request].
+  String? get token => _token;
+
   /// Вошёл мастер с анкетой: у него есть кабинет.
   bool get isMasterReady => _role == UserRole.master && ownMaster != null;
 

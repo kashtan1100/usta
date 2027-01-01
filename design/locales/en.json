@@ -204,7 +204,11 @@
     "agreeToPayWork": "Confirm that you agree to be charged this amount",
     "workPaid": "This job is already paid for",
     "workClosed": "The time to pay for this job is over",
-    "reviewUnpaid": "You can leave a review after paying for the job"
+    "reviewUnpaid": "You can leave a review after paying for the job",
+    "callExists": "You’re already on a call in another window",
+    "callEnded": "The call has already ended",
+    "callNotReady": "No connection to the server. Try again",
+    "tooManyCalls": "Too many calls in a row. Send a message or call later"
   },
   "newWork": {
     "title": "New project",
@@ -322,13 +326,40 @@
     "aboutMyWork": "Asking about your project",
     "sending": "Sending",
     "failed": "Not sent",
-    "discard": "Delete"
+    "discard": "Delete",
+    "callMissed": "Missed call",
+    "callDeclined": "Call declined",
+    "callCancelled": "Call cancelled",
+    "callNoAnswer": "No answer",
+    "callFailed": "Call didn’t connect"
   },
   "call": {
     "microphone": "Microphone",
     "speaker": "Speaker",
     "chat": "Chat",
-    "end": "End"
+    "end": "End",
+    "accept": "Answer",
+    "decline": "Decline",
+    "calling": "Calling",
+    "ringing": "Ringing",
+    "incoming": "Incoming call",
+    "connecting": "Connecting",
+    "reconnecting": "Connection lost, reconnecting",
+    "ended": "Call ended",
+    "noAnswer": "No answer",
+    "declined": "Can’t talk right now",
+    "busy": "Busy on another call",
+    "offline": "Not in the app right now",
+    "offlineHint": "The call will stay in the chat. You can send a message",
+    "failed": "Couldn’t connect",
+    "failedHint": "The network may be blocking calls. Try a different one",
+    "lost": "Connection lost",
+    "noMicrophone": "No access to the microphone",
+    "noMicrophoneHint": "Allow the microphone in your phone or browser settings and call again",
+    "back": "Return to call",
+    "byPhone": "Call by phone",
+    "noDialer": "Couldn’t open the phone app. Dial the number yourself",
+    "close": "Close"
   },
   "order": {
     "title": "Booking request",

@@ -7,7 +7,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/data/bookings.dart';
-import 'package:usta/data/calls.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
 import 'package:usta/models/booking.dart';
@@ -107,7 +106,6 @@ void main() {
         setScreen(tester, screen, textScale);
         // Самый первый запуск: приложение спрашивает «Кто вы?».
         final server = await FakeServer.install(role: null);
-        calls.end();
 
         Future<void> open(Finder finder, Type screen) =>
             openScreen(tester, finder, screen);
@@ -216,9 +214,23 @@ void main() {
         await open(find.byTooltip('Позвонить'), CallScreen);
         await open(find.text('Микрофон'), CallScreen);
         await open(find.text('Динамик'), CallScreen);
-        await open(find.text('Чат'), ChatScreen);
-        await open(find.byTooltip('Назад'), CallScreen);
+        // Разговор сворачивается в полосу сверху и возвращается.
+        server.changeCall('connecting');
+        server.changeCall('talking');
+        await tester.pumpAndSettle();
+        await open(find.text('Чат'), ChatView);
+        expect(find.byType(CallScreen), findsNothing);
+        await open(find.text('00:00'), CallScreen);
         await open(find.text('Завершить'), ChatView);
+        // Звонят мне, и на экране подсказка подлиннее.
+        server.ring();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await open(find.text('Ответить'), CallScreen);
+        server.changeCall('ended', status: 'failed');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await open(find.text('Закрыть'), ChatView);
         tester
             .state<NavigatorState>(find.byType(Navigator))
             .popUntil((route) => route.isFirst);

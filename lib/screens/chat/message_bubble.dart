@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
+import '../../l10n/call_labels.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
@@ -49,7 +50,9 @@ class MessageBubble extends StatelessWidget {
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             children: [
-              if (photo == null)
+              if (message.call != null)
+                _call(context, note)
+              else if (photo == null)
                 _text(context, note)
               else
                 Semantics(
@@ -86,6 +89,41 @@ class MessageBubble extends StatelessWidget {
         ],
       ),
     ];
+  }
+
+  /// Звонок. Пропущенный красным: на него стоит ответить.
+  Widget _call(BuildContext context, String note) {
+    final t = context.t;
+    final isMissed = t.isMissed(message);
+    final color = isMissed ? context.colors.danger : context.colors.ink;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpacing.md,
+          children: [
+            AppIcon(AppIcons.phone, size: 22, color: color),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.callRecord(message),
+                    style: context.text.input.copyWith(color: color),
+                  ),
+                  Text(note, style: context.text.small),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _text(BuildContext context, String note) {

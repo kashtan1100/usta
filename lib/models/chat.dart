@@ -1,4 +1,5 @@
 import 'booking.dart';
+import 'call.dart';
 import 'master.dart';
 import 'work.dart';
 
@@ -35,7 +36,7 @@ class ChatPeer {
 
 enum MessageState { sending, sent, failed }
 
-/// Сообщение: текст или рисунок.
+/// Сообщение: текст, рисунок или звонок.
 class Message {
   const Message({
     required this.time,
@@ -44,6 +45,7 @@ class Message {
     this.key,
     this.text = '',
     this.photo,
+    this.call,
     this.state = MessageState.sent,
   });
 
@@ -58,6 +60,9 @@ class Message {
 
   /// Имя рисунка для `AppImage`.
   final String? photo;
+
+  /// Звонок, который закончился. [fromMe]: звонил я.
+  final CallRecord? call;
   final MessageState state;
 
   Message withState(MessageState state) => Message(

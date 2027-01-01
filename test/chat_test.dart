@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
-import 'package:usta/data/calls.dart';
 import 'package:usta/data/chats.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/models/user_role.dart';
 import 'package:usta/models/work.dart';
-import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
 import 'package:usta/screens/chat/chat_view.dart';
 import 'package:usta/screens/chats/chats_screen.dart';
@@ -26,7 +24,6 @@ void main() {
 
   setUp(() async {
     server = await FakeServer.install();
-    calls.end();
   });
 
   Future<void> start(
@@ -320,8 +317,8 @@ void main() {
     expect(inChats(find.text('Алишер')), findsNothing);
 
     await tap(tester, find.text('Нигора'));
-    // Звонить клиенту нечем, номера его мы не показываем.
-    expect(find.byTooltip('Позвонить'), findsNothing);
+    // Позвонить можно и клиенту: он написал первым.
+    expect(find.byTooltip('Позвонить'), findsOneWidget);
     await send(tester, 'Свободен');
     expect(nigora.messages.last['mine'], isTrue);
     await tap(tester, find.byTooltip('Назад'));
@@ -467,71 +464,6 @@ void main() {
     expect(find.text('Вчера'), findsOneWidget);
     expect(server.chats.first.unread, 0);
     expect(find.byType(AppCountBadge), findsNothing);
-  });
-
-  testWidgets('звонок: таймер, кнопки, в чате о нём ничего', (tester) async {
-    await server.signIn();
-    await start(tester);
-    await openMaster(tester, 'Жасур');
-    await tap(tester, find.text('Позвонить'));
-    expect(find.byType(CallScreen), findsOneWidget);
-    expect(find.text('00:00'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 42));
-    expect(find.text('00:42'), findsOneWidget);
-
-    await tap(tester, find.text('Микрофон'));
-    await tap(tester, find.text('Динамик'));
-    expect((calls.microphone, calls.speaker), (false, true));
-
-    await tap(tester, find.text('Завершить'));
-    expect(find.byType(CallScreen), findsNothing);
-    expect(calls.master, isNull);
-    final elapsed = calls.elapsed;
-    await tester.pump(const Duration(seconds: 10));
-    expect(calls.elapsed, elapsed);
-
-    // Звонок ненастоящий, поэтому и отметки нет.
-    await tap(tester, find.text('Написать'));
-    expect(find.textContaining('Звонок'), findsNothing);
-    expect(find.text('Сообщений пока нет'), findsOneWidget);
-  });
-
-  testWidgets('из звонка в чат и обратно, звонок один', (tester) async {
-    await startWithChats(tester);
-    await tap(tester, find.text('Алишер'));
-    await tester.enterText(find.byType(TextField), 'Перезвоню');
-    await tap(tester, find.byTooltip('Позвонить'));
-    await tap(tester, find.text('Чат'));
-    await tester.pump(const Duration(seconds: 5));
-    expect(find.textContaining('Звонок, 0:0'), findsOneWidget);
-    await tap(tester, find.byTooltip('Отправить'));
-
-    // Телефон в шапке возвращает к тому же звонку.
-    await tap(tester, find.byTooltip('Позвонить'));
-    expect(find.byType(CallScreen), findsOneWidget);
-    expect(calls.elapsed, greaterThanOrEqualTo(const Duration(seconds: 5)));
-
-    // Системное «Назад» тоже завершает звонок.
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(calls.master, isNull);
-    expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.text('Сантехник'), findsOneWidget);
-    // Отправленное из второго экрана чата не осталось в поле первого.
-    expect(input(tester), '');
-    expect(find.text('Перезвоню'), findsOneWidget);
-  });
-
-  testWidgets('звонок на боку стоит по центру', (tester) async {
-    await start(tester, size: const Size(852, 393));
-    await openMaster(tester, 'Жасур');
-    await tester.ensureVisible(find.text('Позвонить'));
-    await tester.pumpAndSettle();
-    await tap(tester, find.text('Позвонить'));
-    final top = tester.getRect(find.byType(AppAvatar)).top;
-    final bottom = tester.getRect(find.textContaining('00:0')).bottom;
-    expect(top, closeTo(393 - bottom, 2));
-    await tap(tester, find.text('Завершить'));
   });
 
   testWidgets('себе не звонят, не пишут и не шлют заявок', (tester) async {

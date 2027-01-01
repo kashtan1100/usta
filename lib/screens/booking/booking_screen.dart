@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/bookings.dart';
 import '../../data/catalog.dart';
+import '../../data/links.dart';
 import '../../l10n/booking_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
@@ -16,6 +17,7 @@ import '../../widgets/live_bookings.dart';
 import '../../widgets/master_avatar.dart';
 import '../../widgets/review_card.dart';
 import '../../widgets/work_row.dart';
+import '../call/call_screen.dart';
 import '../chat/chat_screen.dart';
 import '../dispute/dispute_screen.dart';
 import '../master/master_screen.dart';
@@ -128,6 +130,12 @@ class _BookingPageState extends State<_BookingPage> {
     await _change(BookingAction.cancel, bookings.cancel, cancelledMessage);
   }
 
+  Future<void> _dial(String phone) async {
+    final text = context.t('call.noDialer');
+    if (await openDialer(phone) || !mounted) return;
+    showAppMessage(context, text);
+  }
+
   void _finish() => _confirm(
     BookingAction.finish,
     title: 'booking.finishTitle',
@@ -156,6 +164,7 @@ class _BookingPageState extends State<_BookingPage> {
     final work = _booking.work;
     final code = _booking.arrivalCode;
     final review = _booking.review;
+    final phone = _booking.phone;
 
     return AppPage(
       title: t('booking.title'),
@@ -167,13 +176,38 @@ class _BookingPageState extends State<_BookingPage> {
         if (code != null) _code(code),
         if (_booking.can(BookingAction.arrive)) ArrivalForm(_booking),
         _person(master),
-        AppButton(
-          label: t('master.message'),
-          kind: AppButtonKind.secondary,
-          icon: AppIcons.chat,
-          onPressed: () =>
-              _open(ChatScreen(ChatPeer.booking(_booking), work: work)),
+        Row(
+          spacing: AppSpacing.md,
+          children: [
+            Expanded(
+              child: AppButton(
+                label: t('master.call'),
+                kind: AppButtonKind.secondary,
+                icon: AppIcons.phone,
+                onPressed: () => openCall(context, ChatPeer.booking(_booking)),
+              ),
+            ),
+            Expanded(
+              child: AppButton(
+                label: t('master.message'),
+                kind: AppButtonKind.secondary,
+                icon: AppIcons.chat,
+                onPressed: () =>
+                    _open(ChatScreen(ChatPeer.booking(_booking), work: work)),
+              ),
+            ),
+          ],
         ),
+        if (phone != null)
+          AppCard(
+            onTap: () => _dial(phone),
+            child: AppListRow(
+              leading: const AppIcon(AppIcons.phone),
+              title: t('call.byPhone'),
+              // На компьютере звонилки может не быть: номер видно и так.
+              subtitle: t.phone(phone),
+            ),
+          ),
         if (review != null) ReviewCard(review: review),
         if (!BookingPlace.isEmpty(_booking)) BookingPlace(_booking),
         AppCard(

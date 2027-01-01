@@ -1,88 +1,51 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../data/calls.dart';
-import '../../l10n/formats.dart';
+import '../../data/call_voice.dart';
+import '../../data/catalog.dart';
+import '../../l10n/call_labels.dart';
+import '../../l10n/chat_labels.dart';
 import '../../l10n/master_labels.dart';
 import '../../l10n/translations.dart';
+import '../../models/call.dart';
 import '../../models/chat.dart';
-import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
-import '../chat/chat_screen.dart';
+import '../login/phone_screen.dart';
 
-/// Экран идущего звонка. Не имя маршрута: оно попало бы в адрес браузера.
-Route<void>? _callRoute;
-
-/// Звонит мастеру. Если звонок уже идёт, возвращает к нему:
-/// из чата, открытого во время звонка, второй не начинается.
-void openCall(BuildContext context, Master master) {
+/// Звонит собеседнику, гостя сначала просит войти. Если звонок уже идёт,
+/// возвращает к нему. [inChat]: нажали в самой переписке с ним.
+Future<void> openCall(
+  BuildContext context,
+  ChatPeer peer, {
+  bool inChat = false,
+}) async {
   FocusManager.instance.primaryFocus?.unfocus();
-  final navigator = Navigator.of(context);
-  if (calls.master != null) {
-    navigator.popUntil((route) => route == _callRoute || route.isFirst);
-    return;
-  }
-  calls.start(master);
-  final route = MaterialPageRoute<void>(
-    builder: (_) => CallScreen(master: master),
-  );
-  _callRoute = route;
-  navigator.push(route);
+  if (!await requireSignIn(context)) return;
+  await calls.start(peer, inChat: inChat);
 }
 
-/// Экран звонка, открывать через [openCall]. Сам звонок ненастоящий,
-/// заглушка в `lib/data/calls.dart`.
-///
-/// Закрыли экран: звонок закончился. Из чата поверх него звонок продолжается.
-class CallScreen extends StatefulWidget {
-  const CallScreen({super.key, required this.master});
+/// Экран звонка: вызов, входящий, разговор и чем всё кончилось.
+/// Показывает его `CallHost` поверх остальных экранов.
+class CallScreen extends StatelessWidget {
+  const CallScreen({super.key, required this.onChat});
 
-  final Master master;
-
-  @override
-  State<CallScreen> createState() => _CallScreenState();
-}
-
-class _CallScreenState extends State<CallScreen> {
-  late final Timer _timer;
+  /// Открыть переписку, не заканчивая разговор.
+  final VoidCallback onChat;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => calls.tick());
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  void _openChat() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ChatScreen(ChatPeer.master(widget.master)),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    // На низком экране (телефон на боку) мастер слева, кнопки справа.
-    final isLow = MediaQuery.sizeOf(context).height < 480;
-
-    return PopScope(
-      // Срабатывает и от «Завершить», и от системного «Назад».
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) return;
-        _timer.cancel();
-        calls.end();
-      },
-      child: AnnotatedRegion(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([calls, catalog]),
+    builder: (context, _) {
+      final peer = calls.peer;
+      if (peer == null) return const SizedBox.shrink();
+      // На низком экране (телефон на боку) человек слева, кнопки справа.
+      final isLow = MediaQuery.sizeOf(context).height < 480;
+      return AnnotatedRegion(
         value: AppSystemBars.brand(context),
-        child: Scaffold(
-          backgroundColor: context.colors.brand,
-          body: SafeArea(
+        child: Material(
+          color: context.colors.brand,
+          child: SafeArea(
             left: false,
             right: false,
             child: LayoutBuilder(
@@ -96,11 +59,13 @@ class _CallScreenState extends State<CallScreen> {
                           ? Row(
                               spacing: AppSpacing.section,
                               children: [
-                                Expanded(child: _person(avatarSize: 96)),
-                                Expanded(child: _controls()),
+                                Expanded(
+                                  child: _person(context, peer, avatarSize: 96),
+                                ),
+                                Expanded(child: _controls(context)),
                               ],
                             )
-                          : _column(constraints.maxHeight),
+                          : _column(context, peer, constraints.maxHeight),
                     ),
                   ),
                 ),
@@ -108,11 +73,11 @@ class _CallScreenState extends State<CallScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
-  Widget _column(double height) => Padding(
+  Widget _column(BuildContext context, ChatPeer peer, double height) => Padding(
     padding: EdgeInsets.only(
       // Доли из макета: 132 сверху и 56 снизу на высоте 844.
       top: height * 0.11,
@@ -123,22 +88,34 @@ class _CallScreenState extends State<CallScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         spacing: AppSpacing.section,
-        children: [_person(avatarSize: 136), _controls()],
+        children: [_person(context, peer, avatarSize: 136), _controls(context)],
       ),
     ),
   );
 
-  Widget _person({required double avatarSize}) {
+  Widget _person(
+    BuildContext context,
+    ChatPeer peer, {
+    required double avatarSize,
+  }) {
     final t = context.t;
-    final trades = t.masterTrades(widget.master).join(', ');
+    final name = t.peerName(peer);
+    final master = peer.toMe ? null : catalog.byId(peer.id);
+    final who = peer.toMe
+        // Имени нет: «Клиент» уже стоит вместо него.
+        ? (peer.name.isEmpty ? '' : t('booking.client'))
+        : master == null
+        ? t('booking.master')
+        : t.masterTrades(master).join(', ');
+    final hint = t.callHint(calls);
     return Column(
       children: [
-        MasterAvatar(widget.master, size: avatarSize),
+        MasterAvatar.person(id: peer.id, name: name, size: avatarSize),
         const SizedBox(height: AppSpacing.xl),
         Semantics(
           header: true,
           child: Text(
-            widget.master.name,
+            name,
             textAlign: TextAlign.center,
             style: context.text.display.copyWith(
               color: context.colors.onBrand,
@@ -146,10 +123,10 @@ class _CallScreenState extends State<CallScreen> {
             ),
           ),
         ),
-        if (trades.isNotEmpty) ...[
+        if (who.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xxs),
           Text(
-            trades,
+            who,
             textAlign: TextAlign.center,
             style: context.text.input.copyWith(
               color: context.colors.onBrandSoft,
@@ -157,10 +134,12 @@ class _CallScreenState extends State<CallScreen> {
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
-        ListenableBuilder(
-          listenable: calls,
-          builder: (context, _) => Text(
-            t.clock(calls.elapsed, padded: true),
+        Semantics(
+          // Время каждую секунду вслух не читаем, остальное сразу.
+          liveRegion: calls.state != CallState.talking || calls.reconnecting,
+          child: Text(
+            t.callStatus(calls),
+            textAlign: TextAlign.center,
             style: context.text.section.copyWith(
               color: context.colors.onBrand,
               fontWeight: FontWeight.w600,
@@ -169,31 +148,81 @@ class _CallScreenState extends State<CallScreen> {
             ),
           ),
         ),
+        if (hint != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: context.text.body.copyWith(
+              color: context.colors.onBrandSoft,
+            ),
+          ),
+        ],
       ],
     );
   }
 
-  Widget _controls() {
+  Widget _controls(BuildContext context) {
     final t = context.t;
+    if (calls.isIncoming) {
+      return Row(
+        spacing: AppSpacing.md,
+        children: [
+          Expanded(
+            child: AppButton(
+              kind: AppButtonKind.danger,
+              label: t('call.decline'),
+              onPressed: calls.end,
+            ),
+          ),
+          Expanded(
+            child: AppButton(
+              kind: AppButtonKind.onBrand,
+              icon: AppIcons.phone,
+              label: t('call.accept'),
+              onPressed: calls.accept,
+            ),
+          ),
+        ],
+      );
+    }
+    if (calls.state == CallState.ended) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          AppButton(
+            kind: AppButtonKind.onBrand,
+            icon: AppIcons.chat,
+            label: t('master.message'),
+            onPressed: onChat,
+          ),
+          AppButton(
+            kind: AppButtonKind.onBrand,
+            label: t('call.close'),
+            onPressed: calls.dismiss,
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListenableBuilder(
-          listenable: calls,
-          builder: (context, _) => Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _CallButton(
-                  icon: calls.microphone
-                      ? AppIcons.microphone
-                      : AppIcons.microphoneOff,
-                  label: t('call.microphone'),
-                  on: calls.microphone,
-                  highlighted: !calls.microphone,
-                  onTap: calls.toggleMicrophone,
-                ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _CallButton(
+                icon: calls.microphone
+                    ? AppIcons.microphone
+                    : AppIcons.microphoneOff,
+                label: t('call.microphone'),
+                on: calls.microphone,
+                highlighted: !calls.microphone,
+                onTap: calls.toggleMicrophone,
               ),
+            ),
+            if (canChooseSpeaker)
               Expanded(
                 child: _CallButton(
                   icon: AppIcons.speaker,
@@ -203,21 +232,20 @@ class _CallScreenState extends State<CallScreen> {
                   onTap: calls.toggleSpeaker,
                 ),
               ),
-              Expanded(
-                child: _CallButton(
-                  icon: AppIcons.chat,
-                  label: t('call.chat'),
-                  onTap: _openChat,
-                ),
+            Expanded(
+              child: _CallButton(
+                icon: AppIcons.chat,
+                label: t('call.chat'),
+                onTap: onChat,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.section),
         AppButton(
           kind: AppButtonKind.danger,
           label: t('call.end'),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: calls.end,
         ),
       ],
     );

@@ -24,5 +24,14 @@ Future<bool> openRoute(LatLng point) async {
   }
 }
 
+/// Открывает звонилку с номером [digits], 9 цифр. Звонит сам человек.
+Future<bool> openDialer(String digits) async {
+  try {
+    return await openLink(Uri(scheme: 'tel', path: '+998$digits'));
+  } on Exception {
+    return false;
+  }
+}
+
 Uri _webRoute(String place) =>
     Uri.https('www.openstreetmap.org', '/directions', {'to': place});

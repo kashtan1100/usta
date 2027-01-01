@@ -31,7 +31,7 @@
 - Приложение в базу напрямую не ходит. Всё, от чего зависят деньги, время и рейтинг, проверяет сервер, а не экран.
 - Выполненный файл в `server/migrations` не менять, добавлять следующий номер.
 - Пароли и ключи только в `server/.env`. В код, git и переписку не писать.
-- Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`. Новый адрес добавлять и туда.
+- Тесты приложения работают без сервера: за него отвечает `test/fake_server.dart`, за звонки `test/fake_calls.dart`. Новый адрес добавлять и туда.
 - Какие кнопки показать у записи, говорит сервер (`server/lib/visits.dart`). Сроки и условия в экранах не повторять.
 
 ## Где что лежит
@@ -41,7 +41,7 @@
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
 - `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `reliability.dart`: отказы мастера, `earnings.dart`: заработок
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `travel_labels.dart`: проезд и оплата словами
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд и оплата словами
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах)
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -59,7 +59,7 @@
 `lib/data/`, остальное:
 
 - `location.dart`: где человек сейчас, `city.dart`: города для карты и выбранный, `links.dart`: ссылки и маршрут, `map_source.dart`: есть ли карта Яндекса, `appearance.dart`: выбранная тема, `language.dart`: выбранный язык, оба лежат на устройстве
-- `calls.dart`: заглушка звонка, в переписке о нём ничего не остаётся
+- `calls.dart`: звонок голосом, мой и ко мне. `call_socket.dart`: соединение с сервером, `call_voice.dart`: сам голос (WebRTC), `call_sounds.dart`: гудок и мелодия, `page_closing.dart`: окно браузера закрывают. Позвонить: `openCall(context, ChatPeer...)`
 - `test_data.dart`: тестовые мастера для тестов
 
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
@@ -68,6 +68,7 @@
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `travel_offer_form.dart`: назвать свою цену
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `city_button.dart`: кнопка «Город» поверх карты
+- `call_host.dart`: показывает звонок поверх любого экрана и полосу свёрнутого разговора
 - `comes_to_me.dart`: просит место с точкой для «Выезжает ко мне»
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, зона на ней `AppMapZone` и `AppZoneMap`, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
 - `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы, `language_chooser.dart`: выбор языка

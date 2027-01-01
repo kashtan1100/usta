@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/bookings.dart';
-import 'package:usta/data/calls.dart';
 import 'package:usta/data/schedule.dart';
 import 'package:usta/data/test_data.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
@@ -25,7 +24,6 @@ void main() {
 
   setUp(() async {
     server = await FakeServer.install();
-    calls.end();
   });
 
   Future<void> tap(WidgetTester tester, Finder finder) async {

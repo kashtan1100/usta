@@ -204,7 +204,11 @@
     "agreeToPayWork": "Şu summa yeçilişiga roziligingizni tasdiqlang",
     "workPaid": "Bu iş haqi allaqaçon tölangan",
     "workClosed": "Bu iş haqini tölaş muddati tugagan",
-    "reviewUnpaid": "Fikrni iş haqi tölangandan keyin qoldiriş mumkin"
+    "reviewUnpaid": "Fikrni iş haqi tölangandan keyin qoldiriş mumkin",
+    "callExists": "Siz boşqa oynada gaplaşyapsiz",
+    "callEnded": "Qönğiroq allaqaçon tugagan",
+    "callNotReady": "Server bilan aloqa yöq. Qayta urinib köring",
+    "tooManyCalls": "Ketma-ket juda köp qönğiroq. Xabar yozing yoki keyinroq qönğiroq qiling"
   },
   "newWork": {
     "title": "Yangi iş",
@@ -322,13 +326,40 @@
     "aboutMyWork": "Sizning işingiz haqida söraşyapti",
     "sending": "Yuborilmoqda",
     "failed": "Yuborilmadi",
-    "discard": "Öçiriş"
+    "discard": "Öçiriş",
+    "callMissed": "Ötkazib yuborilgan qönğiroq",
+    "callDeclined": "Qönğiroq rad etildi",
+    "callCancelled": "Qönğiroq bekor qilindi",
+    "callNoAnswer": "Boğlanib bölmadi",
+    "callFailed": "Qönğiroq ulanmadi"
   },
   "call": {
     "microphone": "Mikrofon",
     "speaker": "Dinamik",
     "chat": "Çat",
-    "end": "Tugatiş"
+    "end": "Tugatiş",
+    "accept": "Javob beriş",
+    "decline": "Rad etiş",
+    "calling": "Çaqiryapmiz",
+    "ringing": "Jiringlayapti",
+    "incoming": "Sizga qönğiroq",
+    "connecting": "Ulanmoqda",
+    "reconnecting": "Aloqa uzildi, tiklayapmiz",
+    "ended": "Qönğiroq tugadi",
+    "noAnswer": "Javob bermayapti",
+    "declined": "Hozir gaplaşa olmaydi",
+    "busy": "Band, boşqa bilan gaplaşyapti",
+    "offline": "Hozir ilovada emas",
+    "offlineHint": "Qönğiroq yozişmada qoladi. Xabar yozsangiz böladi",
+    "failed": "Ulanib bölmadi",
+    "failedHint": "Balki tarmoq qönğiroqlarni ötkazmayotgandir. Boşqa tarmoqda urinib köring",
+    "lost": "Aloqa uzildi",
+    "noMicrophone": "Mikrofonga ruxsat yöq",
+    "noMicrophoneHint": "Telefon yoki brauzer sozlamalarida mikrofonga ruxsat bering va qayta qönğiroq qiling",
+    "back": "Qönğiroqqa qaytiş",
+    "byPhone": "Telefon orqali qönğiroq",
+    "noDialer": "Telefon ilovasini oçib bölmadi. Raqamni özingiz tering",
+    "close": "Yopiş"
   },
   "order": {
     "title": "Ustaga buyurtma",

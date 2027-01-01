@@ -117,7 +117,12 @@ class Booking {
     this.bill,
     this.decline,
     this.silence,
+    this.phone,
   });
+
+  /// Телефон второй стороны, 9 цифр. Сервер отдаёт его, только пока запись
+  /// принята или идёт, и если номер есть в аккаунте.
+  final String? phone;
 
   final int id;
 

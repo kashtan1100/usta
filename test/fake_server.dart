@@ -5,6 +5,10 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/data/api.dart';
 import 'package:usta/data/bookings.dart' as app;
+import 'package:usta/data/call_socket.dart';
+import 'package:usta/data/call_sounds.dart';
+import 'package:usta/data/call_voice.dart';
+import 'package:usta/data/calls.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/city.dart';
 import 'package:usta/data/chats.dart' as app_chats;
@@ -17,6 +21,8 @@ import 'package:usta/models/master.dart';
 import 'package:usta/models/master_form.dart';
 import 'package:usta/models/schedule.dart';
 import 'package:usta/models/user_role.dart';
+
+import 'fake_calls.dart';
 
 /// Сервер в памяти: отвечает как настоящий, но без сети и базы.
 /// В каталоге мастера из `testMasters`.
@@ -44,6 +50,21 @@ class FakeServer {
 
   /// Переписки вошедшего человека, обе стороны.
   final chats = <FakeChat>[];
+
+  /// Идущий звонок, как его видит вошедший. null, если звонка нет.
+  Map<String, dynamic>? call;
+
+  /// Чем сразу кончается новый звонок: `busy`, `offline`. null: звонит.
+  String? callRefusal;
+
+  /// Разрешён ли микрофон.
+  bool hasMicrophone = true;
+
+  /// Голос последнего звонка, соединение и звуки.
+  FakeVoice? voice;
+  FakeCallSocket? callSocket;
+  final sounds = FakeSounds();
+  int _nextCall = 1;
 
   /// Сообщение дошло, а ответ потерялся.
   bool loseAnswer = false;
@@ -147,6 +168,17 @@ class FakeServer {
     final server = FakeServer();
     SharedPreferences.setMockInitialValues({'role': ?role?.name});
     api = Api(client: MockClient(server._answer), url: 'http://test');
+    openCallSocket = () =>
+        server.callSocket = FakeCallSocket((socket, message) {
+          // Первым приходит ключ входа.
+          if (message.containsKey('token')) {
+            socket.emit({'type': 'ready', 'call': server.call});
+          }
+        });
+    createCallVoice = () =>
+        server.voice = FakeVoice(hasMicrophone: server.hasMicrophone);
+    callSounds = server.sounds;
+    calls.reset();
     openLink = (url) async {
       server.opened.add(url);
       return true;
@@ -227,6 +259,7 @@ class FakeServer {
       'silence': toMe && status == 'pending'
           ? {'result': 'accepted', 'cost': 0, 'level': 'ok', 'pauseDays': null}
           : null,
+      'phone': isAccepted || status == 'working' ? '901112233' : null,
       ...body,
     };
     bookings.add(booking);
@@ -473,17 +506,48 @@ class FakeServer {
     String? photo,
     String? key,
     DateTime? at,
+    Map<String, dynamic>? call,
   }) {
     final message = {
       'id': _nextMessage++,
       'mine': mine,
       'text': text,
       'photo': photo,
+      'call': call,
       'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
       'key': key,
     };
     chat.messages.add(message);
     return message;
+  }
+
+  Map<String, dynamic> _newCall({
+    required bool toMe,
+    required int id,
+    required bool outgoing,
+  }) => call = {
+    'id': _nextCall++,
+    'state': 'ringing',
+    'status': null,
+    'lost': false,
+    'outgoing': outgoing,
+    'side': toMe ? 'master' : 'client',
+    'peerId': id,
+    'peerName': toMe ? 'Нигора' : testMasters[id].name,
+    'ice': <Object>[],
+  };
+
+  /// Вошедшему звонят: мастер [id] или, с [toMe], клиент.
+  void ring({bool toMe = false, int id = 3}) {
+    _newCall(toMe: toMe, id: id, outgoing: false);
+    callSocket!.emit({'type': 'call', 'call': call});
+  }
+
+  /// Со звонком что-то случилось. [status]: он закончился.
+  void changeCall(String state, {String? status, bool lost = false}) {
+    final changed = {...call!, 'state': state, 'status': status, 'lost': lost};
+    call = status == null ? changed : null;
+    callSocket!.emit({'type': 'call', 'call': changed});
   }
 
   /// Три переписки клиента: два непрочитанных у Алишера, рисунок у Бахтиёра
@@ -734,6 +798,26 @@ class FakeServer {
           'more': more,
           'unread': unread,
         };
+      case 'POST /calls':
+        _newCall(
+          toMe: body['peer'] == 'client',
+          id: body['id'] as int,
+          outgoing: true,
+        );
+        result = {...call!};
+        if (callRefusal case final status?) {
+          result = {...call!, 'state': 'ended', 'status': status};
+          call = null;
+        }
+      case final path when path.endsWith('/accept') && path.contains('/calls/'):
+        if (call == null) {
+          error = 'callEnded';
+          break;
+        }
+        result = call = {...call!, 'state': 'connecting'};
+      case final path when path.endsWith('/end') && path.contains('/calls/'):
+        call = null;
+        result = {'ok': true};
       case final path when path.contains(' /chats/'):
         final [_, _, peer, id, action] = request.url.path.split('/');
         final toMe = peer == 'client';

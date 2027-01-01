@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import '../models/call.dart';
 import '../models/account.dart';
 import '../models/bill.dart';
 import '../models/booking.dart';
@@ -255,6 +256,7 @@ Booking bookingFromJson(Json json) {
               pauseDays: silence['pauseDays'] as int?,
             ),
           ),
+    phone: json['phone'] as String?,
   );
 }
 
@@ -559,4 +561,35 @@ Message messageFromJson(Json json) => Message(
   fromMe: json['mine'] as bool,
   text: json['text'] as String,
   photo: json['photo'] as String?,
+  call: switch (json['call']) {
+    {'status': final String status, 'seconds': final int seconds} => CallRecord(
+      _callResult(status),
+      Duration(seconds: seconds),
+    ),
+    _ => null,
+  },
 );
+
+CallInfo callFromJson(Json json) {
+  final status = json['status'] as String?;
+  return CallInfo(
+    id: json['id'] as int,
+    peer: ChatPeer(
+      toMe: json['side'] == 'master',
+      id: json['peerId'] as int,
+      name: json['peerName'] as String,
+    ),
+    state: CallState.values.byName(json['state'] as String),
+    outgoing: json['outgoing'] as bool,
+    result: status == null
+        ? null
+        : json['lost'] == true && status == 'done'
+        ? CallResult.lost
+        : _callResult(status),
+    ice: [for (final item in json['ice'] as List) item as Json],
+  );
+}
+
+/// Незнакомый итог (сервер новее приложения) считаем неудачей.
+CallResult _callResult(String status) =>
+    CallResult.values.asNameMap()[status] ?? CallResult.failed;

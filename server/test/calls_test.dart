@@ -329,6 +329,16 @@ void main() {
     final ended = await caller.state('ended');
     expect((ended['status'], ended['lost']), ('done', true));
 
+    // Браузер не попрощался, но приложение успело предупредить.
+    final third = await open(master, 'three');
+    final second = await caller.call('master', masterId);
+    await third.state('ringing');
+    caller.events.clear();
+    await third.accept(second['id']);
+    await caller.state('connecting');
+    third.send({'type': 'leave'});
+    expect((await caller.state('ended'))['status'], 'failed');
+
     final again = await open(master, 'two');
     await caller.call('master', masterId);
     await again.state('ringing');

@@ -79,7 +79,9 @@ class MasterSummary extends StatelessWidget {
                 kind: AppButtonKind.secondary,
                 icon: AppIcons.phone,
                 label: t('master.call'),
-                onPressed: isOwn ? null : () => openCall(context, master),
+                onPressed: isOwn
+                    ? null
+                    : () => openCall(context, ChatPeer.master(master)),
               ),
             ),
             Expanded(

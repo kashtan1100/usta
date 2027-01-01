@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usta/app.dart';
 import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
+import 'package:usta/data/calls.dart';
 import 'package:usta/data/language.dart';
 import 'package:usta/l10n/booking_labels.dart';
 import 'package:usta/l10n/travel_labels.dart';
@@ -409,6 +410,23 @@ void main() {
               ..bookingHints(booking)
               ..travelNote(booking);
           }
+          // Звонок со всеми подписями: он стоит поверх остальных экранов.
+          for (final refusal in [null, 'offline', 'busy', 'failed']) {
+            server.callRefusal = refusal;
+            await calls.start(ChatPeer.master(master));
+            await tester.pumpAndSettle();
+            expect(find.byType(CallScreen), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'звонок $refusal');
+            calls
+              ..end()
+              ..dismiss();
+            await tester.pumpAndSettle();
+          }
+          server.ring();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'входящий');
+          calls.end();
+          await tester.pumpAndSettle();
           for (final screen in <Widget>[
             const LanguageScreen(),
             const RoleScreen(),
@@ -432,7 +450,6 @@ void main() {
             ReviewsScreen(master: master),
             ReviewScreen(master: master, booking: items.last),
             ChatScreen(ChatPeer.master(master)),
-            CallScreen(master: master),
             DisputeScreen(items[3]),
             for (final booking in items) BookingScreen(booking),
           ]) {

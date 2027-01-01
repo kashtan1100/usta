@@ -26,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Камера приложению не нужна. Эту строку требует библиотека звонков.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Чтобы мастер и клиент слышали друг друга во время звонка. Включаем только на время разговора.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Чтобы отметить на карте, где вы, и показать, какие мастера рядом. Узнаём место только по вашему нажатию.</string>
 	<key>UIApplicationSceneManifest</key>

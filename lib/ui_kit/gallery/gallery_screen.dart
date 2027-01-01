@@ -227,6 +227,17 @@ class _GalleryScreenState extends State<GalleryScreen> {
           kind: AppButtonKind.danger,
           onPressed: () {},
         ),
+        ColoredBox(
+          color: context.colors.brand,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: AppButton(
+              label: 'onBrand',
+              kind: AppButtonKind.onBrand,
+              onPressed: () {},
+            ),
+          ),
+        ),
         Row(
           spacing: AppSpacing.md,
           children: [

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../data/calls.dart';
 import '../../data/catalog.dart';
 import '../../data/chats.dart';
 import '../../data/session.dart';
@@ -308,35 +307,23 @@ class _Header extends StatelessWidget {
                     if (peer.toMe)
                       Text(t('booking.client'), style: context.text.small)
                     else if (master != null)
-                      ListenableBuilder(
-                        listenable: calls,
-                        builder: (context, _) => Text(
-                          // Чат открыли, не завершив звонок.
-                          calls.master?.id == master.id
-                              ? t('chat.callLog', {
-                                  'duration': t.clock(calls.elapsed),
-                                })
-                              : [
-                                  ...t.masterTrades(master),
-                                  if (master.online) t('chat.online'),
-                                ].join(', '),
-                          style: context.text.small,
-                        ),
+                      Text(
+                        [
+                          ...t.masterTrades(master),
+                          if (master.online) t('chat.online'),
+                        ].join(', '),
+                        style: context.text.small,
                       ),
                   ],
                 ),
               ),
-              // Клиенту мастер пока только пишет: звонок ненастоящий.
-              if (!peer.toMe)
-                AppIconButton(
-                  icon: AppIcons.phone,
-                  label: t('master.call'),
-                  kind: AppIconButtonKind.secondary,
-                  size: AppSizes.message,
-                  onPressed: master == null
-                      ? null
-                      : () => openCall(context, master),
-                ),
+              AppIconButton(
+                icon: AppIcons.phone,
+                label: t('master.call'),
+                kind: AppIconButtonKind.secondary,
+                size: AppSizes.message,
+                onPressed: () => openCall(context, peer, inChat: true),
+              ),
             ],
           ),
         ),

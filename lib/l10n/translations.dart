@@ -77,9 +77,12 @@ class _Delegate extends LocalizationsDelegate<Translations> {
   @override
   Future<Translations> load(Locale locale) async {
     if (locale.languageCode == 'uz') addUzbekDates();
-    final source = await rootBundle.loadString(
+    // Не `loadString`: файл больше 50 КБ он разбирает в отдельном потоке,
+    // и тесты с остановленным временем его не дождутся.
+    final file = await rootBundle.load(
       'design/locales/${locale.scriptCode == 'Cyrl' ? 'uz_Cyrl' : locale.languageCode}.json',
     );
+    final source = utf8.decode(Uint8List.sublistView(file));
     return Translations(locale, jsonDecode(source) as Map<String, dynamic>);
   }
 

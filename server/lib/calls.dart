@@ -61,6 +61,9 @@ class _Device {
   final String id;
   final WebSocketChannel channel;
 
+  /// Приложение предупредило, что закрывается.
+  bool isLeaving = false;
+
   void send(Row message) => channel.sink.add(jsonEncode(message));
 }
 
@@ -166,6 +169,9 @@ class Calls {
           silence.cancel();
           device = _Device(user, message.text('device', max: 64), channel);
           _join(device);
+        } else if (message['type'] == 'leave') {
+          device.isLeaving = true;
+          break;
         } else {
           await _receive(device, message);
         }
@@ -178,8 +184,11 @@ class Calls {
     } finally {
       silence.cancel();
       unawaited(channel.sink.close());
-      // 1001: окно закрыли или страницу обновили, ждать некого.
-      if (device != null) _leave(device, isClosed: channel.closeCode == 1001);
+      // 1001: окно закрыли или страницу обновили, ждать некого. Браузер
+      // говорит это не всегда, поэтому приложение предупреждает и само.
+      if (device != null) {
+        _leave(device, isClosed: device.isLeaving || channel.closeCode == 1001);
+      }
     }
   }
 

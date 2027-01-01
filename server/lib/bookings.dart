@@ -737,6 +737,11 @@ final _select =
       THEN b.arrival_code END AS "arrivalCode",
     b.master_id AS "masterId", m.full_name AS "masterName",
     b.client_id AS "clientId", c.name AS "clientName",
+    -- Номер второй стороны, только пока договорённость в силе.
+    CASE WHEN b.status IN ('accepted', 'working') THEN (
+      SELECT i.display FROM identities i WHERE i.provider = 'phone'
+        AND i.user_id = CASE WHEN s.side = 'client'
+          THEN b.master_id ELSE b.client_id END) END AS phone,
     (SELECT $workJson FROM works WHERE id = b.work_id) AS work,
     (SELECT kind FROM rating_events WHERE booking_id = b.id
       AND kind IN ('on_time', 'late')) AS arrival,

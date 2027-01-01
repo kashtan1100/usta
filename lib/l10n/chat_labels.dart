@@ -1,4 +1,5 @@
 import '../models/chat.dart';
+import 'call_labels.dart';
 import 'translations.dart';
 
 extension ChatLabels on Translations {
@@ -8,6 +9,7 @@ extension ChatLabels on Translations {
 
   /// Сообщение одной строкой, для списка переписок.
   String messageSummary(Message message) {
+    if (message.call != null) return callRecord(message);
     final text = message.photo == null ? message.text : this('common.photo');
     return message.state == MessageState.failed
         ? '${this('chat.failed')}: $text'

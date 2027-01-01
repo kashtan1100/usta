@@ -14,13 +14,17 @@ enum AppButtonKind {
   secondary,
 
   /// Опасное действие: удалить, завершить.
-  danger;
+  danger,
+
+  /// На цветном фоне `brand`: остальные на нём почти не видны.
+  onBrand;
 
   /// Фон и то, что на нём.
   (Color, Color) of(AppColors colors) => switch (this) {
     primary => (colors.primary, colors.onPrimary),
     secondary => (colors.primarySoft, colors.onPrimarySoft),
     danger => (colors.dangerFill, colors.onDanger),
+    onBrand => (colors.onBrand, colors.brandDark),
   };
 }
 
