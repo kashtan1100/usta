@@ -34,20 +34,15 @@ class BookingRowCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.xxs,
         children: [
-          CardTitle(
+          AppCardTitle(
             '№${row.id}',
             label: t.bookingState(row.status),
             tone: row.status.tone,
           ),
-          Text(
+          _TaskAndPeople(
             row.isOwn ? t('staff.ownBooking') : row.task,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.body,
-          ),
-          Text(
-            '${t.personName(row.client)} → ${t.personName(row.master)}',
-            style: context.text.caption,
+            client: row.client,
+            master: row.master,
           ),
           Text(t.staffTime(row.startsAt), style: context.text.caption),
           if (row.issues.isNotEmpty)
@@ -92,7 +87,7 @@ class DisputeRowCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.xxs,
         children: [
-          CardTitle(
+          AppCardTitle(
             '№${row.bookingId}',
             label: winner == null
                 ? row.amount == 0
@@ -103,15 +98,10 @@ class DisputeRowCard extends StatelessWidget {
                 ? AppStatusTone.waiting
                 : AppStatusTone.neutral,
           ),
-          Text(
+          _TaskAndPeople(
             row.isOwn ? t('staff.ownBooking') : row.task,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.body,
-          ),
-          Text(
-            '${t.personName(row.client)} → ${t.personName(row.master)}',
-            style: context.text.caption,
+            client: row.client,
+            master: row.master,
           ),
           if (row.reason.isNotEmpty)
             Text(
@@ -126,6 +116,36 @@ class DisputeRowCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// О чём заказ и кто с кем.
+class _TaskAndPeople extends StatelessWidget {
+  const _TaskAndPeople(this.task, {required this.client, required this.master});
+
+  final String task;
+  final PersonRef client;
+  final PersonRef master;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.xxs,
+      children: [
+        Text(
+          task,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.text.body,
+        ),
+        Text(
+          '${t.personName(client)} → ${t.personName(master)}',
+          style: context.text.caption,
+        ),
+      ],
     );
   }
 }
@@ -170,56 +190,6 @@ class PersonRowCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Заголовок карточки и метка справа. На узком месте метка уходит вниз.
-class CardTitle extends StatelessWidget {
-  const CardTitle(this.title, {super.key, this.label, this.tone});
-
-  final String title;
-  final String? label;
-  final AppStatusTone? tone;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: AppSpacing.sm,
-    runSpacing: AppSpacing.xxs,
-    children: [
-      Text(title, style: context.text.name),
-      if (label case final label?)
-        AppStatusLabel(label, tone: tone ?? AppStatusTone.neutral),
-    ],
-  );
-}
-
-/// Карточка с заголовком: общий вид частей заказа и человека.
-class StaffCard extends StatelessWidget {
-  const StaffCard({
-    super.key,
-    required this.title,
-    this.label,
-    this.tone,
-    required this.children,
-  });
-
-  final String title;
-  final String? label;
-  final AppStatusTone? tone;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.lg,
-      children: [
-        CardTitle(title, label: label, tone: tone),
-        ...children,
-      ],
-    ),
-  );
 }
 
 /// Подпись и под ней значение: «Причина» и сам текст.

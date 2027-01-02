@@ -8,7 +8,7 @@ import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 
 /// Чип выбора: фильтр, день, профессия.
-/// Несколько чипов класть в [AppChipRow] или в `Wrap`.
+/// Выбор из списка: [AppChoiceChips]. Чипы вразнобой: [AppChipRow] или `Wrap`.
 class AppChip extends StatelessWidget {
   const AppChip({
     super.key,
@@ -115,6 +115,42 @@ class AppFilterChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Выбор из списка чипами. Не поместились: переходят на новую строку.
+/// Один или несколько сразу, решает [isSelected].
+class AppChoiceChips<T> extends StatelessWidget {
+  const AppChoiceChips({
+    super.key,
+    required this.values,
+    required this.labelOf,
+    required this.isSelected,
+    required this.onTap,
+    this.muted = false,
+  });
+
+  final Iterable<T> values;
+  final String Function(T value) labelOf;
+  final bool Function(T value) isSelected;
+  final ValueChanged<T> onTap;
+
+  /// Цвет фона экрана вместо белого: на белой карточке.
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    children: [
+      for (final value in values)
+        AppChip(
+          label: labelOf(value),
+          selected: isSelected(value),
+          onTap: () => onTap(value),
+          muted: muted,
+        ),
+    ],
+  );
 }
 
 /// Чипы в одну строку. Если не помещаются, строка прокручивается.

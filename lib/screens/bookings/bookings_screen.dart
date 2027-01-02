@@ -11,10 +11,11 @@ import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/booking_card.dart';
 import '../../widgets/live_data.dart';
+import '../../widgets/not_loaded.dart';
 import '../../widgets/reliability_card.dart';
+import '../../widgets/sign_in_prompt.dart';
 import '../booking/booking_screen.dart';
 import '../history/history_screen.dart';
-import '../login/phone_screen.dart';
 import '../move/moves_screen.dart';
 import 'journal_calendar.dart';
 
@@ -58,44 +59,31 @@ class _BookingsScreenState extends State<BookingsScreen> {
       final t = context.t;
       final isMaster = session.ownMaster != null;
       final toMe = isMaster && (_toMe ?? session.role == UserRole.master);
-      return SingleChildScrollView(
-        padding: EdgeInsets.only(
-          top: MediaQuery.paddingOf(context).top + AppSpacing.page,
-          bottom: 24,
-        ),
-        child: AppContent(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.xl,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(t('nav.bookings'), style: context.text.display),
-              ),
-              if (isMaster)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AppWidth.form),
-                    child: AppSegmented(
-                      labels: [
-                        [t('booking.toMe'), ..._count(toMe: true)].join(', '),
-                        [t('booking.mine'), ..._count(toMe: false)].join(', '),
-                      ],
-                      selected: toMe ? 0 : 1,
-                      onChanged: (index) => setState(() => _toMe = index == 0),
-                    ),
-                  ),
+      return AppTabPage(
+        title: t('nav.bookings'),
+        children: [
+          if (isMaster)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.form),
+                child: AppSegmented(
+                  labels: [
+                    [t('booking.toMe'), ..._count(toMe: true)].join(', '),
+                    [t('booking.mine'), ..._count(toMe: false)].join(', '),
+                  ],
+                  selected: toMe ? 0 : 1,
+                  onChanged: (index) => setState(() => _toMe = index == 0),
                 ),
-              // Пока всё хорошо, место не занимаем: уровень есть в кабинете.
-              if (toMe &&
-                  (reliability.value?.level ?? ReliabilityLevel.ok) !=
-                      ReliabilityLevel.ok)
-                const ReliabilityCard(),
-              ..._content(toMe: toMe),
-            ],
-          ),
-        ),
+              ),
+            ),
+          // Пока всё хорошо, место не занимаем: уровень есть в кабинете.
+          if (toMe &&
+              (reliability.value?.level ?? ReliabilityLevel.ok) !=
+                  ReliabilityLevel.ok)
+            const ReliabilityCard(),
+          ..._content(toMe: toMe),
+        ],
       );
     },
   );
@@ -108,7 +96,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
   List<Widget> _content({required bool toMe}) {
     if (!session.isSignedIn) return [_guest()];
     final list = bookings.list;
-    if (list == null) return [_notLoaded()];
+    if (list == null) {
+      return [NotLoaded(error: bookings.error, onRetry: bookings.load)];
+    }
 
     final own = list.where((booking) => booking.toMe == toMe).toList();
     if (own.isEmpty) {
@@ -165,27 +155,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Widget _guest() {
     final t = context.t;
-    return AppEmpty(
+    return SignInPrompt(
       icon: AppIcons.calendar,
       title: t('booking.guest'),
       hint: t('booking.guestHint'),
-      action: AppButton(
-        label: t('login.submit'),
-        onPressed: () => requireSignIn(context),
-      ),
-    );
-  }
-
-  /// Записей ещё не видели: ждём ответа или связи нет.
-  Widget _notLoaded() {
-    final t = context.t;
-    final error = bookings.error;
-    if (error == null) return AppLoading(label: t('common.loading'));
-    return AppEmpty(
-      icon: AppIcons.offline,
-      title: t.error(error),
-      hint: t('error.retryHint'),
-      action: AppButton(label: t('common.retry'), onPressed: bookings.load),
     );
   }
 

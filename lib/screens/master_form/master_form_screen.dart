@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
 import '../../data/session.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/avatar_field.dart';
 import '../../widgets/point_field.dart';
+import '../../widgets/saving_state.dart';
 import '../../widgets/trade_chips.dart';
 import '../new_work/new_work_screen.dart';
 import '../profile/profile_screen.dart';
@@ -24,13 +23,11 @@ class MasterFormScreen extends StatefulWidget {
   State<MasterFormScreen> createState() => _MasterFormScreenState();
 }
 
-class _MasterFormScreenState extends State<MasterFormScreen> {
+class _MasterFormScreenState extends State<MasterFormScreen> with SavingState {
   MasterForm get _form => session.masterForm;
 
   late final _name = TextEditingController(text: _form.fullName);
   late final _districts = TextEditingController(text: _form.districts);
-
-  bool _saving = false;
 
   @override
   void dispose() {
@@ -42,18 +39,8 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
   void _set(MasterForm form) => setState(() => session.masterForm = form);
 
   Future<void> _next() async {
-    if (_saving) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _saving = true);
-    try {
-      await session.saveMasterForm(_form);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showAppMessage(context, context.t.error(error));
-      return;
-    }
-    if (!mounted) return;
+    final isSaved = await save(() => session.saveMasterForm(_form));
+    if (!isSaved || !mounted) return;
     // Под новой работой лежит зона, под ней кабинет: к следующему ведут
     // и «Назад», и «Выложить», и «Пропустить».
     Navigator.of(context)
@@ -76,7 +63,7 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
       title: t('masterForm.title'),
       bottom: AppButton(
         label: t('masterForm.next'),
-        loading: _saving,
+        loading: saving,
         // Пока заполнено не всё, кнопка неактивна.
         onPressed: _form.isComplete ? _next : null,
       ),
@@ -88,18 +75,7 @@ class _MasterFormScreenState extends State<MasterFormScreen> {
         ),
         AppSection(
           title: t('masterForm.experience'),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final experience in Experience.values)
-                AppChip(
-                  label: experience.range ?? t(experience.labelKey!),
-                  selected: _form.experience == experience,
-                  onTap: () => _set(_form.copyWith(experience: experience)),
-                ),
-            ],
-          ),
+          child: ExperienceChips(form: _form, onChanged: _set),
         ),
         if (session.isSignedIn)
           AvatarField(name: _form.fullName, forMaster: true),

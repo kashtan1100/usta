@@ -75,12 +75,12 @@
 - Открывается из профиля строкой `StaffEntryCard`, она видна, только если в `/me` есть `staff`. Права проверяет сервер, кнопки у заказа приходят в `actions`. Пределы модератора и роли в экранах не повторять
 - `staff_gate.dart`: каждый экран панели стоит внутри `StaffGate`: роль сняли, панель закрывается с объяснением
 - `staff_layout.dart`: на широком экране список слева и карточка справа. `staff_rows.dart`: строки списков и журнал
-- `reason_form.dart`: любое изменение с причиной и подтверждением, только через `showReasonForm`
+- `reason_form.dart`: любое изменение с причиной и подтверждением, только через `showAppFormSheet`. `staff_search.dart`: поиск, который ждёт, пока допишут
 - `money_forms.dart`: возврат, споры и отмена. Ключ возврата один на попытку, при повторе тот же. `refundChanged`: показать новую сумму, самим не отправлять
 - Телефон, адрес и чужую переписку не запрашивать заранее: только по кнопке и с причиной
 - В тестах: `test/fake_staff.dart` отвечает за сервер, `test/staff_states.dart`: готовые состояния, `test/staff_test.dart`: деньги, права и повтор
 
-`lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода.
+`lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода. `open_booking.dart`: открыть запись, зная только номер, `openBookingById`.
 
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
@@ -88,8 +88,12 @@
 - `conversation_view.dart`: переписка целиком, для чата и поддержки, `message_bubble.dart`: одно сообщение
 - `support_card.dart`: вход в поддержку с числом ответов `SupportCard` и «Написать в поддержку» о записи или теме `AskSupportCard`
 - `device_photo.dart`: снять или выбрать настоящее фото: `chooseDevicePhoto(context)`
+- `not_loaded.dart`: «загружаем» или «нет связи, повторить», пока показать нечего. Брать везде, где ждут сервер
+- `saving_state.dart`: отправка формы экраном: ожидание, ошибка, защита от второго нажатия. `if (await save(() => ...))`
+- `sign_in_prompt.dart`: раздел, которому нужен вход
+- `last_message_mark.dart`: когда писали и сколько не прочитано, для списков переписок
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
-- `booking_form.dart`: форма о записи в панели снизу: отправка, ошибка, закрытие. Новую такую форму делать через неё
+- `booking_form.dart`: форма о записи в панели снизу: отправка, ошибка, закрытие. Новую такую форму делать через неё, открывать через `showAppFormSheet`
 - `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
@@ -103,7 +107,7 @@
 - `point_field.dart`: точка на карте в форме. Сама карта `AppMap` в ките, зона на ней `AppMapZone` и `AppZoneMap`, её источник только в `lib/ui_kit/foundation/app_map_tiles.dart`
 - `login_methods.dart`: способы входа, `account_actions.dart`: смена роли и выход, `theme_chooser.dart`: выбор темы, `language_chooser.dart`: выбор языка
 - `welcome_page.dart`: первые вопросы приложения, язык и роль
-- `photo_cover.dart`: кнопки поверх фото вверху страницы, `photo_tiles.dart`: фото в формах, `photo_picker.dart`: заглушка выбора фото
+- `photo_cover.dart`: кнопки поверх фото вверху страницы, `photo_tiles.dart`: фото в формах, сетка `PhotoGrid` и крестик `RemovePhotoButton`, `photo_picker.dart`: заглушка выбора фото
 
 ## После работы
 

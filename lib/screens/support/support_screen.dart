@@ -5,12 +5,13 @@ import '../../data/session.dart';
 import '../../data/support.dart';
 import '../../l10n/chat_labels.dart';
 import '../../l10n/error_labels.dart';
-import '../../l10n/formats.dart';
 import '../../l10n/support_labels.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/last_message_mark.dart';
 import '../../widgets/live_data.dart';
-import '../login/phone_screen.dart';
+import '../../widgets/not_loaded.dart';
+import '../../widgets/sign_in_prompt.dart';
 import 'new_ticket_screen.dart';
 import 'ticket_screen.dart';
 
@@ -66,20 +67,7 @@ class SupportScreen extends StatelessWidget {
           ),
         ];
       }
-      return [
-        if (error == null)
-          AppLoading(label: t('common.loading'))
-        else
-          AppEmpty(
-            icon: AppIcons.offline,
-            title: t.error(error),
-            hint: t('error.retryHint'),
-            action: AppButton(
-              label: t('common.retry'),
-              onPressed: support.load,
-            ),
-          ),
-      ];
+      return [NotLoaded(error: error, onRetry: support.load)];
     }
     return [
       // Показываем прежние, но честно говорим, что они не свежие.
@@ -121,22 +109,7 @@ class TicketCard extends StatelessWidget {
             title: t(info.topic.labelKey),
             subtitle: t.messageSummary(last),
             subtitleMaxLines: 1,
-            trailing: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: AppSpacing.xxs,
-              children: [
-                Text(
-                  t.shortDate(last.time, now: DateTime.now()),
-                  style: context.text.small,
-                ),
-                if (ticket.unread > 0)
-                  Semantics(
-                    label: t('chats.unread', {'count': ticket.unread}),
-                    excludeSemantics: true,
-                    child: AppCountBadge(ticket.unread),
-                  ),
-              ],
-            ),
+            trailing: LastMessageMark(time: last.time, unread: ticket.unread),
           ),
           if (booking != null)
             Text(
@@ -160,13 +133,9 @@ class SupportGuest extends StatelessWidget {
   const SupportGuest({super.key});
 
   @override
-  Widget build(BuildContext context) => AppEmpty(
+  Widget build(BuildContext context) => SignInPrompt(
     icon: AppIcons.support,
     title: context.t('chats.guest'),
     hint: context.t('support.guestHint'),
-    action: AppButton(
-      label: context.t('login.submit'),
-      onPressed: () => requireSignIn(context),
-    ),
   );
 }

@@ -7,13 +7,14 @@ import '../../data/city.dart';
 import '../../data/links.dart';
 import '../../data/session.dart';
 import '../../data/zones.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../l10n/zone_labels.dart';
 import '../../models/travel_zone.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/city_button.dart';
+import '../../widgets/not_loaded.dart';
+import '../../widgets/saving_state.dart';
 import '../place/point_screen.dart';
 import 'km_steps.dart';
 import 'zone_legend.dart';
@@ -33,7 +34,7 @@ class ZoneScreen extends StatefulWidget {
   State<ZoneScreen> createState() => _ZoneScreenState();
 }
 
-class _ZoneScreenState extends State<ZoneScreen> {
+class _ZoneScreenState extends State<ZoneScreen> with SavingState {
   /// Размер нового круга.
   static const _newKm = 5.0;
 
@@ -56,7 +57,6 @@ class _ZoneScreenState extends State<ZoneScreen> {
   /// Пояс до «Только мой район»: выключат, и он вернётся.
   double _nearBefore = 0;
   ApiException? _error;
-  bool _saving = false;
 
   /// Сам перевёл карту в другой город: первый круг нужен там.
   bool _isCityPicked = false;
@@ -96,22 +96,10 @@ class _ZoneScreenState extends State<ZoneScreen> {
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
-    String message;
-    var isDone = false;
-    try {
-      final saved = await saveZone(_zone);
-      if (!mounted) return;
-      _accept(saved);
-      isDone = true;
-      message = context.t('profile.saved');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      message = context.t.error(error);
-    }
-    setState(() => _saving = false);
-    showAppMessage(context, message);
-    if (isDone && widget.isOffer) Navigator.of(context).pop();
+    final isSaved = await save(() async => _accept(await saveZone(_zone)));
+    if (!isSaved || !mounted) return;
+    showAppMessage(context, context.t('profile.saved'));
+    if (widget.isOffer) Navigator.of(context).pop();
   }
 
   /// Уходят с несохранённым: спросить.
@@ -129,7 +117,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
 
   /// Пока сохраняем, правки не принимаем: ответ сервера их бы затёр.
   void _set(TravelZone zone, {int? selected}) {
-    if (_saving) return;
+    if (saving) return;
     setState(() {
       _zone = _clean(zone);
       _selected = selected ?? _selected;
@@ -161,7 +149,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
   );
 
   void _setStrict(bool isStrict) {
-    if (_saving) return;
+    if (saving) return;
     if (isStrict) _nearBefore = _zone.nearKm;
     _set(
       _zone.copyWith(isStrict: isStrict, nearKm: isStrict ? 0 : _nearBefore),
@@ -186,7 +174,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
   /// выбрал на карте. Остальные посередине карты
   /// или, если там уже занято, рядом с выбранным.
   void _add([LatLng? point]) {
-    if (_saving || _zone.circles.length >= _limits.circles) return;
+    if (saving || _zone.circles.length >= _limits.circles) return;
     final km = _newKm.clamp(_limits.minKm, _limits.maxKm);
     final center =
         point ??
@@ -260,21 +248,10 @@ class _ZoneScreenState extends State<ZoneScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final error = _error;
     if (_saved == null) {
       return AppPage(
         title: t('zone.title'),
-        children: [
-          if (error == null)
-            AppLoading(label: t('common.loading'))
-          else
-            AppEmpty(
-              icon: AppIcons.offline,
-              title: t.error(error),
-              hint: t('error.retryHint'),
-              action: AppButton(label: t('common.retry'), onPressed: _load),
-            ),
-        ],
+        children: [NotLoaded(error: _error, onRetry: _load)],
       );
     }
 
@@ -288,7 +265,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
         child: Scaffold(
           body: Column(
             children: [
-              _header(),
+              AppPageHeader(t('zone.title'), maxWidth: double.infinity),
               Expanded(child: LayoutBuilder(builder: _body)),
             ],
           ),
@@ -296,28 +273,6 @@ class _ZoneScreenState extends State<ZoneScreen> {
       ),
     );
   }
-
-  Widget _header() => Padding(
-    padding: EdgeInsets.only(
-      top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-      bottom: AppSpacing.lg,
-    ),
-    child: AppContent(
-      maxWidth: double.infinity,
-      child: Row(
-        spacing: AppSpacing.lg,
-        children: [
-          const AppBackButton(),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(context.t('zone.title'), style: context.text.title),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   /// На телефоне карта сверху, остальное под ней. На компьютере и на боку
   /// карта слева: по высоте вдвоём им тесно.
@@ -414,7 +369,7 @@ class _ZoneScreenState extends State<ZoneScreen> {
         ? AppButton(label: t('zone.mark'), onPressed: _add)
         : AppButton(
             label: t('common.save'),
-            loading: _saving,
+            loading: saving,
             onPressed: _isDirty ? _save : null,
           );
     if (!widget.isOffer) return SizedBox(width: double.infinity, child: main);

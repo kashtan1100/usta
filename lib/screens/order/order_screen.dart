@@ -27,6 +27,7 @@ import '../../widgets/slots_view.dart';
 import '../../widgets/spare_times.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
+import '../booking/open_booking.dart';
 import '../login/phone_screen.dart';
 import '../move/spare_times_screen.dart';
 import '../place/place_screen.dart';
@@ -293,14 +294,8 @@ class _OrderScreenState extends State<OrderScreen> {
       isDanger: false,
     );
     if (!agreed || !mounted) return;
-    try {
-      final booking = await bookings.find(bookingId);
-      if (!mounted) return;
-      await openScreen(context, BookingScreen(booking));
-      if (mounted) unawaited(_loader.load());
-    } on ApiException catch (error) {
-      if (mounted) showAppMessage(context, t.error(error));
-    }
+    final isBack = await openBookingById(context, bookingId);
+    if (isBack && mounted) unawaited(_loader.load());
   }
 
   @override

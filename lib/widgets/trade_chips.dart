@@ -40,3 +40,23 @@ class TradeChips extends StatelessWidget {
     );
   }
 }
+
+/// Сколько лет опыта, одно из готовых.
+class ExperienceChips extends StatelessWidget {
+  const ExperienceChips({
+    super.key,
+    required this.form,
+    required this.onChanged,
+  });
+
+  final MasterForm form;
+  final ValueChanged<MasterForm> onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppChoiceChips(
+    values: Experience.values,
+    labelOf: (value) => value.range ?? context.t(value.labelKey!),
+    isSelected: (value) => value == form.experience,
+    onTap: (value) => onChanged(form.copyWith(experience: value)),
+  );
+}

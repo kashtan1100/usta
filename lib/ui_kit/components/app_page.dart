@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import '../foundation/app_layout.dart';
 import '../foundation/app_sizes.dart';
 import '../foundation/app_system_bars.dart';
-import '../foundation/app_theme.dart';
 import 'app_bottom_bar.dart';
 import 'app_content.dart';
-import 'app_icon_button.dart';
+import 'app_page_header.dart';
 
 /// Готовый каркас экрана: «Назад», заголовок, прокрутка, кнопка внизу.
 /// С него начинать фильтры, анкету, заявку, отзыв и похожие экраны.
@@ -41,27 +40,7 @@ class AppPage extends StatelessWidget {
       child: Scaffold(
         body: Column(
           children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-                bottom: AppSpacing.lg,
-              ),
-              child: AppContent(
-                maxWidth: maxWidth,
-                child: Row(
-                  spacing: AppSpacing.lg,
-                  children: [
-                    if (Navigator.of(context).canPop()) const AppBackButton(),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(title, style: context.text.title),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            AppPageHeader(title, maxWidth: maxWidth),
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:

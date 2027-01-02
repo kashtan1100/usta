@@ -33,76 +33,59 @@ class EstimateCard extends StatelessWidget {
               .lastOrNull
         : null;
     final (fee, payout) = (estimate.fee, estimate.payout);
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.lg,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
+    return AppTitledCard(
+      title: [
+        t(estimate.isMain ? 'estimate.title' : 'estimate.extra'),
+        if (isOpen && estimate.version > 1)
+          t('estimate.version', {'number': estimate.version}),
+      ].join('. '),
+      label: t.estimateStatus(estimate),
+      tone: isOpen
+          ? AppStatusTone.waiting
+          : isApproved
+          ? AppStatusTone.good
+          : AppStatusTone.neutral,
+      children: [
+        if (isOpen) ..._state(context),
+        if (estimate.works.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.xxs,
             children: [
-              Text(
-                [
-                  t(estimate.isMain ? 'estimate.title' : 'estimate.extra'),
-                  if (isOpen && estimate.version > 1)
-                    t('estimate.version', {'number': estimate.version}),
-                ].join('. '),
-                style: context.text.name,
-              ),
-              AppStatusLabel(
-                t.estimateStatus(estimate),
-                tone: isOpen
-                    ? AppStatusTone.waiting
-                    : isApproved
-                    ? AppStatusTone.good
-                    : AppStatusTone.neutral,
-              ),
+              for (final (index, work) in estimate.works.indexed)
+                Text('${index + 1}. $work', style: context.text.body),
             ],
           ),
-          if (isOpen) ..._state(context),
-          if (estimate.works.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.xxs,
-              children: [
-                for (final (index, work) in estimate.works.indexed)
-                  Text('${index + 1}. $work', style: context.text.body),
-              ],
-            ),
-          if (estimate.note.isNotEmpty)
-            Text(estimate.note, style: context.text.caption),
-          if (estimate.times.isNotEmpty && (isOpen || isApproved))
-            EstimateTimes([
-              for (final time in estimate.times) (time.starts, time.ends),
-            ]),
+        if (estimate.note.isNotEmpty)
+          Text(estimate.note, style: context.text.caption),
+        if (estimate.times.isNotEmpty && (isOpen || isApproved))
+          EstimateTimes([
+            for (final time in estimate.times) (time.starts, time.ends),
+          ]),
+        AppAmountRow(
+          label: t('money.labor'),
+          hint: t.workHint(estimate.minutes, estimate.hourPrice),
+          value: t.sum(estimate.labor),
+        ),
+        if (estimate.materials > 0)
           AppAmountRow(
-            label: t('money.labor'),
-            hint: t.workHint(estimate.minutes, estimate.hourPrice),
-            value: t.sum(estimate.labor),
+            label: t('money.materials'),
+            hint: toMe ? t('money.noFee') : null,
+            value: t.sum(estimate.materials),
           ),
-          if (estimate.materials > 0)
-            AppAmountRow(
-              label: t('money.materials'),
-              hint: toMe ? t('money.noFee') : null,
-              value: t.sum(estimate.materials),
-            ),
-          AppAmountRow(
-            label: t('money.total'),
-            hint: previous == null
-                ? null
-                : t('estimate.previous', {'price': t.sum(previous.total)}),
-            value: t.sum(estimate.total),
-            isTotal: true,
-          ),
-          if (isOpen && fee != null && payout != null) ...[
-            AppAmountRow(label: t('money.fee'), value: '−${t.sum(fee)}'),
-            AppAmountRow(label: t('money.payout'), value: t.sum(payout)),
-          ],
+        AppAmountRow(
+          label: t('money.total'),
+          hint: previous == null
+              ? null
+              : t('estimate.previous', {'price': t.sum(previous.total)}),
+          value: t.sum(estimate.total),
+          isTotal: true,
+        ),
+        if (isOpen && fee != null && payout != null) ...[
+          AppAmountRow(label: t('money.fee'), value: '−${t.sum(fee)}'),
+          AppAmountRow(label: t('money.payout'), value: t.sum(payout)),
         ],
-      ),
+      ],
     );
   }
 

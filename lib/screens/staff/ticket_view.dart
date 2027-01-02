@@ -18,7 +18,6 @@ import 'booking_view.dart';
 import 'person_view.dart';
 import 'staff_gate.dart';
 import 'staff_layout.dart';
-import 'staff_rows.dart';
 
 /// Обращение отдельным экраном. Шапка у переписки своя.
 class StaffTicketScreen extends StatelessWidget {
@@ -300,7 +299,7 @@ class _TicketState extends State<_Ticket> {
               },
             ),
           if (details != null && details.others.isNotEmpty)
-            StaffCard(
+            AppTitledCard(
               title: t('staff.ticket.others'),
               children: [
                 for (final other in details.others)
@@ -318,7 +317,7 @@ class _TicketState extends State<_Ticket> {
               ],
             ),
           if (details != null)
-            StaffCard(
+            AppTitledCard(
               title: t('staff.history'),
               children: [
                 Text(

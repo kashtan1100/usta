@@ -1,16 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/api.dart';
 import '../data/photos.dart';
 import '../data/session.dart';
-import '../l10n/error_labels.dart';
 import '../l10n/translations.dart';
 import '../models/avatar.dart';
 import '../screens/photo/crop_screen.dart';
 import '../ui_kit/ui_kit.dart';
 import 'device_photo.dart';
 import 'master_avatar.dart';
+import 'saving_state.dart';
 
 /// Аватар вошедшего человека: поставить, сменить, убрать. Сохраняется сразу,
 /// кнопка «Сохранить» на экране к нему не относится. Без входа не показывать.
@@ -30,9 +29,7 @@ class AvatarField extends StatefulWidget {
 /// Что человек выбрал в панели.
 enum _Choice { remove }
 
-class _AvatarFieldState extends State<AvatarField> {
-  bool _saving = false;
-
+class _AvatarFieldState extends State<AvatarField> with SavingState {
   @override
   void initState() {
     super.initState();
@@ -46,7 +43,7 @@ class _AvatarFieldState extends State<AvatarField> {
   }
 
   Future<void> _choose() async {
-    if (_saving) return;
+    if (saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final choice = await showAppSheet<Object>(
       context,
@@ -66,7 +63,7 @@ class _AvatarFieldState extends State<AvatarField> {
   }
 
   Future<void> _crop(Uint8List bytes) async {
-    setState(() => _saving = true);
+    setState(() => saving = true);
     try {
       final photo = await decodePhoto(bytes);
       if (!mounted) return photo.dispose();
@@ -80,23 +77,13 @@ class _AvatarFieldState extends State<AvatarField> {
     } on PhotoException catch (error) {
       if (mounted) explainPhotoProblem(context, error.problem);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => saving = false);
     }
   }
 
   Future<void> _send(Future<void> Function() send, String done) async {
-    setState(() => _saving = true);
-    String message;
-    try {
-      await send();
-      if (!mounted) return;
-      message = context.t(done);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      message = context.t.error(error);
-    }
-    setState(() => _saving = false);
-    showAppMessage(context, message);
+    final isSaved = await save(send);
+    if (isSaved && mounted) showAppMessage(context, context.t(done));
   }
 
   @override
@@ -116,7 +103,7 @@ class _AvatarFieldState extends State<AvatarField> {
       return Semantics(
         button: true,
         child: AppCard(
-          onTap: _saving ? null : _choose,
+          onTap: saving ? null : _choose,
           child: AppListRow(
             leading: MasterAvatar.person(
               id: account.id,

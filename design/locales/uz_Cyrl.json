@@ -26,7 +26,6 @@
     "days": "{count, plural, other {# кун}}",
     "hours": "{count, plural, other {# соат}}",
     "minutes": "{count, plural, other {# дақиқа}}",
-    "seconds": "{count, plural, other {# сония}}",
     "prevMonth": "Олдинги ой",
     "nextMonth": "Кейинги ой",
     "prevPhoto": "Олдинги расм",
@@ -673,7 +672,6 @@
     "removeText": "Шу манзилли буюртмалар ўзгармайди"
   },
   "map": {
-    "title": "Бу қаерда?",
     "move": "Белги керакли жойни кўрсатиши учун харитани суринг",
     "pick": "Шу нуқтани танлаш",
     "locate": "Жойимни аниқлаш",

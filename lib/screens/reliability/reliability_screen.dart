@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
-import '../../data/bookings.dart';
 import '../../data/money.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/reliability_labels.dart';
 import '../../l10n/translations.dart';
@@ -11,7 +8,8 @@ import '../../models/reliability.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/live_data.dart';
-import '../booking/booking_screen.dart';
+import '../../widgets/not_loaded.dart';
+import '../booking/open_booking.dart';
 import '../schedule/schedule_screen.dart';
 import '../zone/zone_screen.dart';
 
@@ -26,22 +24,10 @@ class ReliabilityScreen extends StatefulWidget {
 }
 
 class _ReliabilityScreenState extends State<ReliabilityScreen> {
-  bool _opening = false;
-
   void _push(Widget screen) => openScreen(context, screen);
 
-  Future<void> _open(ReliabilityEvent event) async {
-    if (_opening) return;
-    _opening = true;
-    try {
-      final booking = await bookings.find(event.bookingId);
-      if (mounted) _push(BookingScreen(booking));
-    } on ApiException catch (error) {
-      if (mounted) showAppMessage(context, context.t.error(error));
-    } finally {
-      _opening = false;
-    }
-  }
+  void _open(ReliabilityEvent event) =>
+      openBookingById(context, event.bookingId);
 
   @override
   Widget build(BuildContext context) => LiveData(
@@ -52,24 +38,13 @@ class _ReliabilityScreenState extends State<ReliabilityScreen> {
       builder: (context, _) {
         final t = context.t;
         final value = reliability.value;
-        final error = reliability.error;
         final isDesktop = AppLayout.of(context).isDesktop;
         return AppPage(
           title: t('reliability.title'),
           maxWidth: isDesktop ? AppWidth.page : AppWidth.form,
           children: [
             if (value == null)
-              error == null
-                  ? AppLoading(label: t('common.loading'))
-                  : AppEmpty(
-                      icon: AppIcons.offline,
-                      title: t.error(error),
-                      hint: t('error.retryHint'),
-                      action: AppButton(
-                        label: t('common.retry'),
-                        onPressed: reliability.load,
-                      ),
-                    )
+              NotLoaded(error: reliability.error, onRetry: reliability.load)
             else if (isDesktop)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

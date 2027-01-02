@@ -11,7 +11,7 @@ import 'visit_time_form.dart';
 
 /// Назвать свою цену за проезд. Сама отправляет и говорит, что получилось.
 Future<void> showTravelOffer(BuildContext context, Booking booking) =>
-    showBookingForm(
+    showAppFormSheet(
       context,
       title: context.t(
         booking.travel?.openPrice == null ? 'travel.offer' : 'travel.offerOwn',

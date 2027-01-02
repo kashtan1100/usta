@@ -33,78 +33,66 @@ class BookingMoney extends StatelessWidget {
       (payment) => payment.status == PaymentStatus.refunding,
     );
     final agreed = booking.estimates?.agreed;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.lg,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
+    return AppTitledCard(
+      title: t('money.title'),
+      label: payments.any((payment) => payment.isTest)
+          ? t('travel.test')
+          : null,
+      tone: AppStatusTone.waiting,
+      children: [
+        if (state != null)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.xxs,
             children: [
-              Text(t('money.title'), style: context.text.name),
-              if (payments.any((payment) => payment.isTest))
-                AppStatusLabel(t('travel.test'), tone: AppStatusTone.waiting),
+              Text(
+                state.title,
+                style: state.isBad
+                    ? context.text.label.copyWith(color: context.colors.danger)
+                    : context.text.label,
+              ),
+              for (final hint in state.hints)
+                Text(hint, style: context.text.body),
             ],
           ),
-          if (state != null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.xxs,
-              children: [
-                Text(
-                  state.title,
-                  style: state.isBad
-                      ? context.text.label.copyWith(
-                          color: context.colors.danger,
-                        )
-                      : context.text.label,
-                ),
-                for (final hint in state.hints)
-                  Text(hint, style: context.text.body),
-              ],
-            ),
-          if (money != null) ...[
-            if (money.labor case final labor?)
-              AppAmountRow(
-                label: t('money.labor'),
-                hint: agreed == null ? null : t.workHint(agreed.minutes, null),
-                value: t.sum(labor),
-              ),
-            if (money.materials > 0)
-              AppAmountRow(
-                label: t('money.materials'),
-                hint: booking.toMe ? t('money.noFee') : null,
-                value: t.sum(money.materials),
-              ),
-            if (money.travel case final travel?)
-              AppAmountRow(
-                label: t('travel.title'),
-                hint: t('travel.${booking.travel!.payment!.status.name}Short'),
-                value: t.sum(travel),
-              ),
-            if (money.returned > 0)
-              AppAmountRow(
-                label: t(isReturning ? 'money.returning' : 'money.returned'),
-                value: '−${t.sum(money.returned)}',
-              ),
+        if (money != null) ...[
+          if (money.labor case final labor?)
             AppAmountRow(
-              label: t('money.total'),
-              value: t.sum(money.total),
-              isTotal: true,
+              label: t('money.labor'),
+              hint: agreed == null ? null : t.workHint(agreed.minutes, null),
+              value: t.sum(labor),
             ),
-            if (money.fee case final fee?)
-              AppAmountRow(
-                label: t('money.fee'),
-                value: fee == 0 ? t.sum(0) : '−${t.sum(fee)}',
-              ),
-            if (money.payout case final payout?)
-              AppAmountRow(label: t('money.payout'), value: t.sum(payout)),
-          ],
+          if (money.materials > 0)
+            AppAmountRow(
+              label: t('money.materials'),
+              hint: booking.toMe ? t('money.noFee') : null,
+              value: t.sum(money.materials),
+            ),
+          if (money.travel case final travel?)
+            AppAmountRow(
+              label: t('travel.title'),
+              hint: t('travel.${booking.travel!.payment!.status.name}Short'),
+              value: t.sum(travel),
+            ),
+          if (money.returned > 0)
+            AppAmountRow(
+              label: t(isReturning ? 'money.returning' : 'money.returned'),
+              value: '−${t.sum(money.returned)}',
+            ),
+          AppAmountRow(
+            label: t('money.total'),
+            value: t.sum(money.total),
+            isTotal: true,
+          ),
+          if (money.fee case final fee?)
+            AppAmountRow(
+              label: t('money.fee'),
+              value: fee == 0 ? t.sum(0) : '−${t.sum(fee)}',
+            ),
+          if (money.payout case final payout?)
+            AppAmountRow(label: t('money.payout'), value: t.sum(payout)),
         ],
-      ),
+      ],
     );
   }
 }

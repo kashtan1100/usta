@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../data/favorites.dart';
 import '../../data/session.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_card.dart';
-import '../login/phone_screen.dart';
+import '../../widgets/not_loaded.dart';
+import '../../widgets/sign_in_prompt.dart';
 import '../master/master_screen.dart';
 
 /// Раздел «Избранное». Показывается внутри главной. Макета нет.
@@ -48,58 +48,27 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([favorites, catalog, session]),
-    builder: (context, _) => SingleChildScrollView(
-      padding: EdgeInsets.only(
-        top: MediaQuery.paddingOf(context).top + AppSpacing.page,
-        bottom: 24,
-      ),
-      child: AppContent(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.xl,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                context.t('nav.favorites'),
-                style: context.text.display,
-              ),
-            ),
-            _content(),
-          ],
-        ),
-      ),
-    ),
+    builder: (context, _) =>
+        AppTabPage(title: context.t('nav.favorites'), children: [_content()]),
   );
 
   Widget _content() {
     final t = context.t;
     if (!session.isSignedIn) {
-      return AppEmpty(
+      return SignInPrompt(
         icon: AppIcons.heart,
         title: t('favorites.guest'),
         hint: t('favorites.guestHint'),
-        action: AppButton(
-          label: t('login.submit'),
-          onPressed: () => requireSignIn(context),
-        ),
       );
     }
     final ids = favorites.ids;
-    final error = favorites.error ?? catalog.error;
     if (ids == null || catalog.masters == null) {
-      if (error == null) return AppLoading(label: t('common.loading'));
-      return AppEmpty(
-        icon: AppIcons.offline,
-        title: t.error(error),
-        hint: t('error.retryHint'),
-        action: AppButton(
-          label: t('common.retry'),
-          onPressed: () {
-            favorites.load();
-            catalog.load();
-          },
-        ),
+      return NotLoaded(
+        error: favorites.error ?? catalog.error,
+        onRetry: () {
+          favorites.load();
+          catalog.load();
+        },
       );
     }
     if (ids.isEmpty) {

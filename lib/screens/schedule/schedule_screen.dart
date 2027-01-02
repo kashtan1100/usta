@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/bookings.dart';
 import '../../data/schedule.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/not_loaded.dart';
+import '../../widgets/saving_state.dart';
 
 /// «Моё расписание»: рабочие окна по дням недели и отдельные выходные.
 /// Открывается из кабинета мастера. Макета нет.
@@ -20,11 +21,10 @@ class ScheduleScreen extends StatefulWidget {
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen> with SavingState {
   /// С правками. null, пока не загрузили.
   MasterSchedule? _schedule;
   ApiException? _error;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -56,48 +56,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
       if (!confirmed || !mounted) return;
     }
-    setState(() => _saving = true);
-    String message;
-    try {
+    var moved = 0;
+    final isSaved = await save(() async {
       final saved = await saveSchedule(schedule);
-      if (!mounted) return;
       _schedule = saved;
-      message = saved.moved == 0
+      moved = saved.moved;
+    });
+    if (moved > 0) unawaited(bookings.load());
+    if (!isSaved || !mounted) return;
+    showAppMessage(
+      context,
+      moved == 0
           ? context.t('profile.saved')
-          : context.t('schedule.savedMoved', {'count': saved.moved});
-      if (saved.moved > 0) unawaited(bookings.load());
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      message = context.t.error(error);
-    }
-    setState(() => _saving = false);
-    showAppMessage(context, message);
+          : context.t('schedule.savedMoved', {'count': moved}),
+    );
   }
 
   /// Пока сохраняем, правки не принимаем: ответ сервера их бы затёр.
   void _set(MasterSchedule schedule) {
-    if (!_saving) setState(() => _schedule = schedule);
+    if (!saving) setState(() => _schedule = schedule);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final schedule = _schedule;
-    final error = _error;
     if (schedule == null) {
       return AppPage(
         title: t('schedule.title'),
-        children: [
-          if (error == null)
-            AppLoading(label: t('common.loading'))
-          else
-            AppEmpty(
-              icon: AppIcons.offline,
-              title: t.error(error),
-              hint: t('error.retryHint'),
-              action: AppButton(label: t('common.retry'), onPressed: _load),
-            ),
-        ],
+        children: [NotLoaded(error: _error, onRetry: _load)],
       );
     }
 
@@ -108,7 +95,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       maxWidth: AppLayout.of(context).isDesktop ? AppWidth.page : AppWidth.form,
       bottom: AppButton(
         label: t('common.save'),
-        loading: _saving,
+        loading: saving,
         onPressed: () => _save(schedule),
       ),
       children: AppLayout.of(context).isDesktop
@@ -160,19 +147,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             ),
                         ],
                       ),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          for (final hour in windowHours)
-                            AppChip(
-                              label: windowLabel(hour),
-                              muted: true,
-                              selected: day.contains(hour),
-                              onTap: () =>
-                                  _set(schedule.toggleHour(index + 1, hour)),
-                            ),
-                        ],
+                      AppChoiceChips(
+                        values: windowHours,
+                        labelOf: windowLabel,
+                        muted: true,
+                        isSelected: (hour) => day.contains(hour),
+                        onTap: (hour) =>
+                            _set(schedule.toggleHour(index + 1, hour)),
                       ),
                     ],
                   ),

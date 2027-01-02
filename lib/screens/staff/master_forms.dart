@@ -135,19 +135,9 @@ class _MasterEditFormState extends State<MasterEditForm> {
         ),
         AppField(
           label: t('masterForm.experience'),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final experience in Experience.values)
-                AppChip(
-                  label: experience.range ?? t(experience.labelKey!),
-                  selected: _form.experience == experience,
-                  onTap: () => setState(
-                    () => _form = _form.copyWith(experience: experience),
-                  ),
-                ),
-            ],
+          child: ExperienceChips(
+            form: _form,
+            onChanged: (form) => setState(() => _form = form),
           ),
         ),
         AppTextField(

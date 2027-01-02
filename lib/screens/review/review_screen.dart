@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/api.dart';
 import '../../data/bookings.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../models/master.dart';
@@ -13,6 +11,7 @@ import '../../models/review.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
 import '../../widgets/photo_tiles.dart';
+import '../../widgets/saving_state.dart';
 import '../../widgets/work_row.dart';
 import '../master/master_screen.dart';
 
@@ -31,7 +30,7 @@ class ReviewScreen extends StatefulWidget {
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
 
-class _ReviewScreenState extends State<ReviewScreen> {
+class _ReviewScreenState extends State<ReviewScreen> with SavingState {
   final _comment = TextEditingController();
   final _starsKey = GlobalKey();
 
@@ -39,7 +38,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final _tags = <ReviewTag>{};
   List<String> _photos = const [];
   bool _showErrors = false;
-  bool _sending = false;
 
   @override
   void dispose() {
@@ -52,17 +50,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
   });
 
   Future<void> _send() async {
-    if (_sending) return;
-    FocusManager.instance.primaryFocus?.unfocus();
     if (_stars == 0) {
       setState(() => _showErrors = true);
       scrollToField(_starsKey);
       return;
     }
 
-    setState(() => _sending = true);
-    try {
-      await bookings.review(
+    // Не вышло: всё, что написали, остаётся, можно отправить ещё раз.
+    final isSent = await save(
+      () => bookings.review(
         widget.booking,
         Review(
           author: null,
@@ -74,15 +70,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ],
           photos: _photos,
         ),
-      );
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      // Всё, что написали, остаётся: можно отправить ещё раз.
-      setState(() => _sending = false);
-      showAppMessage(context, context.t.error(error));
-      return;
-    }
-    if (!mounted) return;
+      ),
+    );
+    if (!isSent || !mounted) return;
     showAppMessage(context, context.t('review.sent'));
     unawaited(
       Navigator.of(context).pushReplacement(
@@ -101,7 +91,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       title: t('review.title'),
       bottom: AppButton(
         label: t('review.submit'),
-        loading: _sending,
+        loading: saving,
         onPressed: _send,
       ),
       children: [
@@ -137,17 +127,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
         AppField(
           label: t('review.liked'),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final tag in ReviewTag.values)
-                AppChip(
-                  label: t(tag.labelKey),
-                  selected: _tags.contains(tag),
-                  onTap: () => _toggle(tag),
-                ),
-            ],
+          child: AppChoiceChips(
+            values: ReviewTag.values,
+            labelOf: (tag) => t(tag.labelKey),
+            isSelected: (tag) => _tags.contains(tag),
+            onTap: _toggle,
           ),
         ),
         AppTextField(

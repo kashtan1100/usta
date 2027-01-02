@@ -65,7 +65,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         if (booking.review case final review?) _review(booking, review),
         _rating(booking),
         _History(booking),
-        StaffCard(
+        AppTitledCard(
           title: context.t('staff.log.title'),
           children: [
             LogList(booking.log),
@@ -84,7 +84,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
   Widget _dispute(StaffBooking booking, StaffDispute dispute) {
     final t = context.t;
     final winner = dispute.winner;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.decision.noShow'),
       label: t(winner?.labelKey ?? 'staff.undecided'),
       tone: winner == null ? AppStatusTone.bad : AppStatusTone.neutral,
@@ -101,7 +101,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         if (booking.can(StaffAction.resolveNoShow))
           AppButton(
             label: t('staff.decide'),
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.decision.noShow'),
               builder: (_) => NoShowForm(booking),
@@ -114,7 +114,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
   Widget _problem(StaffBooking booking, StaffWorkProblem problem) {
     final t = context.t;
     final winner = problem.winner;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.decision.work'),
       label: t(winner?.labelKey ?? 'staff.undecided'),
       tone: winner == null ? AppStatusTone.bad : AppStatusTone.neutral,
@@ -143,7 +143,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         if (booking.can(StaffAction.resolveWork))
           AppButton(
             label: t('staff.decide'),
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.decision.work'),
               builder: (_) => WorkProblemForm(booking),
@@ -161,7 +161,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         AppButton(
           label: t('staff.hold.button'),
           kind: AppButtonKind.secondary,
-          onPressed: () => showReasonForm(
+          onPressed: () => showAppFormSheet(
             context,
             title: t('staff.hold.button'),
             builder: (_) => ReasonForm(
@@ -178,7 +178,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         AppButton(
           label: t('staff.cancel.button'),
           kind: AppButtonKind.danger,
-          onPressed: () => showReasonForm(
+          onPressed: () => showAppFormSheet(
             context,
             title: t('staff.cancel.button'),
             builder: (_) => CancelForm(booking),
@@ -191,7 +191,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
   Widget _private(StaffBooking booking) {
     final t = context.t;
     final address = _address;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.private.title'),
       children: [
         Text(t('staff.private.hint'), style: context.text.caption),
@@ -202,7 +202,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
             label: t('staff.private.address'),
             kind: AppButtonKind.secondary,
             icon: AppIcons.pin,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.private.address'),
               builder: (_) => ReasonForm(
@@ -229,7 +229,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
   Future<void> _openMessages(StaffBooking booking) async {
     final t = context.t;
     PairMessages? messages;
-    await showReasonForm(
+    await showAppFormSheet(
       context,
       title: t('staff.private.messages'),
       builder: (_) => ReasonForm(
@@ -252,7 +252,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
   Widget _review(StaffBooking booking, StaffReview review) {
     final t = context.t;
     final key = review.isHidden ? 'staff.review.show' : 'staff.review.hide';
-    return StaffCard(
+    return AppTitledCard(
       title: t('review.title'),
       label: review.isHidden ? t('staff.hidden') : null,
       children: [
@@ -268,7 +268,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
         AppButton(
           label: t(key),
           kind: AppButtonKind.secondary,
-          onPressed: () => showReasonForm(
+          onPressed: () => showAppFormSheet(
             context,
             title: t(key),
             builder: (_) => ReasonForm(
@@ -294,7 +294,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
     final t = context.t;
     final counted = booking.isReliabilityCounted;
     final key = counted ? 'staff.reliability.skip' : 'staff.reliability.count';
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.rating.title'),
       children: [
         for (final event in booking.ratingEvents)
@@ -338,7 +338,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
             ),
             AppLinkButton(
               label: t(counted ? 'staff.rating.void' : 'staff.rating.restore'),
-              onTap: () => showReasonForm(
+              onTap: () => showAppFormSheet(
                 context,
                 title: t(key),
                 builder: (_) => ReasonForm(
@@ -366,7 +366,7 @@ class _StaffBookingViewState extends State<StaffBookingView> {
     final title = t(
       event.isVoided ? 'staff.rating.restoreTitle' : 'staff.rating.voidTitle',
     );
-    showReasonForm(
+    showAppFormSheet(
       context,
       title: title,
       builder: (_) => ReasonForm(
@@ -400,7 +400,7 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final accepted = booking.acceptedAt;
-    return StaffCard(
+    return AppTitledCard(
       title: '№${booking.id}',
       label: t.bookingState(booking.status),
       tone: booking.status.tone,
@@ -486,7 +486,7 @@ class _Money extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('money.title'),
       label: booking.payments.any((payment) => payment.isTest)
           ? t('travel.test')
@@ -557,7 +557,7 @@ class _Money extends StatelessWidget {
           AppButton(
             label: t('staff.refund.button'),
             kind: AppButtonKind.secondary,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t(
                 payment.isTravel
@@ -581,7 +581,7 @@ class _Prices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.prices'),
       children: [
         for (final estimate in booking.estimates)
@@ -589,7 +589,7 @@ class _Prices extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.xxs,
             children: [
-              CardTitle(
+              AppCardTitle(
                 estimate.number == 0
                     ? t('staff.estimate', {'version': '${estimate.version}'})
                     : t('staff.extra', {
@@ -643,7 +643,7 @@ class _TravelTalk extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('travel.title'),
       children: [
         if (booking.travelPrice case final price?)
@@ -675,7 +675,7 @@ class _History extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.history'),
       children: [
         for (final event in booking.events)

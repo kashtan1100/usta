@@ -21,35 +21,23 @@ class BookingTravel extends StatelessWidget {
     final travel = booking.travel!;
     final payment = travel.payment;
     final distance = t.travelDistance(travel.distanceKm, travel.beyondKm);
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.lg,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
-            children: [
-              Text(t('travel.title'), style: context.text.name),
-              if (payment?.isTest ?? false)
-                AppStatusLabel(t('travel.test'), tone: AppStatusTone.waiting),
-            ],
+    return AppTitledCard(
+      title: t('travel.title'),
+      label: payment?.isTest ?? false ? t('travel.test') : null,
+      tone: AppStatusTone.waiting,
+      children: [
+        _price(context),
+        if (booking.isWaiting && !travel.agreed) ..._open(context),
+        if (payment != null) _payment(context, payment),
+        if (distance != null)
+          Text(distance, style: context.text.caption)
+        else if (booking.isWaiting)
+          Text(
+            t(booking.toMe ? 'travel.noPointToMe' : 'travel.unknown'),
+            style: context.text.caption,
           ),
-          _price(context),
-          if (booking.isWaiting && !travel.agreed) ..._open(context),
-          if (payment != null) _payment(context, payment),
-          if (distance != null)
-            Text(distance, style: context.text.caption)
-          else if (booking.isWaiting)
-            Text(
-              t(booking.toMe ? 'travel.noPointToMe' : 'travel.unknown'),
-              style: context.text.caption,
-            ),
-          if (travel.offers.length > 1) _history(context),
-        ],
-      ),
+        if (travel.offers.length > 1) _history(context),
+      ],
     );
   }
 

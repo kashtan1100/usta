@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -13,6 +12,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'config.dart';
 import 'db.dart';
 import 'http.dart';
+import 'limiter.dart';
 import 'photo.dart';
 import 'schedule.dart';
 
@@ -70,10 +70,7 @@ class Files {
   final String _folder;
 
   /// Сколько фото обрабатываем сразу: каждое занимает ядро и память.
-  static const _maxWorkers = 2;
-  static const _maxWaiting = 20;
-  int _workers = 0;
-  final _queue = Queue<Completer<void>>();
+  final _workers = Limiter(2, maxWaiting: 20);
 
   /// Имя прошло проверку адреса: чужой путь в него не вписать.
   File _file(String name, String size, {required bool isPrivate}) =>
@@ -101,7 +98,7 @@ class Files {
     if (length != null && length > maxFileBytes) throw _tooLarge;
     final name = await _reserve(user, kind);
     try {
-      final sizes = await _inTurn(() async {
+      final sizes = await _workers.run(() async {
         final bytes = await _read(request);
         return _prepare(bytes, kind);
       });
@@ -155,29 +152,6 @@ class Files {
     );
     return name;
   });
-
-  /// Обработка фото занимает память, поэтому одновременно идёт немного,
-  /// остальные ждут очереди.
-  Future<T> _inTurn<T>(Future<T> Function() work) async {
-    if (_workers == _maxWorkers) {
-      if (_queue.length == _maxWaiting) throw const ApiError(503, 'server');
-      final place = Completer<void>();
-      _queue.add(place);
-      await place.future;
-    } else {
-      _workers++;
-    }
-    try {
-      return await work();
-    } finally {
-      // Место сразу переходит следующему.
-      if (_queue.isEmpty) {
-        _workers--;
-      } else {
-        _queue.removeFirst().complete();
-      }
-    }
-  }
 
   /// Читает фото из запроса и следит за размером и временем.
   static Future<Uint8List> _read(Request request) async {

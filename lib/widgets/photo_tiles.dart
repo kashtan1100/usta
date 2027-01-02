@@ -62,15 +62,7 @@ class PhotoTile extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(
-          right: AppSpacing.sm,
-          top: AppSpacing.sm,
-          child: AppIconButton(
-            icon: AppIcons.close,
-            label: t('newWork.removePhoto'),
-            onPressed: () => onChanged(null),
-          ),
-        ),
+        RemovePhotoButton(onTap: () => onChanged(null)),
       ],
     );
   }
@@ -83,20 +75,13 @@ class PhotoTiles extends StatelessWidget {
   final List<String> photos;
   final ValueChanged<List<String>> onChanged;
 
-  /// Как в макете.
-  static const _height = 108.0;
-
   @override
-  Widget build(BuildContext context) => AppGrid(
-    minItemWidth: 110,
-    minColumns: 3,
-    gap: AppSpacing.sm,
-    rowGap: AppSpacing.sm,
+  Widget build(BuildContext context) => PhotoGrid(
     children: [
       for (final (index, photo) in photos.indexed)
         PhotoTile(
           photo: photo,
-          height: _height,
+          height: PhotoGrid.height,
           onChanged: (picked) => onChanged([
             ...photos.take(index),
             ?picked,
@@ -105,9 +90,46 @@ class PhotoTiles extends StatelessWidget {
         ),
       PhotoTile(
         photo: null,
-        height: _height,
+        height: PhotoGrid.height,
         onChanged: (picked) => onChanged([...photos, ?picked]),
       ),
     ],
+  );
+}
+
+/// Плитки фото в форме: по три в ряд на телефоне, больше на широком экране.
+class PhotoGrid extends StatelessWidget {
+  const PhotoGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// Высота плитки, как в макете.
+  static const height = 108.0;
+
+  @override
+  Widget build(BuildContext context) => AppGrid(
+    minItemWidth: 110,
+    minColumns: 3,
+    gap: AppSpacing.sm,
+    rowGap: AppSpacing.sm,
+    children: children,
+  );
+}
+
+/// Крестик в углу фото. Класть в `Stack` поверх него.
+class RemovePhotoButton extends StatelessWidget {
+  const RemovePhotoButton({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    right: AppSpacing.sm,
+    top: AppSpacing.sm,
+    child: AppIconButton(
+      icon: AppIcons.close,
+      label: context.t('newWork.removePhoto'),
+      onPressed: onTap,
+    ),
   );
 }

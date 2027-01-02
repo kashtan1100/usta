@@ -26,7 +26,6 @@
     "days": "{count, plural, other {# kun}}",
     "hours": "{count, plural, other {# soat}}",
     "minutes": "{count, plural, other {# daqiqa}}",
-    "seconds": "{count, plural, other {# soniya}}",
     "prevMonth": "Oldingi oy",
     "nextMonth": "Keyingi oy",
     "prevPhoto": "Oldingi rasm",
@@ -673,7 +672,6 @@
     "removeText": "Şu manzilli buyurtmalar özgarmaydi"
   },
   "map": {
-    "title": "Bu qayerda?",
     "move": "Belgi kerakli joyni körsatişi uçun xaritani suring",
     "pick": "Şu nuqtani tanlaş",
     "locate": "Joyimni aniqlaş",

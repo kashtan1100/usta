@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
 import '../../data/session.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../l10n/zone_labels.dart';
 import '../../models/master.dart';
@@ -10,11 +8,12 @@ import '../../models/master_form.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
 import '../../widgets/avatar_field.dart';
+import '../../widgets/language_chooser.dart';
 import '../../widgets/login_methods.dart';
 import '../../widgets/master_card.dart';
 import '../../widgets/point_field.dart';
 import '../../widgets/reliability_card.dart';
-import '../../widgets/language_chooser.dart';
+import '../../widgets/saving_state.dart';
 import '../../widgets/staff_entry_card.dart';
 import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
@@ -39,13 +38,11 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen> with SavingState {
   /// Правки, клиенты увидят их после «Сохранить».
   late MasterForm _form = session.masterForm;
   late final _name = TextEditingController(text: _form.fullName);
   late final _districts = TextEditingController(text: _form.districts);
-
-  bool _saving = false;
 
   @override
   void dispose() {
@@ -63,20 +60,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     // Ошибки уже видны под полями.
-    if (!_form.isComplete || _saving) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _saving = true);
-    String message;
-    try {
-      await session.saveMasterForm(_form);
-      if (!mounted) return;
-      message = context.t('profile.saved');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      message = context.t.error(error);
-    }
-    setState(() => _saving = false);
-    showAppMessage(context, message);
+    if (!_form.isComplete) return;
+    final isSaved = await save(() => session.saveMasterForm(_form));
+    if (isSaved && mounted) showAppMessage(context, context.t('profile.saved'));
   }
 
   @override
@@ -97,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDesktop = AppLayout.of(context).isDesktop;
     final saveButton = AppButton(
       label: t('common.save'),
-      loading: _saving,
+      loading: saving,
       onPressed: _save,
     );
 

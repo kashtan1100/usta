@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/staff/staff_people.dart';
 import '../../l10n/translations.dart';
+import '../../ui_kit/ui_kit.dart';
 import 'reason_form.dart';
 
 /// Заметка о человеке или заказе. Видят её только сотрудники, в журнале.
@@ -11,7 +12,7 @@ Future<void> showNoteForm(
   required int id,
 }) {
   final t = context.t;
-  return showReasonForm(
+  return showAppFormSheet(
     context,
     title: t('staff.addNote'),
     builder: (_) => ReasonForm(

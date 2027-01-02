@@ -5,29 +5,12 @@ import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../ui_kit/ui_kit.dart';
 
-/// Открывает форму [ReasonForm] в панели снизу и показывает, чем кончилось.
-/// true: получилось.
-Future<bool> showReasonForm(
-  BuildContext context, {
-  required String title,
-  required WidgetBuilder builder,
-}) async {
-  // Панель закроется, а сообщение должно остаться на экране под ней.
-  final screen = Navigator.of(context).context;
-  final message = await showAppSheet<String>(
-    context,
-    title: title,
-    builder: builder,
-  );
-  if (message != null && screen.mounted) showAppMessage(screen, message);
-  return message != null;
-}
-
 /// Вопрос перед опасным действием: что произойдёт, простыми словами.
 typedef ReasonConfirm = ({String title, String text});
 
 /// Любое изменение в панели: что меняем ([children]), причина и кнопка.
-/// Одна на все действия, своих форм не заводить.
+/// Одна на все действия, своих форм не заводить. Открывать через
+/// [showAppFormSheet].
 ///
 /// Отказ сервера оставляет форму открытой: причину второй раз не набирать.
 class ReasonForm extends StatefulWidget {

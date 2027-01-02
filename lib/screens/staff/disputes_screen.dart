@@ -37,19 +37,12 @@ class _DisputesScreenState extends State<DisputesScreen> {
           selected: _isWork ? 1 : 0,
           onChanged: (index) => setState(() => _isWork = index == 1),
         ),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final isOpen in const [true, false])
-              AppChip(
-                label: t(
-                  isOpen ? 'staff.disputesOpen' : 'staff.disputesClosed',
-                ),
-                selected: isOpen == _isOpen,
-                onTap: () => setState(() => _isOpen = isOpen),
-              ),
-          ],
+        AppChoiceChips(
+          values: const [true, false],
+          labelOf: (isOpen) =>
+              t(isOpen ? 'staff.disputesOpen' : 'staff.disputesClosed'),
+          isSelected: (isOpen) => isOpen == _isOpen,
+          onTap: (isOpen) => setState(() => _isOpen = isOpen),
         ),
         StaffList<DisputeRow>(
           key: ValueKey((_isWork, _isOpen)),

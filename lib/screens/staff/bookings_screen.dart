@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../data/staff/staff_bookings.dart';
@@ -9,6 +7,7 @@ import '../../ui_kit/ui_kit.dart';
 import 'booking_view.dart';
 import 'staff_layout.dart';
 import 'staff_rows.dart';
+import 'staff_search.dart';
 
 /// Заказы: поиск по номеру, фильтры по состоянию и по тому, что не так.
 class StaffBookingsScreen extends StatefulWidget {
@@ -30,24 +29,14 @@ class _StaffBookingsScreenState extends State<StaffBookingsScreen> {
   BookingFilter _filter = BookingFilter.all;
   int? _number;
   bool _isBadNumber = false;
-  Timer? _typing;
 
-  @override
-  void dispose() {
-    _typing?.cancel();
-    super.dispose();
-  }
-
-  /// Ищем по номеру целиком. Ждём, пока его допишут.
+  /// Ищем по номеру целиком.
   void _search(String text) {
-    _typing?.cancel();
-    _typing = Timer(const Duration(milliseconds: 400), () {
-      final clean = text.replaceAll(RegExp(r'[№#\s]'), '');
-      final number = clean.length < 16 ? int.tryParse(clean) : null;
-      setState(() {
-        _isBadNumber = clean.isNotEmpty && (number ?? 0) <= 0;
-        _number = _isBadNumber ? null : number;
-      });
+    final clean = text.replaceAll(RegExp(r'[№#\s]'), '');
+    final number = clean.length < 16 ? int.tryParse(clean) : null;
+    setState(() {
+      _isBadNumber = clean.isNotEmpty && (number ?? 0) <= 0;
+      _number = _isBadNumber ? null : number;
     });
   }
 
@@ -59,7 +48,7 @@ class _StaffBookingsScreenState extends State<StaffBookingsScreen> {
       detail: StaffBookingView.new,
       screen: StaffBookingScreen.new,
       list: (selected, onOpen) => [
-        AppSearchField(hint: t('staff.bookingsSearch'), onChanged: _search),
+        StaffSearch(hint: t('staff.bookingsSearch'), onSearch: _search),
         if (_isBadNumber) AppErrorText(t('staff.bookingsSearchError')),
         if (_person case final person?)
           Align(
@@ -72,33 +61,21 @@ class _StaffBookingsScreenState extends State<StaffBookingsScreen> {
         AppSelectField(
           label: t('staff.filterStatus'),
           value: t(_filter.labelKey),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final filter in BookingFilter.values)
-                AppChip(
-                  label: t(filter.labelKey),
-                  selected: filter == _filter,
-                  onTap: () => setState(() => _filter = filter),
-                ),
-            ],
+          child: AppChoiceChips(
+            values: BookingFilter.values,
+            labelOf: (filter) => t(filter.labelKey),
+            isSelected: (filter) => filter == _filter,
+            onTap: (filter) => setState(() => _filter = filter),
           ),
         ),
         AppSelectField(
           label: t('staff.filterIssue'),
           value: t(_issue?.labelKey ?? 'staff.anyIssue'),
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final issue in [null, ...BookingIssue.values])
-                AppChip(
-                  label: t(issue?.labelKey ?? 'staff.anyIssue'),
-                  selected: issue == _issue,
-                  onTap: () => setState(() => _issue = issue),
-                ),
-            ],
+          child: AppChoiceChips(
+            values: [null, ...BookingIssue.values],
+            labelOf: (issue) => t(issue?.labelKey ?? 'staff.anyIssue'),
+            isSelected: (issue) => issue == _issue,
+            onTap: (issue) => setState(() => _issue = issue),
           ),
         ),
         StaffList<StaffBookingRow>(

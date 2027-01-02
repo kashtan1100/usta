@@ -7,8 +7,8 @@ import '../../l10n/translations.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
-import '../../widgets/live_data.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/live_data.dart';
 import '../../widgets/support_card.dart';
 
 /// Доступ закрыт: почему, до какого времени и куда написать. Вместо главной,

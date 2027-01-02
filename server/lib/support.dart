@@ -839,14 +839,9 @@ Future<Row> _loadMessages(
     'ORDER BY m.id ${after == null ? 'DESC' : 'ASC'} LIMIT ${pageSize + 1}',
     {'ticket': ticket, 'before': ?before, 'after': ?after},
   );
-  final result = page([
+  return messagePage([
     for (final row in rows) row['message'] as Row,
-  ], (last) => last['id'] as int);
-  final items = result['items'] as List<Row>;
-  return {
-    'items': after == null ? items.reversed.toList() : items,
-    'next': result['next'],
-  };
+  ], isDescending: after == null);
 }
 
 /// Закрывает. Без [staff]: сам человек.

@@ -13,7 +13,7 @@ import '../../widgets/booking_form.dart';
 /// или, если цены нет, сразу платит столько, о скольком договорились.
 /// Сама отправляет и говорит, что получилось.
 Future<void> showPriceForm(BuildContext context, Booking booking) =>
-    showBookingForm(
+    showAppFormSheet(
       context,
       title: context.t(
         booking.can(BookingAction.workOwn)

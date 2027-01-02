@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
-import '../../data/bookings.dart';
 import '../../data/money.dart';
 import '../../data/paged.dart';
 import '../../l10n/booking_labels.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/earnings.dart';
@@ -15,7 +12,7 @@ import '../../models/support.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/paged_view.dart';
 import '../../widgets/support_card.dart';
-import '../booking/booking_screen.dart';
+import '../booking/open_booking.dart';
 
 /// Доход вошедшего мастера: сколько уже его, сколько ждёт и за какие записи.
 /// Макета нет. Вывести деньги пока нельзя, и экран говорит это прямо.
@@ -37,7 +34,6 @@ class _IncomeScreenState extends State<IncomeScreen> {
       },
     ),
   );
-  bool _opening = false;
 
   @override
   void dispose() {
@@ -46,18 +42,8 @@ class _IncomeScreenState extends State<IncomeScreen> {
   }
 
   Future<void> _open(EarningItem item) async {
-    if (_opening) return;
-    _opening = true;
-    try {
-      final booking = await bookings.find(item.bookingId);
-      if (!mounted) return;
-      await openScreen(context, BookingScreen(booking));
-      if (mounted) await _items.restart();
-    } on ApiException catch (error) {
-      if (mounted) showAppMessage(context, context.t.error(error));
-    } finally {
-      _opening = false;
-    }
+    final isBack = await openBookingById(context, item.bookingId);
+    if (isBack && mounted) await _items.restart();
   }
 
   @override

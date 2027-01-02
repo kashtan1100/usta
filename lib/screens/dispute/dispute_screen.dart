@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/api.dart';
 import '../../data/bookings.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
 import '../../models/support.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/saving_state.dart';
 import '../../widgets/support_card.dart';
 
 /// Мастер не согласен с неявкой и рассказывает, как было, или клиент
@@ -27,10 +26,9 @@ class DisputeScreen extends StatefulWidget {
   State<DisputeScreen> createState() => _DisputeScreenState();
 }
 
-class _DisputeScreenState extends State<DisputeScreen> {
+class _DisputeScreenState extends State<DisputeScreen> with SavingState {
   final _reason = TextEditingController();
   bool _showError = false;
-  bool _sending = false;
 
   String get _texts => widget.isWork ? 'problem' : 'dispute';
 
@@ -41,25 +39,17 @@ class _DisputeScreenState extends State<DisputeScreen> {
   }
 
   Future<void> _send() async {
-    if (_sending) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (_reason.text.trim().isEmpty) {
+    final reason = _reason.text.trim();
+    if (reason.isEmpty) {
       setState(() => _showError = true);
       return;
     }
-    setState(() => _sending = true);
-    try {
-      final reason = _reason.text.trim();
-      await (widget.isWork
+    final isSent = await save(
+      () => widget.isWork
           ? bookings.workProblem(widget.booking, reason)
-          : bookings.dispute(widget.booking, reason));
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _sending = false);
-      showAppMessage(context, context.t.error(error));
-      return;
-    }
-    if (!mounted) return;
+          : bookings.dispute(widget.booking, reason),
+    );
+    if (!isSent || !mounted) return;
     showAppMessage(context, context.t('$_texts.sent'));
     Navigator.of(context).pop();
   }
@@ -72,7 +62,7 @@ class _DisputeScreenState extends State<DisputeScreen> {
       gap: AppSpacing.xl,
       bottom: AppButton(
         label: t('dispute.submit'),
-        loading: _sending,
+        loading: saving,
         onPressed: _send,
       ),
       children: [

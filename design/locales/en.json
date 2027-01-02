@@ -26,7 +26,6 @@
     "days": "{count, plural, one {# day} other {# days}}",
     "hours": "{count, plural, one {# hour} other {# hours}}",
     "minutes": "{count, plural, one {# minute} other {# minutes}}",
-    "seconds": "{count, plural, one {# second} other {# seconds}}",
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "prevPhoto": "Previous photo",
@@ -673,7 +672,6 @@
     "removeText": "Bookings with this address won’t change"
   },
   "map": {
-    "title": "Where is it?",
     "move": "Move the map so the pin points to the right place",
     "pick": "Choose this point",
     "locate": "Find my location",

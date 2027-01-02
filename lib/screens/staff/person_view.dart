@@ -12,8 +12,8 @@ import '../../models/staff/person.dart';
 import '../../models/work.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_avatar.dart';
-import 'bookings_screen.dart';
 import 'block_form.dart';
+import 'bookings_screen.dart';
 import 'master_forms.dart';
 import 'note_form.dart';
 import 'reason_form.dart';
@@ -63,7 +63,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
           _master(person, master),
           if (master.works.isNotEmpty) _works(master),
         ],
-        StaffCard(
+        AppTitledCard(
           title: context.t('staff.log.title'),
           children: [
             LogList(person.log),
@@ -126,7 +126,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
             children: [
               AppLinkButton(
                 label: t('staff.rename.button'),
-                onTap: () => showReasonForm(
+                onTap: () => showAppFormSheet(
                   context,
                   title: t('staff.rename.button'),
                   builder: (_) => RenameForm(person),
@@ -146,7 +146,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
                         ? 'staff.team.appoint'
                         : 'staff.team.change',
                   ),
-                  onTap: () => showReasonForm(
+                  onTap: () => showAppFormSheet(
                     context,
                     title: t(
                       person.staff == null
@@ -172,7 +172,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
     final key = person.isAvatarHidden
         ? 'staff.avatar.show'
         : 'staff.avatar.hide';
-    showReasonForm(
+    showAppFormSheet(
       context,
       title: t(key),
       builder: (_) => ReasonForm(
@@ -194,7 +194,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
   Widget _contactsCard(Person person) {
     final t = context.t;
     final contacts = _contacts;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.contacts.title'),
       children: [
         for (final login in contacts ?? person.logins)
@@ -209,7 +209,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
             label: t('staff.contacts.button'),
             kind: AppButtonKind.secondary,
             icon: AppIcons.phone,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.contacts.button'),
               builder: (_) => ReasonForm(
@@ -230,7 +230,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
   Widget _counts(Person person) {
     final t = context.t;
     final counts = person.counts;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.bookings'),
       children: [
         for (final (key, value) in [
@@ -262,7 +262,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
     final t = context.t;
     final block = person.block;
     final isStaff = person.staff != null;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.block.title'),
       children: [
         if (block != null)
@@ -290,7 +290,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
           AppButton(
             label: t('staff.block.lift'),
             kind: AppButtonKind.secondary,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.block.lift'),
               builder: (_) => ReasonForm(
@@ -309,7 +309,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
               block == null ? 'staff.block.button' : 'staff.block.change',
             ),
             kind: AppButtonKind.danger,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.block.button'),
               builder: (_) => BlockForm(person),
@@ -329,7 +329,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
     final t = context.t;
     final rating = master.rating;
     final paused = master.pausedUntil;
-    return StaffCard(
+    return AppTitledCard(
       title: t('masterForm.title'),
       children: [
         LabeledText(t('field.fullName'), master.fullName),
@@ -362,7 +362,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
         AppButton(
           label: t('staff.master.edit'),
           kind: AppButtonKind.secondary,
-          onPressed: () => showReasonForm(
+          onPressed: () => showAppFormSheet(
             context,
             title: t('staff.master.edit'),
             builder: (_) => MasterEditForm(person.id, master),
@@ -372,7 +372,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
           AppButton(
             label: t('staff.master.unpause'),
             kind: AppButtonKind.secondary,
-            onPressed: () => showReasonForm(
+            onPressed: () => showAppFormSheet(
               context,
               title: t('staff.master.unpause'),
               builder: (_) => ReasonForm(
@@ -391,7 +391,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
 
   Widget _works(PersonMaster master) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.master.works'),
       children: [for (final work in master.works) _work(work)],
     );
@@ -418,7 +418,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
           children: [
             AppLinkButton(
               label: t('staff.edit'),
-              onTap: () => showReasonForm(
+              onTap: () => showAppFormSheet(
                 context,
                 title: t('staff.work.edit'),
                 builder: (_) => WorkEditForm(work),
@@ -426,7 +426,7 @@ class _StaffPersonViewState extends State<StaffPersonView> {
             ),
             AppLinkButton(
               label: t(key),
-              onTap: () => showReasonForm(
+              onTap: () => showAppFormSheet(
                 context,
                 title: t(key),
                 builder: (_) => ReasonForm(

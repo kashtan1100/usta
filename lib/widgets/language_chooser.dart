@@ -13,17 +13,11 @@ class LanguageChooser extends StatelessWidget {
     title: context.t('language.section'),
     child: ListenableBuilder(
       listenable: language,
-      builder: (context, _) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final value in AppLanguage.values)
-            AppChip(
-              label: value.title,
-              selected: value == language.current,
-              onTap: () => language.choose(value),
-            ),
-        ],
+      builder: (context, _) => AppChoiceChips(
+        values: AppLanguage.values,
+        labelOf: (value) => value.title,
+        isSelected: (value) => value == language.current,
+        onTap: language.choose,
       ),
     ),
   );

@@ -38,15 +38,11 @@ class BookingCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.lg,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
-            children: [
-              Text(t.bookingWhen(booking), style: context.text.stat),
-              AppStatusLabel(t.bookingStatus(booking), tone: booking.tone),
-            ],
+          AppCardTitle(
+            t.bookingWhen(booking),
+            label: t.bookingStatus(booking),
+            tone: booking.tone,
+            style: context.text.stat,
           ),
           AppListRow(
             leading: MasterAvatar.peer(

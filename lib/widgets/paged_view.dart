@@ -4,6 +4,7 @@ import '../data/paged.dart';
 import '../l10n/error_labels.dart';
 import '../l10n/translations.dart';
 import '../ui_kit/ui_kit.dart';
+import 'not_loaded.dart';
 
 /// Длинный список с сервера: сам показывает «загружаем», «нет связи»,
 /// [empty] и кнопку «Показать ещё».
@@ -33,15 +34,9 @@ class PagedView<T> extends StatelessWidget {
       final items = list.items;
       final error = list.error;
       if (items.isEmpty) {
-        if (error != null) {
-          return AppEmpty(
-            icon: AppIcons.offline,
-            title: t.error(error),
-            hint: t('error.retryHint'),
-            action: AppButton(label: t('common.retry'), onPressed: list.more),
-          );
-        }
-        return list.hasMore ? AppLoading(label: t('common.loading')) : empty;
+        return error == null && !list.hasMore
+            ? empty
+            : NotLoaded(error: error, onRetry: list.more);
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

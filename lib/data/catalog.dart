@@ -57,21 +57,17 @@ class Catalog extends ChangeNotifier {
   /// Загружает мастера, если без него не обойтись, а в каталоге его нет.
   /// Не получилось: останется как было.
   Future<void> ensure(int id) async {
-    if (byId(id) != null) return;
-    try {
-      _hidden[id] = masterFromJson(
-        await api.send('GET', '/masters/$id') as Json,
-      );
-      notifyListeners();
-    } on ApiException {
-      return;
-    }
+    if (byId(id) == null) await _loadHidden(id);
   }
 
   /// Узнаёт о мастере заново: данные могли устареть. Не получилось: остаётся
   /// как было.
   Future<void> refresh(int id) async {
-    if (!_hidden.containsKey(id)) return load();
+    await (_hidden.containsKey(id) ? _loadHidden(id) : load());
+  }
+
+  /// Мастер не из каталога.
+  Future<void> _loadHidden(int id) async {
     try {
       _hidden[id] = masterFromJson(
         await api.send('GET', '/masters/$id') as Json,

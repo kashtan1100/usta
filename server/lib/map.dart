@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
@@ -7,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'config.dart';
 import 'http.dart';
+import 'limiter.dart';
 
 /// Карта Яндекса (Tiles API). Картинки идут через сервер: ключ не попадает
 /// в приложение, и браузер не блокирует чужой адрес.
@@ -103,13 +103,12 @@ Future<http.Response> _load(
 /// Большой экран просит десятки картинок сразу, а Яндекс на слишком частые
 /// запросы отвечает 429, и на карте остаются дыры. Бесплатно он разрешает
 /// 30 запросов в секунду, берём с запасом [_perSecond]. Одновременно открыто
-/// не больше [_maxOpen], лишние ждут очереди. После 429 пробуем ещё раз.
+/// не больше десяти, лишние ждут очереди. После 429 пробуем ещё раз.
 /// Предел: https://yandex.ru/maps-api/docs/tiles-api/index.html
 class _Paced {
   _Paced(this._client);
 
   static const _perSecond = 25;
-  static const _maxOpen = 10;
   static const _second = Duration(seconds: 1);
 
   /// Сколько ждать после каждого отказа 429. Кончились: отдаём отказ.
@@ -128,8 +127,7 @@ class _Paced {
   /// Когда ушли последние запросы, включая тех, кто ещё ждёт.
   final _starts = <DateTime>[];
 
-  int _open = 0;
-  final _queue = Queue<Completer<void>>();
+  final _open = Limiter(10);
 
   /// Просит картинку. Не вышло: пробует ещё, пока есть время.
   Future<http.Response> get(Uri url) async {
@@ -144,30 +142,15 @@ class _Paced {
     }
   }
 
-  /// Один запрос. Одновременно идёт не больше `_maxOpen`, остальные ждут.
-  Future<http.Response> _send(Uri url, DateTime deadline) async {
-    if (_open == _maxOpen) {
-      final place = Completer<void>();
-      _queue.add(place);
-      await place.future;
-    } else {
-      _open++;
-    }
-    try {
-      await _turn(deadline);
-      final left = deadline.difference(DateTime.now());
-      return await _client
-          .get(url)
-          .timeout(left < _requestLimit ? left : _requestLimit);
-    } finally {
-      // Место сразу переходит следующему.
-      if (_queue.isEmpty) {
-        _open--;
-      } else {
-        _queue.removeFirst().complete();
-      }
-    }
-  }
+  /// Один запрос. Мест не хватает: ждёт очереди.
+  Future<http.Response> _send(Uri url, DateTime deadline) =>
+      _open.run(() async {
+        await _turn(deadline);
+        final left = deadline.difference(DateTime.now());
+        return _client
+            .get(url)
+            .timeout(left < _requestLimit ? left : _requestLimit);
+      });
 
   /// Ждёт своей очереди, чтобы не превысить частоту запросов.
   Future<void> _turn(DateTime deadline) async {

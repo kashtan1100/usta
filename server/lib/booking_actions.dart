@@ -738,14 +738,7 @@ class _BookingChange {
     // Клиент согласился на списание, когда называл эту сумму.
     await _nameWorkPrice(price, accepted: true);
     await _log('work_agreed');
-    await payments.begin(
-      tx,
-      id,
-      price,
-      now,
-      kind: PaymentKind.work,
-      materials: _materialsOf(price),
-    );
+    await _chargeWork(price);
   }
 
   /// Клиент платит за работу: цену мастера или свою, если он её не назвал.
@@ -755,15 +748,18 @@ class _BookingChange {
       throw ApiError(409, 'priceChanged', {'price': named});
     }
     await _log('work_pay');
-    await payments.begin(
-      tx,
-      id,
-      price,
-      now,
-      kind: PaymentKind.work,
-      materials: _materialsOf(price),
-    );
+    await _chargeWork(price);
   }
+
+  /// Начинает списание за работу без сметы.
+  Future<void> _chargeWork(int price) => payments.begin(
+    tx,
+    id,
+    price,
+    now,
+    kind: PaymentKind.work,
+    materials: _materialsOf(price),
+  );
 
   /// Меняет поля этой записи.
   Future<void> _update(String set, [Map<String, Object?> values = const {}]) =>

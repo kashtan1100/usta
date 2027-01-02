@@ -9,6 +9,7 @@ import '../models/chat.dart';
 import '../ui_kit/ui_kit.dart';
 import 'live_data.dart';
 import 'message_bubble.dart';
+import 'not_loaded.dart';
 
 /// Переписка: шапка, сообщения и поле ввода. Одна для чата с человеком
 /// и для поддержки. Пока видна, обновляется сама и отмечает прочитанное.
@@ -170,18 +171,8 @@ class _ConversationViewState<C extends Conversation>
       else
         ?widget.about?.call(chat),
       if (messages.isEmpty)
-        if (isLoading && error != null)
-          AppEmpty(
-            icon: AppIcons.offline,
-            title: t.error(error),
-            hint: t('error.retryHint'),
-            action: AppButton(
-              label: t('common.retry'),
-              onPressed: () => _store.sync(chat),
-            ),
-          )
-        else if (isLoading)
-          AppLoading(label: t('common.loading'))
+        if (isLoading)
+          NotLoaded(error: error, onRetry: () => _store.sync(chat))
         else
           widget.empty(),
       for (final (index, message) in messages.indexed) ...[

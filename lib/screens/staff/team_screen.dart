@@ -86,7 +86,7 @@ class _Member extends StatelessWidget {
             children: [
               AppLinkButton(
                 label: t('staff.team.change'),
-                onTap: () => showReasonForm(
+                onTap: () => showAppFormSheet(
                   context,
                   title: t('staff.team.change'),
                   builder: (_) => TeamForm(
@@ -103,7 +103,7 @@ class _Member extends StatelessWidget {
               ),
               AppLinkButton(
                 label: t('staff.team.remove'),
-                onTap: () => showReasonForm(
+                onTap: () => showAppFormSheet(
                   context,
                   title: t('staff.team.remove'),
                   builder: (_) => ReasonForm(

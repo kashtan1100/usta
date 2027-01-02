@@ -63,17 +63,11 @@ class _StaffLogScreenState extends State<StaffLogScreen> {
           AppSelectField(
             label: t('staff.log.filter'),
             value: label(_action),
-            child: Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                for (final action in _actions)
-                  AppChip(
-                    label: label(action),
-                    selected: action == _action,
-                    onTap: () => setState(() => _action = action),
-                  ),
-              ],
+            child: AppChoiceChips(
+              values: _actions,
+              labelOf: label,
+              isSelected: (action) => action == _action,
+              onTap: (action) => setState(() => _action = action),
             ),
           ),
           StaffList<LogEntry>(

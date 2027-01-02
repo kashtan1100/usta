@@ -6,28 +6,9 @@ import '../l10n/error_labels.dart';
 import '../l10n/translations.dart';
 import '../ui_kit/ui_kit.dart';
 
-/// Открывает форму о записи в панели снизу. Форма сама отправляет ответ
-/// (см. [BookingFormState]) и закрывается с готовым сообщением, его и покажем.
-/// [buttonRows]: сколько строк кнопок внизу экрана под сообщением.
-Future<void> showBookingForm(
-  BuildContext context, {
-  required String title,
-  required WidgetBuilder builder,
-  int buttonRows = 1,
-}) async {
-  // Панель закроется, а сообщение должно остаться на экране под ней.
-  final screen = Navigator.of(context).context;
-  final message = await showAppSheet<String>(
-    context,
-    title: title,
-    builder: builder,
-  );
-  if (message != null && screen.mounted) {
-    showAppMessage(screen, message, buttonRows: buttonRows);
-  }
-}
-
 /// Отправка формы о записи: ожидание, ошибка под полем, закрытие.
+///
+/// Открывать через [showAppFormSheet].
 ///
 /// Форма проверяет поля сама и зовёт [submit]. Показать она должна
 /// [sending] на кнопке и [error] под главным полем.

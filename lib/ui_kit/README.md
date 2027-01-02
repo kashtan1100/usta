@@ -23,6 +23,8 @@ flutter run -d chrome -t lib/gallery.dart
 | Нужно | Компонент |
 |---|---|
 | Экран с «Назад», заголовком и кнопкой внизу | `AppPage` |
+| Раздел главного меню: крупный заголовок, без «Назад» | `AppTabPage` |
+| Только шапка: «Назад» и заголовок, содержимое прокручивается само | `AppPageHeader`, без отступов `AppTitleRow` |
 | Раздел с заголовком и ссылкой справа | `AppSection` |
 | Кнопка: главная, вторая, опасная, на цветном фоне, ожидание | `AppButton` |
 | Кнопка с одной иконкой, «Назад» | `AppIconButton`, `AppBackButton` |
@@ -30,8 +32,10 @@ flutter run -d chrome -t lib/gallery.dart
 | Сообщение внизу: «Сохранено» | `showAppMessage` |
 | Вопрос перед удалением или выходом | `showAppConfirm` |
 | Короткая форма или выбор в панели снизу | `showAppSheet` |
+| Форма в панели снизу, после отправки показать сообщение | `showAppFormSheet` |
 | Панель внизу | `AppBottomBar` |
-| Выбор из вариантов | `AppChip` в `AppChipRow` или `Wrap` |
+| Выбор из списка чипами, одного или нескольких | `AppChoiceChips` |
+| Один чип, чипы в одну строку | `AppChip`, `AppChipRow` |
 | Включённый фильтр с крестиком | `AppFilterChip` |
 | Вкладки | `AppSegmented` |
 | Поле, под которым открываются варианты | `AppSelectField` |
@@ -46,12 +50,13 @@ flutter run -d chrome -t lib/gallery.dart
 | Крупный выбор (роль, язык) | `AppOptionCard` |
 | Один из нескольких в столбик, занятый красным | `AppOptionRow`. Время из записи: `TimeOptionRow` |
 | Карточка | `AppCard` |
+| Карточка с заголовком и меткой состояния | `AppTitledCard`, одна строка заголовка `AppCardTitle` |
 | Ссылка на другой экран: иконка, название, сколько там ждёт, стрелка | `AppLinkCard`, одна стрелка `AppNextArrow` |
 | Плитка с иконкой и подписью | `AppIconTile` |
 | Пункт главного меню с числом | `AppMenuItem` |
 | Кнопка на экране звонка | `AppCallButton` |
 | Строка с аватаром | `AppListRow`, `AppAvatar`: фото, готовая картинка или буква. Человек из данных: `MasterAvatar` |
-| Пусто или ошибка: чатов нет, нет связи | `AppEmpty` |
+| Пусто: чатов нет | `AppEmpty`. Ждём сервер или нет связи: `NotLoaded` в `lib/widgets` |
 | Ждём ответа, показать пока нечего | `AppLoading` |
 | Рейтинг, звёзды, поставить оценку | `AppRating`, `AppStars`, `AppStarsInput` |
 | Сколько каких оценок, с выбором | `AppRatingBars` |

@@ -50,17 +50,11 @@ class _Cities extends StatelessWidget {
       spacing: AppSpacing.lg,
       children: [
         Text(t('city.hint'), style: context.text.caption),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final city in [City.tashkent, ...cities])
-              AppChip(
-                label: t(city.textKey),
-                selected: city == homeCity.current,
-                onTap: () => Navigator.of(context).pop(city),
-              ),
-          ],
+        AppChoiceChips(
+          values: [City.tashkent, ...cities],
+          labelOf: (city) => t(city.textKey),
+          isSelected: (city) => city == homeCity.current,
+          onTap: Navigator.of(context).pop,
         ),
       ],
     );

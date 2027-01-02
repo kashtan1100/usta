@@ -10,7 +10,6 @@ import '../../l10n/translations.dart';
 import '../../models/staff/person.dart';
 import '../../ui_kit/ui_kit.dart';
 import 'reason_form.dart';
-import 'staff_rows.dart';
 
 /// Блокировка: срок, что станет с заказами человека, причина для него
 /// и заметка для своих.
@@ -158,7 +157,7 @@ class _Plan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return StaffCard(
+    return AppTitledCard(
       title: t('staff.block.effect'),
       children: [
         if (plan.isEmpty)

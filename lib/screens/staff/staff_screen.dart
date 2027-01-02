@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../data/staff/staff.dart';
+import '../../data/staff/staff_people.dart';
 import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/staff/staff_booking.dart';
 import '../../models/staff/staff_role.dart';
 import '../../ui_kit/ui_kit.dart';
-import '../../data/staff/staff_people.dart';
+import '../../widgets/not_loaded.dart';
 import 'bookings_screen.dart';
 import 'disputes_screen.dart';
 import 'log_screen.dart';
@@ -47,17 +48,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           maxWidth: AppWidth.page,
           children: [
             if (me == null || summary == null)
-              error == null
-                  ? AppLoading(label: t('common.loading'))
-                  : AppEmpty(
-                      icon: AppIcons.offline,
-                      title: t.error(error),
-                      hint: t('error.retryHint'),
-                      action: AppButton(
-                        label: t('common.retry'),
-                        onPressed: staff.load,
-                      ),
-                    )
+              NotLoaded(error: error, onRetry: staff.load)
             else ...[
               if (error != null) AppErrorText(t.error(error)),
               Text(

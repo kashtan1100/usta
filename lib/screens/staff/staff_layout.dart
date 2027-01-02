@@ -79,22 +79,7 @@ class _StaffSplitState extends State<StaffSplit> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: AppSpacing.xl,
                     children: [
-                      Row(
-                        spacing: AppSpacing.lg,
-                        children: [
-                          if (Navigator.of(context).canPop())
-                            const AppBackButton(),
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                widget.title,
-                                style: context.text.title,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      AppTitleRow(widget.title),
                       ...widget.list(selected, _open),
                     ],
                   ),
@@ -140,30 +125,14 @@ class StaffScreen extends StatelessWidget {
       child: Scaffold(
         body: Column(
           children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top + AppSpacing.sm,
-                bottom: AppSpacing.sm,
-              ),
-              child: AppContent(
-                // Ровно над карточкой: она такой же ширины.
-                maxWidth:
-                    MediaQuery.sizeOf(context).width < StaffColumns.twoColumns
-                    ? AppWidth.form
-                    : AppWidth.page,
-                child: Row(
-                  spacing: AppSpacing.lg,
-                  children: [
-                    const AppBackButton(),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(title, style: context.text.title),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            AppPageHeader(
+              title,
+              // Ровно над карточкой: она такой же ширины.
+              maxWidth:
+                  MediaQuery.sizeOf(context).width < StaffColumns.twoColumns
+                  ? AppWidth.form
+                  : AppWidth.page,
+              bottom: AppSpacing.sm,
             ),
             Expanded(child: child),
           ],

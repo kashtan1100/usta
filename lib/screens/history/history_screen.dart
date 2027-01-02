@@ -53,17 +53,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
           t(widget.toMe ? 'history.toMeHint' : 'history.mineHint'),
           style: context.text.lead,
         ),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final done in [false, true])
-              AppChip(
-                label: t(done ? 'history.done' : 'common.all'),
-                selected: done == _onlyDone,
-                onTap: () => _filter(done),
-              ),
-          ],
+        AppChoiceChips(
+          values: const [false, true],
+          labelOf: (done) => t(done ? 'history.done' : 'common.all'),
+          isSelected: (done) => done == _onlyDone,
+          onTap: _filter,
         ),
         // Отзыв могли оставить прямо отсюда.
         ListenableBuilder(

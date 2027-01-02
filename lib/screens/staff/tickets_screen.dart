@@ -8,8 +8,8 @@ import '../../l10n/translations.dart';
 import '../../models/schedule.dart';
 import '../../models/staff/staff_ticket.dart';
 import '../../ui_kit/ui_kit.dart';
+import '../../widgets/last_message_mark.dart';
 import 'staff_layout.dart';
-import 'staff_rows.dart';
 import 'ticket_view.dart';
 
 /// Обращения: новые, мои, чужие и закрытые. Справа или отдельным экраном
@@ -34,17 +34,11 @@ class _TicketsScreenState extends State<TicketsScreen> {
       list: (selected, onOpen) => [
         ListenableBuilder(
           listenable: staffSupport,
-          builder: (context, _) => Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final list in TicketList.values)
-                AppChip(
-                  label: _label(t, list),
-                  selected: list == _list,
-                  onTap: () => setState(() => _list = list),
-                ),
-            ],
+          builder: (context, _) => AppChoiceChips(
+            values: TicketList.values,
+            labelOf: (list) => _label(t, list),
+            isSelected: (list) => list == _list,
+            onTap: (list) => setState(() => _list = list),
           ),
         ),
         StaffList<StaffTicket>(
@@ -101,7 +95,7 @@ class _TicketCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.xxs,
         children: [
-          CardTitle(
+          AppCardTitle(
             t.nameOr(info.userName, info.userId),
             label: t.staffTicketState(info),
             tone: info.tone,
@@ -132,12 +126,7 @@ class _TicketCard extends StatelessWidget {
                   style: context.text.body,
                 ),
               ),
-              if (ticket.unread > 0)
-                Semantics(
-                  label: t('chats.unread', {'count': ticket.unread}),
-                  excludeSemantics: true,
-                  child: AppCountBadge(ticket.unread),
-                ),
+              if (ticket.unread > 0) UnreadBadge(ticket.unread),
             ],
           ),
           Text(

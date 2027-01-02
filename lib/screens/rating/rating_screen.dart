@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
-import '../../data/bookings.dart';
 import '../../data/paged.dart';
 import '../../data/reviews.dart';
 import '../../data/session.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/rating.dart';
@@ -13,7 +10,7 @@ import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/paged_view.dart';
 import '../../widgets/rating_summary.dart';
-import '../booking/booking_screen.dart';
+import '../booking/open_booking.dart';
 
 /// Рейтинг вошедшего мастера: из чего сложился и что его изменило.
 /// Макета нет. Нажатие на событие открывает запись, из-за которой оно было.
@@ -26,7 +23,6 @@ class RatingScreen extends StatefulWidget {
 
 class _RatingScreenState extends State<RatingScreen> {
   final _events = PagedList<RatingEvent>(loadRatingEvents);
-  bool _opening = false;
 
   @override
   void initState() {
@@ -41,19 +37,9 @@ class _RatingScreenState extends State<RatingScreen> {
   }
 
   Future<void> _open(RatingEvent event) async {
-    if (_opening) return;
-    _opening = true;
-    try {
-      final booking = await bookings.find(event.bookingId);
-      if (!mounted) return;
-      await openScreen(context, BookingScreen(booking));
-      // Там могли оспорить неявку.
-      if (mounted) await _events.restart();
-    } on ApiException catch (error) {
-      if (mounted) showAppMessage(context, context.t.error(error));
-    } finally {
-      _opening = false;
-    }
+    final isBack = await openBookingById(context, event.bookingId);
+    // Там могли оспорить неявку.
+    if (isBack && mounted) await _events.restart();
   }
 
   @override

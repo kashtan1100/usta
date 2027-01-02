@@ -146,6 +146,17 @@ Row page(List<Row> rows, Object Function(Row last) cursor) {
   };
 }
 
+/// Страница переписки: внутри неё сначала старые. [isDescending]: база
+/// отдала строки от новых к старым.
+Row messagePage(List<Row> rows, {bool isDescending = true}) {
+  final result = page(rows, (last) => last['id'] as int);
+  final items = result['items'] as List<Row>;
+  return {
+    'items': isDescending ? items.reversed.toList() : items,
+    'next': result['next'],
+  };
+}
+
 /// В базе лежит только след ключа: украдут базу, а войти не смогут.
 String hashToken(String token) => sha256.convert(utf8.encode(token)).toString();
 

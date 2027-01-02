@@ -26,7 +26,6 @@
     "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
     "hours": "{count, plural, one {# час} few {# часа} many {# часов} other {# часа}}",
     "minutes": "{count, plural, one {# минута} few {# минуты} many {# минут} other {# минуты}}",
-    "seconds": "{count, plural, one {# секунда} few {# секунды} many {# секунд} other {# секунды}}",
     "prevMonth": "Предыдущий месяц",
     "nextMonth": "Следующий месяц",
     "prevPhoto": "Предыдущее фото",
@@ -673,7 +672,6 @@
     "removeText": "Записи с этим адресом не изменятся"
   },
   "map": {
-    "title": "Где это?",
     "move": "Передвиньте карту так, чтобы булавка показывала на нужное место",
     "pick": "Выбрать эту точку",
     "locate": "Определить моё место",

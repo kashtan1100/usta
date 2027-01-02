@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../data/staff/staff_people.dart';
@@ -10,6 +8,7 @@ import '../../ui_kit/ui_kit.dart';
 import 'person_view.dart';
 import 'staff_layout.dart';
 import 'staff_rows.dart';
+import 'staff_search.dart';
 
 /// Люди: поиск по имени, номеру в базе или телефону целиком. По части
 /// телефона сервер не ищет.
@@ -25,20 +24,9 @@ class PeopleScreen extends StatefulWidget {
 class _PeopleScreenState extends State<PeopleScreen> {
   late PeopleFilter _filter = widget.filter;
   String _query = '';
-  Timer? _typing;
-
-  @override
-  void dispose() {
-    _typing?.cancel();
-    super.dispose();
-  }
 
   void _search(String text) {
-    _typing?.cancel();
-    _typing = Timer(
-      const Duration(milliseconds: 400),
-      () => setState(() => _query = text.trim()),
-    );
+    setState(() => _query = text.trim());
   }
 
   @override
@@ -49,18 +37,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
       detail: StaffPersonView.new,
       screen: StaffPersonScreen.new,
       list: (selected, onOpen) => [
-        AppSearchField(hint: t('staff.people.search'), onChanged: _search),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final filter in PeopleFilter.values)
-              AppChip(
-                label: t(filter.labelKey),
-                selected: filter == _filter,
-                onTap: () => setState(() => _filter = filter),
-              ),
-          ],
+        StaffSearch(hint: t('staff.people.search'), onSearch: _search),
+        AppChoiceChips(
+          values: PeopleFilter.values,
+          labelOf: (filter) => t(filter.labelKey),
+          isSelected: (filter) => filter == _filter,
+          onTap: (filter) => setState(() => _filter = filter),
         ),
         StaffList<PersonRow>(
           key: ValueKey((_query, _filter)),

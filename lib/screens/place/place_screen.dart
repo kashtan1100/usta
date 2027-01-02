@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../data/api.dart';
 import '../../data/places.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/place.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/point_field.dart';
+import '../../widgets/saving_state.dart';
 import 'point_screen.dart';
 
 /// Новое место или правка старого. Закрывается с сохранённым местом,
@@ -29,7 +28,7 @@ class PlaceScreen extends StatefulWidget {
   State<PlaceScreen> createState() => _PlaceScreenState();
 }
 
-class _PlaceScreenState extends State<PlaceScreen> {
+class _PlaceScreenState extends State<PlaceScreen> with SavingState {
   late final Place? _old = widget.place;
   late final _address = TextEditingController(
     text: _old?.address ?? widget.address,
@@ -43,7 +42,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
   /// Название своё, а не из готовых. null, пока не знаем переводов.
   bool? _custom;
   bool _showError = false;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -88,8 +86,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    FocusManager.instance.primaryFocus?.unfocus();
     if (_address.text.trim().isEmpty) {
       setState(() => _showError = true);
       scrollToField(_addressKey);
@@ -102,17 +98,15 @@ class _PlaceScreenState extends State<PlaceScreen> {
       details: _details.text.trim(),
       point: _point,
     );
-    setState(() => _saving = true);
-    try {
-      final saved = await (_old == null
+    late final Place saved;
+    final isSaved = await save(
+      () async => saved = await (_old == null
           ? places.add(place)
-          : places.update(place));
-      if (!mounted) return;
-      showAppMessage(context, context.t('place.saved'));
-      Navigator.of(context).pop(saved);
-    } on ApiException catch (error) {
-      _failed(error);
-    }
+          : places.update(place)),
+    );
+    if (!isSaved || !mounted) return;
+    showAppMessage(context, context.t('place.saved'));
+    Navigator.of(context).pop(saved);
   }
 
   Future<void> _remove() async {
@@ -124,22 +118,11 @@ class _PlaceScreenState extends State<PlaceScreen> {
       confirmLabel: t('place.remove'),
       cancelLabel: t('common.cancel'),
     );
-    if (!confirmed || !mounted || _saving) return;
-    setState(() => _saving = true);
-    try {
-      await places.remove(_old!);
-      if (!mounted) return;
-      showAppMessage(context, t('place.removed'));
-      Navigator.of(context).pop();
-    } on ApiException catch (error) {
-      _failed(error);
-    }
-  }
-
-  void _failed(ApiException error) {
-    if (!mounted) return;
-    setState(() => _saving = false);
-    showAppMessage(context, context.t.error(error));
+    if (!confirmed || !mounted) return;
+    final isRemoved = await save(() => places.remove(_old!));
+    if (!isRemoved || !mounted) return;
+    showAppMessage(context, t('place.removed'));
+    Navigator.of(context).pop();
   }
 
   @override
@@ -151,7 +134,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       gap: 24,
       bottom: AppButton(
         label: t('common.save'),
-        loading: _saving,
+        loading: saving,
         onPressed: _save,
       ),
       children: [
@@ -220,7 +203,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
           AppButton(
             label: t('place.remove'),
             kind: AppButtonKind.secondary,
-            onPressed: _saving ? null : _remove,
+            onPressed: saving ? null : _remove,
           ),
       ],
     );

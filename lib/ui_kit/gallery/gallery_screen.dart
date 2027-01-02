@@ -280,7 +280,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _chips() => AppSection(
-    title: 'AppChip, AppFilterChip, AppSegmented',
+    title: 'AppChip, AppChoiceChips, AppFilterChip, AppSegmented',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.lg,
@@ -352,10 +352,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
         AppSelectField(
           label: 'Профессия',
           value: 'Сантехник',
-          child: Wrap(
-            children: [
-              AppChip(label: 'Сантехник', selected: true, onTap: () {}),
-            ],
+          child: AppChoiceChips(
+            values: const ['Сантехник', 'Электрик', 'Плитка'],
+            labelOf: (trade) => trade,
+            isSelected: (trade) => trade == 'Сантехник',
+            onTap: (_) {},
           ),
         ),
         AppField(
@@ -448,24 +449,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
             isBusy: (day) => day.day % 9 == 0,
             onTap: (day) => setState(() => _date = day),
           ),
-          const AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.md,
-              children: [
-                AppAmountRow(
-                  label: 'Работа',
-                  hint: '5 ч по 80 000 сум',
-                  value: '400 000 сум',
-                ),
-                AppAmountRow(label: 'Материалы', value: '150 000 сум'),
-                AppAmountRow(
-                  label: 'Итого',
-                  value: '550 000 сум',
-                  isTotal: true,
-                ),
-              ],
-            ),
+          const AppTitledCard(
+            title: 'AppTitledCard',
+            label: 'label',
+            tone: AppStatusTone.waiting,
+            children: [
+              AppAmountRow(
+                label: 'Работа',
+                hint: '5 ч по 80 000 сум',
+                value: '400 000 сум',
+              ),
+              AppAmountRow(label: 'Материалы', value: '150 000 сум'),
+              AppAmountRow(label: 'Итого', value: '550 000 сум', isTotal: true),
+            ],
           ),
           const AppNotice(
             title: 'Не сообщайте код заранее',

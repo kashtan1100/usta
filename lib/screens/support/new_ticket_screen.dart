@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/api.dart';
 import '../../data/conversation.dart';
 import '../../data/session.dart';
 import '../../data/support.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/support_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/booking.dart';
@@ -14,6 +12,8 @@ import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/device_photo.dart';
 import '../../widgets/live_data.dart';
+import '../../widgets/photo_tiles.dart';
+import '../../widgets/saving_state.dart';
 import 'support_screen.dart';
 import 'ticket_screen.dart';
 
@@ -32,7 +32,7 @@ class NewTicketScreen extends StatefulWidget {
   State<NewTicketScreen> createState() => _NewTicketScreenState();
 }
 
-class _NewTicketScreenState extends State<NewTicketScreen> {
+class _NewTicketScreenState extends State<NewTicketScreen> with SavingState {
   /// Столько же пускает сервер.
   static const _maxPhotos = 5;
   static const _maxText = 4000;
@@ -45,7 +45,6 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
   /// Повтор после обрыва идёт с тем же номером, и второго обращения не будет.
   /// Поправили текст: это уже другое.
   String _key = Conversations.newKey();
-  bool _sending = false;
   bool _showError = false;
 
   @override
@@ -66,32 +65,24 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
   }
 
   Future<void> _send() async {
-    if (_sending) return;
-    FocusManager.instance.primaryFocus?.unfocus();
     final text = _text.text.trim();
     if (text.isEmpty) {
       setState(() => _showError = true);
       scrollToField(_textField);
       return;
     }
-    setState(() => _sending = true);
-    final Ticket ticket;
-    try {
-      ticket = await support.create(
+    late final Ticket ticket;
+    final isSent = await save(
+      () async => ticket = await support.create(
         key: _key,
         toMe: widget.toMe ?? session.role == UserRole.master,
         topic: _topic,
         bookingId: widget.booking?.id,
         text: text,
         photos: _photos,
-      );
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _sending = false);
-      showAppMessage(context, context.t.error(error));
-      return;
-    }
-    if (!mounted) return;
+      ),
+    );
+    if (!isSent || !mounted) return;
     showAppMessage(context, context.t('support.sent'));
     _replace(ticket);
   }
@@ -116,7 +107,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
           bottom: isSignedIn
               ? AppButton(
                   label: t('chat.send'),
-                  loading: _sending,
+                  loading: saving,
                   onPressed: _send,
                 )
               : null,
@@ -148,17 +139,11 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         ),
       AppField(
         label: t('support.topicTitle'),
-        child: Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final topic in SupportTopic.values)
-              AppChip(
-                label: t(topic.labelKey),
-                selected: topic == _topic,
-                onTap: () => _edit(() => _topic = topic),
-              ),
-          ],
+        child: AppChoiceChips(
+          values: SupportTopic.values,
+          labelOf: (topic) => t(topic.labelKey),
+          isSelected: (topic) => topic == _topic,
+          onTap: (topic) => _edit(() => _topic = topic),
         ),
       ),
       AppTextField(
@@ -176,11 +161,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.sm,
         children: [
-          AppGrid(
-            minItemWidth: 110,
-            minColumns: 3,
-            gap: AppSpacing.sm,
-            rowGap: AppSpacing.sm,
+          PhotoGrid(
             children: [
               for (final photo in _photos) _photo(t, photo),
               if (_photos.length < _maxPhotos)
@@ -195,16 +176,12 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
 
   Widget _photo(Translations t, TicketPhoto photo) => Stack(
     children: [
-      AppPhoto(smallPhoto(photo.bytes), label: t('common.photo'), height: 108),
-      Positioned(
-        right: AppSpacing.sm,
-        top: AppSpacing.sm,
-        child: AppIconButton(
-          icon: AppIcons.close,
-          label: t('newWork.removePhoto'),
-          onPressed: () => _edit(() => _photos.remove(photo)),
-        ),
+      AppPhoto(
+        smallPhoto(photo.bytes),
+        label: t('common.photo'),
+        height: PhotoGrid.height,
       ),
+      RemovePhotoButton(onTap: () => _edit(() => _photos.remove(photo))),
     ],
   );
 }

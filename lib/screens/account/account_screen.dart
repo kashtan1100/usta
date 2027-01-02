@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api.dart';
 import '../../data/session.dart';
-import '../../l10n/error_labels.dart';
 import '../../l10n/translations.dart';
 import '../../models/account.dart';
 import '../../models/user_role.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/account_actions.dart';
 import '../../widgets/avatar_field.dart';
-import '../../widgets/login_methods.dart';
 import '../../widgets/language_chooser.dart';
+import '../../widgets/login_methods.dart';
+import '../../widgets/saving_state.dart';
 import '../../widgets/staff_entry_card.dart';
 import '../../widgets/support_card.dart';
 import '../../widgets/theme_chooser.dart';
@@ -29,9 +28,8 @@ class AccountScreen extends StatefulWidget {
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
-class _AccountScreenState extends State<AccountScreen> {
+class _AccountScreenState extends State<AccountScreen> with SavingState {
   final _name = TextEditingController(text: session.account?.name);
-  bool _saving = false;
   bool _showError = false;
 
   @override
@@ -56,19 +54,8 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() => _showError = true);
       return;
     }
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _saving = true);
-    String message;
-    try {
-      await session.setName(_name.text.trim());
-      if (!mounted) return;
-      message = context.t('profile.saved');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      message = context.t.error(error);
-    }
-    setState(() => _saving = false);
-    showAppMessage(context, message);
+    final isSaved = await save(() => session.setName(_name.text.trim()));
+    if (isSaved && mounted) showAppMessage(context, context.t('profile.saved'));
   }
 
   @override
@@ -114,7 +101,7 @@ class _AccountScreenState extends State<AccountScreen> {
             )
           : AppButton(
               label: t('common.save'),
-              loading: _saving,
+              loading: saving,
               onPressed: _save,
             ),
       children: [

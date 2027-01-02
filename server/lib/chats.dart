@@ -182,14 +182,11 @@ Future<Row> _loadMessages(
     'ORDER BY m.id ${after == null ? 'DESC' : 'ASC'} LIMIT ${pageSize + 1}',
     {'user': pair.user, 'chat': chat['id'], 'before': ?before, 'after': ?after},
   );
-  final result = page([
-    for (final row in rows) row['message'] as Row,
-  ], (last) => last['id'] as int);
-  final items = result['items'] as List<Row>;
   return {
     'chat': chat,
-    'items': after == null ? items.reversed.toList() : items,
-    'next': result['next'],
+    ...messagePage([
+      for (final row in rows) row['message'] as Row,
+    ], isDescending: after == null),
   };
 }
 
@@ -201,7 +198,7 @@ Future<Row> loadPairMessages(
   required int master,
   required int? before,
 }) async {
-  final result = page(
+  return messagePage(
     await db.rows(
       '''
       SELECT m.id, CASE WHEN m.sender_id = c.client_id THEN 'client'
@@ -216,12 +213,7 @@ Future<Row> loadPairMessages(
       ''',
       {'client': client, 'master': master, 'before': before},
     ),
-    (row) => row['id'] as int,
   );
-  return {
-    'items': (result['items'] as List<Row>).reversed.toList(),
-    'next': result['next'],
-  };
 }
 
 /// Отправляет и отвечает перепиской и этим сообщением. Повтор с тем же `key`
