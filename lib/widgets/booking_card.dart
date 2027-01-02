@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../data/bookings.dart';
 import '../l10n/booking_labels.dart';
-import '../l10n/formats.dart';
 import '../l10n/reliability_labels.dart';
 import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
+import '../l10n/trip_labels.dart';
 import '../models/booking.dart';
 import '../models/chat.dart';
 import '../ui_kit/ui_kit.dart';
@@ -14,7 +13,7 @@ import 'master_avatar.dart';
 import 'spare_times.dart';
 
 /// Запись в списке. Если она ждёт моего ответа, сразу видны кнопки, у новой
-/// заявки мастера ещё сколько ехать, у законченной оценка.
+/// заявки мастера ещё далеко ли ехать и его ли это зона, у законченной оценка.
 class BookingCard extends StatelessWidget {
   const BookingCard({super.key, required this.booking, required this.onTap});
 
@@ -28,9 +27,7 @@ class BookingCard extends StatelessWidget {
     final silence = t.silenceEffect(booking);
     final review = booking.review;
     final travel = t.travelNote(booking);
-    final distance = booking.isWaiting && !booking.isDeal
-        ? clientDistance(booking)
-        : null;
+    final trip = t.tripNote(booking);
     final name = booking.toMe ? t.clientName(booking) : booking.masterName;
     return AppCard(
       onTap: onTap,
@@ -57,10 +54,18 @@ class BookingCard extends StatelessWidget {
           ),
           if (note != null) Text(note, style: context.text.caption),
           if (silence != null) Text(silence, style: context.text.caption),
-          if (distance != null)
-            Text(
-              t('booking.fromMe', {'distance': t.distance(distance)}),
-              style: context.text.caption,
+          if (trip != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.xs,
+              children: [
+                AppIcon(
+                  AppIcons.pin,
+                  size: 20,
+                  color: context.colors.textSecondary,
+                ),
+                Expanded(child: Text(trip, style: context.text.caption)),
+              ],
             ),
           if (travel != null) Text(travel, style: context.text.captionStrong),
           if (booking.isWaiting && booking.rivals > 0)

@@ -45,8 +45,8 @@
 - `lib/main.dart`, `lib/app.dart`: запуск и настройка приложения
 - `lib/ui_kit/`: стили, компоненты, инструкция. Витрина: `flutter run -d chrome -t lib/gallery.dart`
 - `lib/screens/<экран>/`: экран и виджеты, нужные только ему
-- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
-- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа, `support_labels.dart`: обращение словами, `staff_labels.dart`: журнал, роли и действия сотрудников словами
+- `lib/models/`: модели. `nearby.dart`: расстояние и порядок «рядом». `travel_zone.dart`: куда мастер ездит, уровень точки (`zone.levelAt`) теми же правилами, что `server/lib/zones.dart`. `travel.dart`: договор о плате за проезд. `trip.dart`: сколько мастеру ехать до клиента и куда он ещё едет в этот день. `payment.dart`: платёж, `bill.dart`: счёт за работу, `estimate.dart`: смета, дополнения и приёмка, `reliability.dart`: отказы мастера, `move.dart`: другое время для заявки, `earnings.dart`: заработок, `avatar.dart`: фото или готовая картинка человека
+- `lib/l10n/`: переводы и форматы, сами тексты в `design/locales`. `booking_labels.dart`: статусы и подсказки записи, `call_labels.dart`: звонок словами, `travel_labels.dart`: проезд словами, `trip_labels.dart`: дорога мастера до клиента словами, `tripNote` одна на список, ответ и цену, `money_labels.dart`: смета, счёт и оплата словами, `reliability_labels.dart`: уровень и последствия отказа, `support_labels.dart`: обращение словами, `staff_labels.dart`: журнал, роли и действия сотрудников словами
 - `assets/`: шрифт, иконки, рисунки (взяты из SVG в макетах), `avatars/`: готовые аватары, имена должны совпадать с `server/lib/avatars.dart`
 - `test/screens_test.dart`: открывает экраны на разных размерах, новые добавлять сюда и в `test/language_test.dart`: он открывает их на всех языках
 
@@ -80,7 +80,7 @@
 - Телефон, адрес и чужую переписку не запрашивать заранее: только по кнопке и с причиной
 - В тестах: `test/fake_staff.dart` отвечает за сервер, `test/staff_states.dart`: готовые состояния, `test/staff_test.dart`: деньги, права и повтор
 
-`lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода. `open_booking.dart`: открыть запись, зная только номер, `openBookingById`.
+`lib/screens/booking/`, части экрана записи: `work_actions.dart`: кнопки о смете, оплате и приёмке, `booking_money.dart`: счёт, `estimate_card.dart`: смета, `price_form.dart`: сумма без сметы, `ask_change_form.dart`: что изменить в смете, `arrival_form.dart`: код прихода. `booking_place.dart`: куда ехать, `booking_map.dart`: карта записи, маленькая и большая, `place_facts.dart`: расстояние, зона и плата рядом с ней. `open_booking.dart`: открыть запись, зная только номер, `openBookingById`.
 
 `lib/widgets/`, общие виджеты, которым нужны модели или данные:
 
@@ -153,6 +153,7 @@
 | Снять на камеру (компьютер) | `photo/camera_screen.dart` |
 | Записи, с календарём | `bookings/bookings_screen.dart` |
 | Запись | `booking/booking_screen.dart` |
+| Куда ехать, большая карта | `booking/place_map_screen.dart` |
 | Предложить другое время | `move/moves_screen.dart` |
 | Другое время | `move/pick_time_screen.dart` |
 | Могу и в другое время | `move/spare_times_screen.dart` |

@@ -39,6 +39,7 @@ class Travel {
   const Travel({
     required this.isNegotiable,
     required this.agreed,
+    this.level,
     this.distanceKm,
     this.beyondKm,
     this.price,
@@ -54,6 +55,10 @@ class Travel {
   /// false: адрес в зоне, и всё как обычно.
   final bool isNegotiable;
   final bool agreed;
+
+  /// Где адрес относительно зоны. Решил сервер по точному адресу, поэтому
+  /// по примерному кругу на карте не пересчитывать.
+  final TravelLevel? level;
   final int? distanceKm;
   final int? beyondKm;
 

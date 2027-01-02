@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:usta/app.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
+import 'package:usta/data/bookings.dart';
 import 'package:usta/data/catalog.dart';
 import 'package:usta/data/location.dart';
 import 'package:usta/models/master_form.dart';
@@ -13,6 +14,7 @@ import 'package:usta/data/session.dart';
 import 'package:usta/models/trade.dart';
 import 'package:usta/models/user_role.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
+import 'package:usta/screens/booking/place_map_screen.dart';
 import 'package:usta/screens/bookings/bookings_screen.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/screens/account/account_screen.dart';
@@ -657,6 +659,67 @@ void main() {
         await tester.pumpWidget(const UstaApp());
         await tester.pumpAndSettle();
         await checkMoneyScreens(tester, server);
+      });
+
+      testWidgets('куда ехать: $name, шрифт x$textScale', (tester) async {
+        setScreen(tester, screen, textScale);
+        final server = await FakeServer.install();
+        await server.signIn(
+          form: const MasterForm(
+            trades: {Trade.plumber},
+            experience: Experience.from1to3,
+            fullName: 'Абдурахмон Мирзаахмедов',
+            districts: 'Чиланзар',
+            priceFrom: 150000,
+            point: LatLng(41.3, 69.25),
+          ),
+        );
+        findLocation = () async =>
+            (point: const LatLng(41.35, 69.3), accuracy: 900.0);
+        final booking = server.addBooking(
+          toMe: true,
+          actions: ['accept', 'offer', 'decline'],
+          body: {'travel': FakeServer.travelJson()},
+        );
+        for (final hour in [12, 15, 18]) {
+          server.addBooking(
+            toMe: true,
+            hour: hour,
+            status: 'accepted',
+            body: {if (hour == 18) 'point': null},
+          );
+        }
+        await tester.pumpWidget(const UstaApp());
+        await tester.pumpAndSettle();
+        await bookings.load();
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) => BookingScreen(bookings.byId(1)!),
+              ),
+            );
+        await tester.pumpAndSettle();
+        Future<void> open(Finder finder, Type screen) =>
+            openScreen(tester, finder, screen);
+        await open(find.bySemanticsLabel('Открыть карту'), PlaceMapScreen);
+        // Карте остаётся не меньше трети экрана.
+        expect(
+          tester.getSize(find.byType(AppMap)).height,
+          greaterThan(screen.$1.height / 3),
+        );
+        await open(find.text('Определить моё место'), PlaceMapScreen);
+        expect(find.textContaining('ошибка до'), findsOneWidget);
+        booking.addAll({
+          'status': 'accepted',
+          'address': 'Чиланзар, 9-й квартал, дом 12, подъезд 3, квартира 45',
+          'point': FakeServer.exactPoint,
+          'area': null,
+        });
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        await open(find.text('Маршрут'), PlaceMapScreen);
+        await open(find.byTooltip('Назад'), BookingScreen);
       });
 
       testWidgets('другое время: $name, шрифт x$textScale', (tester) async {

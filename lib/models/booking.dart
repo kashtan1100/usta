@@ -355,6 +355,24 @@ class Booking {
   /// Заявке подбирают другое время. [starts] это то, которое хотел клиент.
   bool get isMoving => status == BookingStatus.moving;
 
+  /// Куда ехать: точно, а пока мастер не ответил, до километра. null, если
+  /// клиент не отметил место на карте или заявка закрыта.
+  LatLng? get place => point ?? area;
+
+  /// Когда мастер у клиента: само окно и время по согласованной смете,
+  /// она может занять и другие дни.
+  List<(DateTime, DateTime)> get visitTimes {
+    final agreed = [
+      for (final estimate in [?estimates?.main, ...?estimates?.extras])
+        if (estimate.status == EstimateStatus.approved)
+          for (final time in estimate.times) (time.starts, time.ends),
+    ];
+    return [
+      if (!agreed.any((time) => dayOf(time.$1) == day)) (starts, ends),
+      ...agreed,
+    ];
+  }
+
   /// О проезде договариваются, и сама такая заявка не закрепится.
   bool get isDeal => travel?.isNegotiable ?? false;
 

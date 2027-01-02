@@ -14,6 +14,7 @@ import 'package:usta/data/schedule.dart';
 import 'package:usta/data/session.dart';
 import 'package:usta/l10n/booking_labels.dart';
 import 'package:usta/l10n/travel_labels.dart';
+import 'package:usta/l10n/trip_labels.dart';
 import 'package:usta/l10n/formats.dart';
 import 'package:usta/l10n/translations.dart';
 import 'package:usta/models/booking.dart';
@@ -27,6 +28,7 @@ import 'package:usta/models/trade.dart';
 import 'package:usta/screens/account/account_screen.dart';
 import 'package:usta/screens/blocked/blocked_screen.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
+import 'package:usta/screens/booking/place_map_screen.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
 import 'package:usta/screens/collection/collection_screen.dart';
@@ -556,7 +558,8 @@ void main() {
               ..bookingStatus(booking)
               ..bookingNote(booking)
               ..bookingHints(booking)
-              ..travelNote(booking);
+              ..travelNote(booking)
+              ..tripNote(booking);
           }
           // Звонок со всеми подписями: он стоит поверх остальных экранов.
           for (final refusal in [null, 'offline', 'busy', 'failed']) {
@@ -606,6 +609,9 @@ void main() {
             ...await supportScreens(items.first),
             ...await staffScreens(server),
             for (final booking in items) BookingScreen(booking),
+            for (final booking in items)
+              if (booking.toMe && booking.place != null)
+                PlaceMapScreen(booking),
             const MovesScreen(),
             for (final booking in items)
               if (booking.isMoving) PickTimeScreen(booking),

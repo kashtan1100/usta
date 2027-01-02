@@ -162,6 +162,13 @@ class _BookingPageState extends State<_BookingPage> {
     final code = _booking.arrivalCode;
     final review = _booking.review;
     final phone = _booking.phone;
+    // Мастер решает, ехать ли, или собирается в дорогу: место сразу под
+    // временем. Когда он уже приехал, важнее смета и деньги.
+    final isPlaceFirst =
+        _booking.toMe &&
+        (_booking.isWaiting ||
+            _booking.isMoving ||
+            _booking.status == BookingStatus.accepted);
     final actions = workActions(
       context,
       _booking,
@@ -174,6 +181,7 @@ class _BookingPageState extends State<_BookingPage> {
       bottom: _bottom(master, actions),
       children: [
         _status(),
+        if (isPlaceFirst) BookingPlace(_booking),
         ..._move(),
         if (!SparesCard.isEmpty(_booking))
           SparesCard(
@@ -218,7 +226,8 @@ class _BookingPageState extends State<_BookingPage> {
             ),
           ),
         if (review != null) ReviewCard(review: review),
-        if (!BookingPlace.isEmpty(_booking)) BookingPlace(_booking),
+        if (!isPlaceFirst && !BookingPlace.isEmpty(_booking))
+          BookingPlace(_booking),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

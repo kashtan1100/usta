@@ -315,6 +315,61 @@ void main() {
       await expectHidden(id);
     });
 
+    test('подбирают другое время: мастеру тоже только район', () async {
+      final id = await book();
+      final rival = (await other.ok('POST', '/bookings', {
+        'masterId': masterId,
+        'task': 'Засор',
+        'address': 'Амира Темура, 1',
+        'day': '2027-01-05',
+        'hour': 9,
+      }))['id'];
+      await master.ok('POST', '/bookings/$rival/accept');
+      final moving = await master.ok('GET', '/bookings/$id');
+      expect(moving['status'], 'moving');
+      expect(moving['phone'], isNull);
+      await expectHidden(id, area: {'lat': 41.29, 'lng': 69.2});
+    });
+
+    test(
+      'до приёма мастер не узнает адрес, точку и телефон ниоткуда',
+      () async {
+        // Одна запись принята, вторая на тот же день ещё ждёт: приложение
+        // показывает их на одной карте.
+        final taken = await book();
+        await master.ok('POST', '/bookings/$taken/accept');
+        final id =
+            ((await other.ok('POST', '/bookings', {
+                  'masterId': masterId,
+                  'task': 'Засор',
+                  'address': 'Юнусабад, дом 77',
+                  'lat': 41.367891,
+                  'lng': 69.287654,
+                  'day': '2027-01-05',
+                  'hour': 12,
+                }))['id'])
+                as int;
+        final answers = [
+          jsonEncode(await master.ok('GET', '/bookings/$id')),
+          jsonEncode(await list(master, 'GET', '/bookings')),
+          jsonEncode(await master.ok('GET', '/chats')),
+          jsonEncode(
+            await master.ok('GET', '/bookings/month?side=master&month=2027-01'),
+          ),
+          jsonEncode(await master.ok('GET', '/me/schedule')),
+        ];
+        for (final text in answers) {
+          for (final secret in ['дом 77', '41.367', '69.287', '901234562']) {
+            expect(text, isNot(contains(secret)));
+          }
+        }
+        expect((jsonDecode(answers.first) as Map)['area'], {
+          'lat': 41.37,
+          'lng': 69.29,
+        });
+      },
+    );
+
     test('после отказа скрыто, у клиента осталось', () async {
       final id = await book();
       final declined = await master.ok('POST', '/bookings/$id/decline');

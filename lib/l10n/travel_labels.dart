@@ -33,12 +33,24 @@ extension TravelLabels on Translations {
       return null;
     } else if (price != null) {
       text = sum(price);
+    } else if (booking.toMe) {
+      // Расстояние мастеру говорит дорога от него: `tripNote`.
+      return travelEstimate(booking);
     } else {
       return travelDistance(travel.distanceKm, travel.beyondKm) ??
           this('travel.unknown');
     }
     return this('travel.note', {'text': text});
   }
+
+  /// «Примерная плата за проезд: 70 000 сум». null, если цену уже назвали
+  /// или платить не за что.
+  String? travelEstimate(Booking booking) =>
+      switch (booking.isWaiting ? booking.travel : null) {
+        Travel(price: null, :final suggestedPrice?) =>
+          '${this('travel.estimate')}: ${sum(suggestedPrice)}',
+        _ => null,
+      };
 
   /// Кто назвал последнюю цену.
   String offeredBy(TravelOffer offer, {required bool toMe}) => this(

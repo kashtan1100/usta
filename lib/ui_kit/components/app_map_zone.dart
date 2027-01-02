@@ -31,10 +31,16 @@ class AppMapCircle {
 /// Передать в `AppMap.zone`. Рядом с картой объяснить цвета: [AppZoneMark].
 @immutable
 class AppMapZone {
-  const AppMapZone(this.circles, {this.near = 0});
+  const AppMapZone(this.circles, {this.near = 0, this.isBackground = false});
 
   final List<AppMapCircle> circles;
   final double near;
+
+  /// Закрасить бледнее: зона здесь для справки, а главное на карте другое.
+  final bool isBackground;
+
+  AppMapZone get asBackground =>
+      AppMapZone(circles, near: near, isBackground: true);
 
   /// Чтобы зона была видна целиком: `AppMap.fit`.
   List<LatLng> get bounds => [
@@ -47,10 +53,11 @@ class AppMapZone {
   bool operator ==(Object other) =>
       other is AppMapZone &&
       other.near == near &&
+      other.isBackground == isBackground &&
       listEquals(other.circles, circles);
 
   @override
-  int get hashCode => Object.hash(near, Object.hashAll(circles));
+  int get hashCode => Object.hash(near, isBackground, Object.hashAll(circles));
 }
 
 /// Карта Яндекса и в тёмной теме светлая: на ней нужен цвет светлой темы.
@@ -61,6 +68,9 @@ AppColors appZoneColors(BuildContext context) =>
 const _fill = 0.45;
 const _nearFill = 0.2;
 const _nearLine = 0.4;
+
+/// Во сколько раз бледнее заливка у [AppMapZone.isBackground].
+const _background = 0.4;
 
 /// Рисует [AppMapZone]. Слой карты, ставит его сам `AppMap`.
 class AppMapZoneLayer extends StatefulWidget {
@@ -118,6 +128,7 @@ class _AppMapZoneLayerState extends State<AppMapZoneLayer> {
           inside: paths(_inside),
           near: paths(_near),
           color: appZoneColors(context).zone,
+          strength: widget.zone.isBackground ? _background : 1,
         ),
       ),
     );
@@ -132,11 +143,15 @@ class _ZonePainter extends CustomPainter {
     required this.inside,
     required this.near,
     required this.color,
+    required this.strength,
   });
 
   final List<Path> inside;
   final List<Path> near;
   final Color color;
+
+  /// Множитель заливки.
+  final double strength;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -165,7 +180,7 @@ class _ZonePainter extends CustomPainter {
       ..color = color.withValues(alpha: line);
     final body = Paint()
       ..blendMode = BlendMode.src
-      ..color = color.withValues(alpha: fill);
+      ..color = color.withValues(alpha: fill * strength);
     for (final path in paths) {
       canvas.drawPath(path, border);
     }

@@ -257,7 +257,9 @@ void main() {
         actions: ['accept', 'offer', 'decline'],
       );
       await openBooking(tester);
-      expect(text('≈ 20 км, из них 12 км'), findsOneWidget);
+      // Себя на карте мастер не отметил: считаем от середины его зоны.
+      expect(text('≈ 20 км от центра вашей зоны'), findsOneWidget);
+      expect(text('За вашей зоной, дальше на 12 км'), findsOneWidget);
       expect(text('Потом заявка закрепится'), findsNothing);
       expect(text('Сама заявка не закрепится'), findsOneWidget);
       expect(text('когда запись подтвердится'), findsOneWidget);

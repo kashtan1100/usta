@@ -6,6 +6,7 @@ import '../../l10n/travel_labels.dart';
 import '../../models/booking.dart';
 import '../../models/schedule.dart';
 import '../../models/travel.dart';
+import '../../models/travel_zone.dart';
 import '../../ui_kit/ui_kit.dart';
 
 /// Плата за проезд: о какой цене речь, чья очередь, как договаривались
@@ -29,13 +30,13 @@ class BookingTravel extends StatelessWidget {
         _price(context),
         if (booking.isWaiting && !travel.agreed) ..._open(context),
         if (payment != null) _payment(context, payment),
-        if (distance != null)
-          Text(distance, style: context.text.caption)
-        else if (booking.isWaiting)
-          Text(
-            t(booking.toMe ? 'travel.noPointToMe' : 'travel.unknown'),
-            style: context.text.caption,
-          ),
+        // Мастеру, пока он решает, о дороге рассказывает карта рядом:
+        // два разных расстояния только путали бы.
+        if (!(booking.toMe && booking.isWaiting))
+          if (distance != null)
+            Text(distance, style: context.text.caption)
+          else if (booking.isWaiting)
+            Text(t('travel.unknown'), style: context.text.caption),
         if (travel.offers.length > 1) _history(context),
       ],
     );
@@ -84,7 +85,13 @@ class BookingTravel extends StatelessWidget {
                 : 'travel.turnMaster',
           ),
           if (price == null)
-            t(toMe ? 'travel.firstToMe' : 'travel.firstMine')
+            t(
+              !toMe
+                  ? 'travel.firstMine'
+                  : travel.level == TravelLevel.unknown
+                  ? 'travel.firstToMeUnknown'
+                  : 'travel.firstToMe',
+            )
           else if (travel.chargeOnAccept)
             t(toMe ? 'travel.chargeToMe' : 'travel.chargeMine', {
               'price': t.sum(price),

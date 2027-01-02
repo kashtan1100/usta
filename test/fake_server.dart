@@ -280,7 +280,7 @@ class FakeServer {
       'photos': <String>[],
       'address': hidden ? '' : 'Чиланзар, дом 12',
       'point': hidden ? null : exactPoint,
-      'area': hidden && status == 'pending'
+      'area': hidden && const {'pending', 'moving'}.contains(status)
           ? {'lat': 41.28, 'lng': 69.2}
           : null,
       'masterId': toMe ? 999 : master,

@@ -4,6 +4,7 @@ import '../data/bookings.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
 import '../l10n/travel_labels.dart';
+import '../l10n/trip_labels.dart';
 import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
 import 'booking_form.dart';
@@ -64,7 +65,9 @@ class _OfferFormState extends State<_OfferForm> with BookingFormState {
     final t = context.t;
     final toMe = widget.booking.toMe;
     final travel = widget.booking.travel!;
-    final distance = t.travelDistance(travel.distanceKm, travel.beyondKm);
+    final distance = toMe
+        ? t.tripNote(widget.booking)
+        : t.travelDistance(travel.distanceKm, travel.beyondKm);
     final now = travel.openPrice;
     final suggested = travel.suggestedPrice;
     final (min, max) = (travel.minPrice, travel.maxPrice);

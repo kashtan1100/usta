@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/booking_labels.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
+import '../l10n/trip_labels.dart';
 import '../models/booking.dart';
 import '../ui_kit/ui_kit.dart';
 import 'visit_time_form.dart';
@@ -49,6 +50,7 @@ class _AcceptFormState extends State<_AcceptForm> {
     final t = context.t;
     final booking = widget.booking;
     final isShift = widget.shiftTo != null;
+    final trip = t.tripNote(booking);
     final price = isShift
         ? booking.agreedPrice ?? booking.clientPrice
         : booking.travel?.openPrice;
@@ -56,9 +58,16 @@ class _AcceptFormState extends State<_AcceptForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.xl,
       children: [
-        Text(
-          '${t.clientName(booking)}. ${t.bookingWhen(booking)}',
-          style: context.text.body,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.xxs,
+          children: [
+            Text(
+              '${t.clientName(booking)}. ${t.bookingWhen(booking)}',
+              style: context.text.body,
+            ),
+            if (trip != null) Text(trip, style: context.text.caption),
+          ],
         ),
         BookingTimeForm(
           booking: booking,

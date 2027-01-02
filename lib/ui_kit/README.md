@@ -69,7 +69,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Выбор дня, одного или нескольких | `AppCalendar`, занятые дни красные: `isBusy` |
 | Занятое окно | `AppChip(busy: true)`, само пишет «Занято» |
 | Карта: выбрать точку, показать место | `AppMap`, источник карты в `AppMapTiles` |
-| Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, `AppZoneMap`, `AppZoneMark` |
+| Зона на карте: показать, изменить, объяснить цвета | `AppMap(zone: AppMapZone(...))`, бледная для справки `zone.asBackground`, `AppZoneMap`, `AppZoneMark` |
 | Картинка, картинка-кнопка, добавить фото | `AppImage`, `AppImageButton`, `AppPhotoButton` |
 | Настоящее фото с сервера или с устройства | `AppPhoto` |
 | Подвинуть и обрезать фото под квадрат | `AppPhotoCrop`, выбранное место в `AppCrop` |

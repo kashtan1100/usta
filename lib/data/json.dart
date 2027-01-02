@@ -454,6 +454,7 @@ TravelQuote travelQuoteFromJson(Json json) => TravelQuote(
 Travel _travel(Json json) => Travel(
   isNegotiable: json['negotiable'] as bool,
   agreed: json['agreed'] as bool,
+  level: TravelLevel.values.asNameMap()[json['level']],
   distanceKm: json['distanceKm'] as int?,
   beyondKm: json['beyondKm'] as int?,
   price: json['price'] as int?,

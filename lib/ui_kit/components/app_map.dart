@@ -275,7 +275,7 @@ class _AppMapState extends State<AppMap> {
     );
   }
 
-  /// Снизу вверх: плитки, круг, зона, булавки, свой слой экрана.
+  /// Снизу вверх: плитки, зона, круг, булавки, свой слой экрана.
   List<Widget> _layers() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final mark = _markColor(context);
@@ -291,6 +291,7 @@ class _AppMapState extends State<AppMap> {
         tileBuilder: isDark && AppMapTiles.canRecolor ? _darkTile : null,
         evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
       ),
+      if (widget.zone case final zone?) AppMapZoneLayer(zone),
       if (widget.area case final area?)
         CircleLayer(
           circles: [
@@ -304,7 +305,6 @@ class _AppMapState extends State<AppMap> {
             ),
           ],
         ),
-      if (widget.zone case final zone?) AppMapZoneLayer(zone),
       MarkerLayer(
         markers: [
           for (final marker in widget.markers)
