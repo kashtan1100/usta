@@ -20,7 +20,7 @@ enum AppAvatarTone {
 
 /// Аватар: фото, готовая картинка или инициалы. Размеры из макетов: 44, 52, 68.
 ///
-/// Инициалы видны и пока фото грузится, и если оно не открылось.
+/// Инициалы видны и пока картинка грузится, и если она не открылась.
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
     super.key,
@@ -75,6 +75,8 @@ class AppAvatar extends StatelessWidget {
               ? SvgPicture.asset(
                   'assets/avatars/$picture.svg',
                   fit: BoxFit.cover,
+                  placeholderBuilder: (_) => letters,
+                  errorBuilder: (_, _, _) => letters,
                 )
               : photo == null
               ? letters

@@ -5,51 +5,11 @@ import '../l10n/booking_labels.dart';
 import '../l10n/formats.dart';
 import '../l10n/translations.dart';
 import '../models/booking.dart';
-import '../models/schedule.dart';
 import '../ui_kit/ui_kit.dart';
 import 'accept_form.dart';
 import 'booking_answer.dart';
 import 'time_option.dart';
-
-/// Запасные времена списком, у каждого крестик: форма заявки и их выбор.
-class SpareList extends StatelessWidget {
-  const SpareList({super.key, required this.windows, required this.onRemove});
-
-  /// День и час начала окна, по порядку.
-  final List<(DateTime, int)> windows;
-  final ValueChanged<(DateTime, int)> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.xxs,
-      children: [
-        for (final window in windows)
-          Row(
-            spacing: AppSpacing.sm,
-            children: [
-              Expanded(
-                child: Text(_label(t, window), style: context.text.label),
-              ),
-              AppIconButton(
-                icon: AppIcons.close,
-                label: t('move.remove', {'time': _label(t, window)}),
-                kind: AppIconButtonKind.muted,
-                onPressed: () => onRemove(window),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  static String _label(Translations t, (DateTime, int) window) {
-    final (day, hour) = window;
-    return t.timeRange(windowStart(day, hour), windowStart(day, hour + 3));
-  }
-}
+import 'windows_picker.dart';
 
 /// Мастер одним нажатием переносит заявку на время, которое клиент отметил
 /// сам. Ближайшее подставлено, остальные рядом. Клиента больше не спрашиваем.
@@ -117,13 +77,18 @@ class _SpareShiftState extends State<SpareShift> {
         Text(t('spare.toMe'), style: context.text.name),
         Text(t('spare.shiftHint'), style: context.text.body),
         if (free.length > 1)
-          for (final other in free)
-            TimeOptionRow(
-              starts: other.starts,
-              ends: other.ends,
-              selected: other == spare,
-              onTap: () => setState(() => _picked = other.starts),
-            ),
+          TimeOptions(
+            selected: free.indexOf(spare),
+            children: [
+              for (final other in free)
+                TimeOptionRow(
+                  starts: other.starts,
+                  ends: other.ends,
+                  selected: other == spare,
+                  onTap: () => setState(() => _picked = other.starts),
+                ),
+            ],
+          ),
         if (price != null && price > 0)
           Text(
             t('travel.acceptText', {'price': t.sum(price)}),
@@ -183,11 +148,7 @@ class SparesCard extends StatelessWidget {
             ),
             style: context.text.name,
           ),
-          for (final spare in free)
-            Text(
-              t.timeRange(spare.starts, spare.ends),
-              style: context.text.label,
-            ),
+          WindowList(windows: [for (final spare in free) spare.window]),
           if (!booking.toMe && (free.isEmpty || !canEdit))
             Text(
               t(canEdit ? 'spare.canHint' : 'spare.mayShift'),

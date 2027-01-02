@@ -61,6 +61,8 @@ Future<void> checkMoneyScreens(WidgetTester tester, FakeServer server) async {
       initial: {
         FakeServer.day(1): const [9, 12],
       },
+      minutes: 60,
+      maxMinutes: 200 * 60,
     ),
     DisputeScreen.work(first(BookingAction.workProblem, toMe: false)),
     const IncomeScreen(),

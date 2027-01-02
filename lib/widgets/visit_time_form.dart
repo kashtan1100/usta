@@ -157,9 +157,10 @@ class _BookingTimeFormState extends State<BookingTimeForm> {
         children: [
           AppField(
             label: t('spare.pick'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.sm,
+            child: TimeOptions(
+              selected:
+                  spares.indexWhere((spare) => spare.window == (day, first)) +
+                  (widget.onlySpare ? 0 : 1),
               children: [
                 if (!widget.onlySpare)
                   option(booking.starts, booking.ends, note: t('spare.isMain')),

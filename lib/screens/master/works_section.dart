@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/translations.dart';
 import '../../models/master.dart';
 import '../../ui_kit/ui_kit.dart';
-import '../../widgets/work_card.dart';
-import '../work/work_screen.dart';
+import '../../widgets/works_grid.dart';
 
 /// «Все работы» с фильтром по категориям.
 class WorksSection extends StatefulWidget {
@@ -40,21 +39,7 @@ class _WorksSectionState extends State<WorksSection> {
               for (final category in categories) _chip(category, category),
             ],
           ),
-          AppGrid(
-            minItemWidth: 160,
-            minColumns: 2,
-            rowGap: AppSpacing.xl,
-            children: [
-              for (final work in works)
-                WorkCard(
-                  work: work,
-                  onTap: () => openScreen(
-                    context,
-                    WorkScreen(master: widget.master, work: work),
-                  ),
-                ),
-            ],
-          ),
+          WorksGrid(master: widget.master, works: works),
         ],
       ),
     );

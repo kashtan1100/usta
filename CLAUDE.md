@@ -94,10 +94,12 @@
 - `last_message_mark.dart`: когда писали и сколько не прочитано, для списков переписок
 - `live_data.dart`: обновляет что угодно, пока экран видно, `live_bookings.dart`: им же записи. `booking_card.dart`: запись в списке, `booking_answer.dart`: ответы на заявку, цена проезда и оплата, `accept_form.dart`: мастер подтверждает время, `travel_offer_form.dart`: назвать свою цену
 - `booking_form.dart`: форма о записи в панели снизу: отправка, ошибка, закрытие. Новую такую форму делать через неё, открывать через `showAppFormSheet`
-- `spare_times.dart`: запасные времена клиента, список и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор
+- `windows_picker.dart`: выбрать сразу много окон, днями подряд или по одному, `WindowsPicker`, и показать их коротко, `WindowList`. Брать везде, где отмечают несколько времён
+- `spare_times.dart`: запасные времена клиента и перенос на них одним нажатием, `time_option.dart`: одно время из нескольких на выбор, длинный список прячет `TimeOptions`
 - `slots_view.dart`: свободные, занятые (красные) и закрытые дни и окна, брать везде, где выбирают время. `visit_time_form.dart`: на сколько окон и во сколько приедет мастер
 - `rating_summary.dart`: из чего сложился рейтинг, `review_card.dart`: отзыв, `favorite_button.dart`: сердечко
 - `master_avatar.dart`: аватар мастера, клиента и собеседника, `avatar_field.dart`: поставить, сменить и убрать свой
+- `share_button.dart`: «Поделиться» мастером или работой, само окно в `lib/data/share.dart`. `works_grid.dart`: работы мастера плитками
 - `zone_note.dart`: «Работает только в своём районе» под мастером
 - `reliability_card.dart`: уровень мастера в кабинете, `decline_form.dart`: к чему приведёт отказ и что можно вместо него
 - `accepts_note.dart`: «Принимает N из 10» или пауза под мастером, `request_button.dart`: «Позвать мастера», на паузе закрыта с пояснением. Брать её везде, где зовут мастера
@@ -159,6 +161,7 @@
 | Куда выезжаю | `zone/zone_screen.dart` |
 | Мой рейтинг | `rating/rating_screen.dart` |
 | Надёжность | `reliability/reliability_screen.dart` |
+| Коллекция работ | `collection/collection_screen.dart` |
 | Все отзывы | `reviews/reviews_screen.dart` |
 | Спор о неявке, проблема с работой | `dispute/dispute_screen.dart` |
 | Смета и дополнение | `estimate/estimate_screen.dart` |

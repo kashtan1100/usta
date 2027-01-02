@@ -38,3 +38,48 @@ class TimeOptionRow extends StatelessWidget {
     onTap: onTap,
   );
 }
+
+/// Много времён на выбор: сначала несколько, остальные по кнопке.
+class TimeOptions extends StatefulWidget {
+  const TimeOptions({
+    super.key,
+    required this.children,
+    required this.selected,
+  });
+
+  final List<Widget> children;
+
+  /// Номер выбранного: его видно всегда. -1: не выбрано.
+  final int selected;
+
+  @override
+  State<TimeOptions> createState() => _TimeOptionsState();
+}
+
+class _TimeOptionsState extends State<TimeOptions> {
+  static const _few = 5;
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = widget.children;
+    // Одно лишнее проще показать, чем прятать за кнопкой.
+    final isOpen = _isOpen || children.length <= _few + 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        for (final (index, child) in children.indexed)
+          if (isOpen || index < _few || index == widget.selected) child,
+        if (!isOpen)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppLinkButton(
+              label: context.t('common.showMore'),
+              onTap: () => setState(() => _isOpen = true),
+            ),
+          ),
+      ],
+    );
+  }
+}

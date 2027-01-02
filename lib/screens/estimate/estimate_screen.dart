@@ -168,15 +168,20 @@ class _EstimateScreenState extends State<EstimateScreen> {
   }
 
   Future<void> _pickTimes() async {
-    final picked = await openScreen<Map<DateTime, List<int>>>(
+    final picked = await openScreen<WorkTimes>(
       context,
       EstimateTimesScreen(
         widget.booking,
-        initial: _times ?? _quote?.suggested ?? const {},
+        initial: _times ?? const {},
+        minutes: _minutes,
+        maxMinutes: _steps.last,
       ),
     );
     if (picked == null || !mounted) return;
-    _change(() => _times = picked.isEmpty ? null : picked);
+    _change(() {
+      _minutes = picked.minutes;
+      _times = picked.days.isEmpty ? null : picked.days;
+    });
   }
 
   Future<void> _send() async {

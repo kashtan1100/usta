@@ -190,12 +190,50 @@ void main() {
       await tap(tester, button('Составить смету'));
       await tester.enterText(field('Пункт 1'), 'Плитка');
       await tap(tester, find.text('Выбрать время самому'));
+      await tap(tester, find.text('Отдельные окна'));
       await tap(tester, find.text('${FakeServer.day(1).day}'));
       await tap(tester, find.text('9–12'));
       expect(text('Выбрано окон: 1'), findsOneWidget);
       await tap(tester, button('Готово'));
       await tap(tester, button('Отправить клиенту'));
       expect((server.bodies.last['times'] as List).single['hours'], [9]);
+      await wait(tester);
+    });
+
+    testWidgets('дни подряд: два нажатия, окна на все дни сразу', (
+      tester,
+    ) async {
+      // Все дни в одном месяце, сколько бы ни было сегодня.
+      var first = 1;
+      while (FakeServer.day(first).month != FakeServer.day(first + 2).month) {
+        first++;
+      }
+      await open(tester, toMe: true, actions: ['estimate', 'finish']);
+      await tap(tester, button('Составить смету'));
+      await tester.enterText(field('Пункт 1'), 'Плитка');
+      await tap(tester, find.text('Выбрать время самому'));
+      final day = find.byKey(ValueKey(FakeServer.day(first)));
+      if (day.evaluate().isEmpty) {
+        await tap(tester, find.byTooltip('Следующий месяц'));
+      }
+      await tap(tester, day);
+      await tap(tester, find.byKey(ValueKey(FakeServer.day(first + 2))));
+      await tap(tester, find.text('18–21'));
+      await tap(tester, find.textContaining('Поставить в смете'));
+      expect(find.textContaining('Поставить в смете'), findsNothing);
+      await tap(tester, button('Готово'));
+      await tap(tester, button('Отправить клиенту'));
+      final body = server.bodies.last;
+      final times = (body['times'] as List).cast<Map<String, dynamic>>();
+      final hours = [for (final time in times) ...time['hours'] as List];
+      expect(
+        times.first['day'],
+        FakeServer.day(first).toIso8601String().substring(0, 10),
+      );
+      expect(times.length, 3);
+      expect(hours, [9, 12, 15, 9, 12, 15, 9, 12, 15]);
+      // Время в смете ровно на отмеченные окна.
+      expect(body['minutes'], 9 * 3 * 60);
       await wait(tester);
     });
 

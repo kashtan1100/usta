@@ -25,6 +25,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int? _onlyStars;
   int _step = 1;
   int _km = 5;
+  (int, int) _range = (1, 3);
   int _circle = 0;
   final _circles = [
     const AppMapCircle(LatLng(41.31, 69.24), 5000),
@@ -383,7 +384,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
   );
 
   Widget _choices() => AppSection(
-    title: 'AppSwitchRow, AppSliderRow, AppOptionCard, AppStarsInput',
+    title:
+        'AppSwitchRow, AppSliderRow, AppRangeSlider, AppOptionCard, '
+        'AppStarsInput',
     child: Column(
       spacing: AppSpacing.md,
       children: [
@@ -391,6 +394,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
           label: 'Есть фото до и после',
           value: _switch,
           onChanged: (value) => setState(() => _switch = value),
+        ),
+        AppCard(
+          child: AppRangeSlider(
+            label: 'AppRangeSlider',
+            start: _range.$1,
+            end: _range.$2,
+            max: 4,
+            text: (value) => '$value',
+            onChanged: (start, end) => setState(() => _range = (start, end)),
+          ),
         ),
         AppCard(
           child: AppSliderRow(

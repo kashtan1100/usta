@@ -47,6 +47,7 @@ flutter run -d chrome -t lib/gallery.dart
 | Поле поиска, которое открывает экран поиска | `AppSearchButton` |
 | Да или нет | `AppSwitchRow` |
 | Число ползунком, с кнопками «меньше» и «больше» | `AppSliderRow` |
+| От и до ползунком с двумя ручками | `AppRangeSlider` |
 | Крупный выбор (роль, язык) | `AppOptionCard` |
 | Один из нескольких в столбик, занятый красным | `AppOptionRow`. Время из записи: `TimeOptionRow` |
 | Карточка | `AppCard` |

@@ -57,14 +57,13 @@ class RunTwo {
   bool _isClosing = false;
 
   Future<void> run() async {
-    final HttpServer socket;
     try {
-      socket = await HttpServer.bind(InternetAddress.loopbackIPv4, _port);
+      await _listen();
     } on SocketException {
       _say(await _whoIsHere());
       await _exit(1);
     }
-    socket.listen(_answer);
+    unawaited(_watch());
     _listenKeys();
 
     final chrome = _findChrome();
@@ -76,6 +75,46 @@ class RunTwo {
     await _startServer();
     await _refresh(chrome);
     _keys.stream.listen((_) => _refresh(chrome));
+  }
+
+  // Раздача страниц
+
+  late HttpServer _socket;
+
+  Future<void> _listen() async {
+    _socket = await HttpServer.bind(InternetAddress.loopbackIPv4, _port);
+    _socket.listen(_answer);
+  }
+
+  /// На Windows раздача иногда перестаёт принимать соединения, и в окнах
+  /// пропадают картинки. Спрашиваем сами себя и, если молчим, открываем порт
+  /// заново. Страницы переподключаются сами.
+  Future<void> _watch() async {
+    while (!_isClosing) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (_isClosing || await _isAlive()) continue;
+      try {
+        await _socket.close(force: true);
+        await _listen();
+      } on Exception {
+        // Порт ещё не освободился: попробуем через пять секунд.
+      }
+    }
+  }
+
+  Future<bool> _isAlive() async {
+    final client = HttpClient();
+    try {
+      return await (() async {
+        final request = await client.get('127.0.0.1', _port, _pingPath);
+        final response = await request.close();
+        return await utf8.decodeStream(response) == _pingPath;
+      })().timeout(const Duration(seconds: 3));
+    } on Exception {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   // Клавиши

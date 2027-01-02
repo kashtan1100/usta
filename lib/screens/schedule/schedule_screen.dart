@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/bookings.dart';
 import '../../data/schedule.dart';
-import '../../l10n/formats.dart';
 import '../../l10n/translations.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/not_loaded.dart';
 import '../../widgets/saving_state.dart';
+import 'day_hours.dart';
 
 /// «Моё расписание»: рабочие окна по дням недели и отдельные выходные.
 /// Открывается из кабинета мастера. Макета нет.
@@ -126,37 +126,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> with SavingState {
             minItemWidth: 310,
             children: [
               for (final (index, day) in schedule.hours.indexed)
-                AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpacing.sm,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              t.weekday(index + 1),
-                              style: context.text.label,
-                            ),
-                          ),
-                          if (day.isEmpty)
-                            Text(
-                              t('schedule.dayOff'),
-                              style: context.text.caption,
-                            ),
-                        ],
-                      ),
-                      AppChoiceChips(
-                        values: windowHours,
-                        labelOf: windowLabel,
-                        muted: true,
-                        isSelected: (hour) => day.contains(hour),
-                        onTap: (hour) =>
-                            _set(schedule.toggleHour(index + 1, hour)),
-                      ),
-                    ],
-                  ),
+                DayHours(
+                  weekday: index + 1,
+                  hours: day,
+                  onChanged: (hours) =>
+                      _set(schedule.setHours(index + 1, hours)),
                 ),
             ],
           ),

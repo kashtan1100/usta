@@ -10,6 +10,7 @@ import '../../widgets/photo_cover.dart';
 import '../../widgets/rating_summary.dart';
 import '../../widgets/request_button.dart';
 import '../../widgets/review_card.dart';
+import '../collection/collection_screen.dart';
 import '../reviews/reviews_screen.dart';
 import 'collection_card.dart';
 import 'master_summary.dart';
@@ -157,7 +158,10 @@ class _MasterDetails extends StatelessWidget {
               minColumns: 2,
               children: [
                 for (final collection in master.collections)
-                  CollectionCard(collection: collection),
+                  CollectionCard(
+                    collection: collection,
+                    onTap: () => openCollection(context, master, collection),
+                  ),
               ],
             ),
           ),

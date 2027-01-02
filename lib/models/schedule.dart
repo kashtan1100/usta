@@ -33,6 +33,40 @@ List<(DateTime, int)> sortedWindows(Iterable<(DateTime, int)> windows) =>
       (a, b) => windowStart(a.$1, a.$2).compareTo(windowStart(b.$1, b.$2)),
     );
 
+/// Часы окон коротко: «9–21», а с перерывом «9–12, 15–21». [hours] по порядку.
+String hoursLabel(List<int> hours) {
+  final parts = <String>[];
+  for (var i = 0; i < hours.length; i++) {
+    final first = hours[i];
+    while (i + 1 < hours.length && hours[i + 1] == hours[i] + 3) {
+      i++;
+    }
+    parts.add('$first–${hours[i] + 3}');
+  }
+  return parts.join(', ');
+}
+
+/// Делит окна на группы: дни подряд с одинаковыми часами вместе.
+/// [windows] по порядку.
+List<List<(DateTime, int)>> windowGroups(List<(DateTime, int)> windows) {
+  final days = <DateTime, List<int>>{};
+  for (final (day, hour) in windows) {
+    (days[day] ??= []).add(hour);
+  }
+  final groups = <List<(DateTime, int)>>[];
+  DateTime? last;
+  for (final MapEntry(key: day, value: hours) in days.entries) {
+    final isNext =
+        last != null &&
+        day.difference(last).inDays == 1 &&
+        hoursLabel(days[last]!) == hoursLabel(hours);
+    if (!isNext) groups.add([]);
+    groups.last.addAll([for (final hour in hours) (day, hour)]);
+    last = day;
+  }
+  return groups;
+}
+
 /// Свободное время мастера.
 class FreeSlots {
   const FreeSlots({
@@ -136,11 +170,11 @@ class MasterSchedule {
 
   bool isWorking(DateTime day) => hours[day.weekday - 1].isNotEmpty;
 
-  /// То же расписание, где это окно включено или выключено.
-  MasterSchedule toggleHour(int weekday, int hour) => _copy(
+  /// То же расписание, где в этот день недели такие рабочие окна.
+  MasterSchedule setHours(int weekday, Set<int> windows) => _copy(
     hours: [
       for (final (index, day) in hours.indexed)
-        index == weekday - 1 ? _toggle(day, hour) : day,
+        index == weekday - 1 ? windows : day,
     ],
   );
 

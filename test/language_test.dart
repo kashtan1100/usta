@@ -29,6 +29,7 @@ import 'package:usta/screens/blocked/blocked_screen.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/screens/call/call_screen.dart';
 import 'package:usta/screens/chat/chat_screen.dart';
+import 'package:usta/screens/collection/collection_screen.dart';
 import 'package:usta/screens/dispute/dispute_screen.dart';
 import 'package:usta/screens/filters/filters_screen.dart';
 import 'package:usta/screens/history/history_screen.dart';
@@ -592,6 +593,10 @@ void main() {
             const SearchScreen(),
             FiltersScreen(initial: const SearchFilters(), count: (_) => 12),
             MasterScreen(master: master),
+            CollectionScreen(
+              master: master,
+              collection: master.collections.first,
+            ),
             WorkScreen(master: master, work: work),
             OrderScreen(master: master, work: work),
             ReviewsScreen(master: master),

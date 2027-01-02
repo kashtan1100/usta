@@ -594,7 +594,7 @@
     "title": "My schedule",
     "hint": "Working hours and days off",
     "hours": "Working hours",
-    "hoursHint": "Mark the times when clients can book you. Accepted bookings won’t change",
+    "hoursHint": "Move the slider: when you start and when you finish. Close a break with the buttons below it, bring both ends together for a day off. Bookings you’ve accepted won’t change",
     "dayOff": "Day off",
     "daysOff": "Days off",
     "daysOffHint": "Tap a day to close it for booking. Days with a dot can’t be closed: they already have accepted bookings",
@@ -928,6 +928,19 @@
     "expiredMine": "Another time wasn’t chosen in time, and the request closed",
     "expiredToMe": "The client didn’t choose another time in time, and the request closed"
   },
+  "share": {
+    "from": "A master from the Usta app",
+    "copied": "Copied. Paste it into any chat"
+  },
+  "windows": {
+    "daysInRow": "Days in a row",
+    "oneByOne": "Separate slots",
+    "rangeHint": "Tap the first day, then the last one",
+    "rangeNext": "Need several days? Tap the last one",
+    "rangeAgain": "Need more days? Tap a new first day",
+    "rangeHours": "Hours on each of these days",
+    "rangeBusy": "Busy time is skipped"
+  },
   "spare": {
     "can": "Other times work too",
     "canHint": "Optional. If the master is busy, they will book you for another time that suits you",
@@ -1137,6 +1150,11 @@
     "timesTitle": "When you’ll work",
     "timesHint": "Mark days and slots. Don’t count this visit, that time is already yours",
     "timesCount": "Slots chosen: {count}",
+    "timesPicked": "Marked times",
+    "timesMore": "{marked} marked, but the estimate says {time}",
+    "timesMoreHint": "We’ll only take the first slots, the rest stay free. If there’s more work, increase the time in the estimate. With hourly pay the price goes up too",
+    "setMinutes": "Set {time} in the estimate",
+    "timesNeed": "Work in the estimate: {time}",
     "quoteHint": "Fill in the price and we’ll count the total",
     "send": "Send to the client",
     "sent": "Sent, waiting for the client",

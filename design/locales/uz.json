@@ -594,7 +594,7 @@
     "title": "Mening jadvalim",
     "hint": "Iş soatlari va dam oliş kunlari",
     "hours": "Iş soatlari",
-    "hoursHint": "Sizga yoziliş mumkin bölgan vaqtni belgilang. Qabul qilingan buyurtmalar özgarmaydi",
+    "hoursHint": "Surgiçni suring: qaçon boşlaysiz va qaçon tugatasiz. Tanaffusni ostidagi tugma bilan yoping, dam oliş kuni uçun ikkala uçini birlaştiring. Qabul qilingan buyurtmalar özgarmaydi",
     "dayOff": "Dam oliş",
     "daysOff": "Dam oliş kunlari",
     "daysOffHint": "Yozilişni yopiş uçun kunni bosing. Nuqtali kunlarni yopib bölmaydi: ularda qabul qilingan buyurtmalar bor",
@@ -928,6 +928,19 @@
     "expiredMine": "Boşqa vaqt öz vaqtida tanlanmadi va buyurtma yopildi",
     "expiredToMe": "Mijoz boşqa vaqtni öz vaqtida tanlamadi va buyurtma yopildi"
   },
+  "share": {
+    "from": "Usta ilovasidagi usta",
+    "copied": "Nusxa olindi. Istalgan çatga qöying"
+  },
+  "windows": {
+    "daysInRow": "Ketma-ket kunlar",
+    "oneByOne": "Alohida vaqtlar",
+    "rangeHint": "Birinçi kunni, keyin oxirgisini bosing",
+    "rangeNext": "Bir neça kun kerakmi? Oxirgisini bosing",
+    "rangeAgain": "Yana kunlar kerakmi? Yangi birinçi kunni bosing",
+    "rangeHours": "Şu kunlarning har biridagi soatlar",
+    "rangeBusy": "Band vaqtni ötkazib yubordik"
+  },
   "spare": {
     "can": "Boşqa vaqt ham bölaveradi",
     "canHint": "Ixtiyoriy. Usta band bölsa, sizni darrov özingizga qulay boşqa vaqtga yozadi",
@@ -1137,6 +1150,11 @@
     "timesTitle": "Qaçon işlaysiz",
     "timesHint": "Kun va vaqtlarni belgilang. Bu taşrif vaqtini sanaş kerak emas, u allaqaçon sizniki",
     "timesCount": "Tanlangan vaqtlar: {count}",
+    "timesPicked": "Belgilangan vaqt",
+    "timesMore": "{marked} belgilandi, smetada esa {time}",
+    "timesMoreHint": "Faqat birinçi vaqtlarni band qilamiz, qolgani böş qoladi. Iş köproq bölsa, smetadagi vaqtni oşiring. Soatbay tölovda narx ham oşadi",
+    "setMinutes": "Smetaga {time} qöyiş",
+    "timesNeed": "Smeta böyiça iş: {time}",
     "quoteHint": "Narxni kiriting, jamini hisoblaymiz",
     "send": "Mijozga yuboriş",
     "sent": "Yuborildi, mijoz javobini kutyapmiz",

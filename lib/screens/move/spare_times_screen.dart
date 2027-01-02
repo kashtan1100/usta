@@ -12,7 +12,7 @@ import '../../models/booking.dart';
 import '../../models/schedule.dart';
 import '../../ui_kit/ui_kit.dart';
 import '../../widgets/slots_view.dart';
-import '../../widgets/spare_times.dart';
+import '../../widgets/windows_picker.dart';
 
 /// Клиент отмечает, когда ещё ему удобно: несколько дней и окон. Макета нет.
 ///
@@ -46,10 +46,7 @@ class SpareTimesScreen extends StatefulWidget {
 
 class _SpareTimesScreenState extends State<SpareTimesScreen> {
   late final _loader = SlotsLoader(widget.load);
-  late final _picked = {...widget.initial};
-
-  /// Сразу день главного времени: чаще всего удобно и в соседние часы.
-  late DateTime? _day = widget.main.$1;
+  late List<(DateTime, int)> _picked = widget.initial;
   bool _sending = false;
 
   @override
@@ -62,11 +59,6 @@ class _SpareTimesScreenState extends State<SpareTimesScreen> {
     _picked.where(
       (window) => _loader.slots?.isFree(window.$1, window.$2) ?? true,
     ),
-  );
-
-  void _toggle((DateTime, int) window) => setState(
-    () =>
-        _picked.contains(window) ? _picked.remove(window) : _picked.add(window),
   );
 
   Future<void> _done() async {
@@ -106,7 +98,6 @@ class _SpareTimesScreenState extends State<SpareTimesScreen> {
     builder: (context, _) {
       final t = context.t;
       final slots = _loader.slots;
-      final day = _day;
       final windows = _windows;
       final isEmpty = SlotsPlaceholder.isNeeded(_loader);
       final isFull = slots != null && windows.length >= slots.spareMax;
@@ -128,36 +119,17 @@ class _SpareTimesScreenState extends State<SpareTimesScreen> {
             ),
           if (slots == null || isEmpty)
             SlotsPlaceholder(_loader)
-          else ...[
-            AppField(
-              label: t('order.when'),
-              child: AppCalendar(
-                first: slots.from,
-                last: slots.to,
-                isEnabled: slots.days.containsKey,
-                isBusy: slots.isFull,
-                isMarked: (day) => windows.any((window) => window.$1 == day),
-                isSelected: (value) => value == day,
-                onTap: (day) => setState(() => _day = day),
-              ),
-            ),
-            if (day != null)
-              AppField(
-                label: '${t('order.time')}, ${t.fullDay(day).toLowerCase()}',
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    for (final hour in windowHours)
-                      _chip(slots, (day, hour), windows, isFull: isFull),
-                  ],
-                ),
-              ),
-          ],
-          if (windows.isNotEmpty)
-            AppField(
-              label: t('spare.mine'),
-              child: SpareList(windows: windows, onRemove: _toggle),
+          else
+            WindowsPicker(
+              slots: slots,
+              picked: windows,
+              listLabel: t('spare.mine'),
+              max: slots.spareMax,
+              except: widget.main,
+              // Сразу день главного времени: чаще всего удобно и в соседние
+              // часы.
+              day: widget.main.$1,
+              onChanged: (windows) => setState(() => _picked = windows),
             ),
           if (isFull)
             Text(
@@ -168,26 +140,4 @@ class _SpareTimesScreenState extends State<SpareTimesScreen> {
       );
     },
   );
-
-  Widget _chip(
-    FreeSlots slots,
-    (DateTime, int) window,
-    List<(DateTime, int)> windows, {
-    required bool isFull,
-  }) {
-    final (day, hour) = window;
-    final selected = windows.contains(window);
-    return AppChip(
-      label: windowLabel(hour),
-      icon: selected ? AppIcons.check : null,
-      selected: selected,
-      busy: slots.isBusy(day, hour),
-      onTap:
-          slots.isFree(day, hour) &&
-              window != widget.main &&
-              (selected || !isFull)
-          ? () => _toggle(window)
-          : null,
-    );
-  }
 }

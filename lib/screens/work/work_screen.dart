@@ -89,6 +89,7 @@ class _WorkScreenState extends State<WorkScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PhotoCover(
+            work: work,
             master: master,
             buttonsTop: MediaQuery.paddingOf(context).top + AppSpacing.sm,
             child: _photos(photoHeight),
@@ -139,6 +140,7 @@ class _WorkScreenState extends State<WorkScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.card),
                     child: PhotoCover(
+                      work: work,
                       master: master,
                       buttonsTop: AppSpacing.page,
                       child: _photos(photoHeight),

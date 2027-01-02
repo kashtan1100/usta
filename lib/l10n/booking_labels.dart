@@ -33,6 +33,17 @@ extension BookingLabels on Translations {
     return '${inside ? _insideDay(day) : day}, ${rangeLabel(starts, ends)}';
   }
 
+  /// Группа из [windowGroups]: «Завтра – 5 января, 9–21».
+  String windowGroup(List<(DateTime, int)> group) {
+    final today = dayOf(DateTime.now());
+    final (from, to) = (group.first.$1, group.last.$1);
+    final hours = [
+      for (final (day, hour) in group)
+        if (day == from) hour,
+    ];
+    return '${[dayAhead(from, today: today), if (to != from) _insideDay(dayAhead(to, today: today))].join(' – ')}, ${hoursLabel(hours)}';
+  }
+
   /// Время до переноса: «завтра, 9–12». Сколько окон там было, не знаем.
   String _oldTime(DateTime starts) =>
       timeRange(starts, starts.add(const Duration(hours: 3)), inside: true);

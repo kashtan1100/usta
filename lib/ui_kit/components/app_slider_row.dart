@@ -6,6 +6,24 @@ import '../foundation/app_theme.dart';
 import 'app_icon.dart';
 import 'app_icon_button.dart';
 
+/// Вид ползунка, один на все.
+SliderThemeData appSliderTheme(BuildContext context) {
+  final colors = context.colors;
+  return SliderThemeData(
+    trackHeight: 6,
+    activeTrackColor: colors.primary,
+    inactiveTrackColor: colors.track,
+    thumbColor: colors.primary,
+    overlayColor: colors.primary.withValues(alpha: 0.15),
+    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12),
+    rangeThumbShape: const RoundRangeSliderThumbShape(enabledThumbRadius: 12),
+    // Отметок много, они слились бы в линию.
+    tickMarkShape: SliderTickMarkShape.noTickMark,
+    rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
+    showValueIndicator: ShowValueIndicator.never,
+  );
+}
+
 /// Подпись, значение и ползунок с кнопками «меньше» и «больше» по бокам:
 /// точное значение проще поставить ими.
 ///
@@ -37,7 +55,6 @@ class AppSliderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final colors = context.colors;
     Widget step(AppIcons icon, String key, int next) => AppIconButton(
       icon: icon,
       kind: AppIconButtonKind.muted,
@@ -67,19 +84,7 @@ class AppSliderRow extends StatelessWidget {
             step(AppIcons.minus, 'common.less', value - 1),
             Expanded(
               child: SliderTheme(
-                data: SliderThemeData(
-                  trackHeight: 6,
-                  activeTrackColor: colors.primary,
-                  inactiveTrackColor: colors.track,
-                  thumbColor: colors.primary,
-                  overlayColor: colors.primary.withValues(alpha: 0.15),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 12,
-                  ),
-                  // Отметок много, они слились бы в линию.
-                  tickMarkShape: SliderTickMarkShape.noTickMark,
-                  showValueIndicator: ShowValueIndicator.never,
-                ),
+                data: appSliderTheme(context),
                 child: MergeSemantics(
                   child: Semantics(
                     label: label,

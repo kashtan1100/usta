@@ -6,9 +6,14 @@ import '../../ui_kit/ui_kit.dart';
 
 /// Коллекция мастера: обложка, название и сколько работ.
 class CollectionCard extends StatelessWidget {
-  const CollectionCard({super.key, required this.collection});
+  const CollectionCard({
+    super.key,
+    required this.collection,
+    required this.onTap,
+  });
 
   final WorkCollection collection;
+  final VoidCallback onTap;
 
   static const _gap = 4.0;
 
@@ -19,6 +24,7 @@ class CollectionCard extends StatelessWidget {
     final small = collection.images.skip(1).take(2).toList();
 
     return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

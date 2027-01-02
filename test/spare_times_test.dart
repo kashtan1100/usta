@@ -95,6 +95,7 @@ void main() {
       await fillOrder(tester);
       await tap(tester, button('Могу и в другое время'));
       expect(find.byType(SpareTimesScreen), findsOneWidget);
+      await tap(tester, find.text('Отдельные окна'));
       // Открыт день главного времени, само оно запасным быть не может.
       expect(chip(tester, '9–12'), isNull);
       expect(chip(tester, '15–18 · Занято'), isNull);
@@ -108,7 +109,8 @@ void main() {
       final calendar = tester.widget<AppCalendar>(find.byType(AppCalendar));
       expect(calendar.isMarked!(FakeServer.day(1)), isTrue);
       expect(calendar.isMarked!(FakeServer.day(2)), isFalse);
-      await tap(tester, find.byTooltip(RegExp('Убрать: .*18–21')));
+      expect(find.byTooltip(RegExp('Убрать: .*, 9–12, 18–21')), findsOneWidget);
+      await tap(tester, find.widgetWithText(AppChip, '18–21'));
       await tap(tester, button('Готово'));
 
       expect(find.byType(OrderScreen), findsOneWidget);
@@ -127,6 +129,7 @@ void main() {
       server.spareMax = 2;
       await fillOrder(tester);
       await tap(tester, button('Могу и в другое время'));
+      await tap(tester, find.text('Отдельные окна'));
       await tap(tester, find.text('12–15'));
       await tap(tester, find.text('15–18'));
       expect(text('Отмечено 2 времени, больше нельзя'), findsOneWidget);
@@ -140,6 +143,45 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
       await tester.pumpAndSettle();
       expect(button('Изменить список'), findsNothing);
+    });
+
+    testWidgets('много дней за один раз, два отрезка', (tester) async {
+      // Все дни в одном месяце, сколько бы ни было сегодня.
+      var first = 2;
+      while (FakeServer.day(first).month != FakeServer.day(first + 6).month) {
+        first++;
+      }
+      server.taken.add('${day(first + 1)} 12');
+      await fillOrder(tester);
+      await tap(tester, button('Могу и в другое время'));
+      await pickDay(tester, first);
+      await pickDay(tester, first + 2);
+      expect(text('Занятое время пропустили'), findsOneWidget);
+      await tap(tester, find.widgetWithText(AppChip, '9–12'));
+      // Второй отрезок добавляется к первому, часы те же.
+      await pickDay(tester, first + 4);
+      await pickDay(tester, first + 6);
+      // Дни подряд с одинаковыми часами стоят одной строкой.
+      expect(find.byTooltip(RegExp('Убрать: .*, 12–21')), findsNWidgets(3));
+      expect(find.byTooltip(RegExp('Убрать: .*, 15–21')), findsOneWidget);
+      await tap(tester, find.byTooltip(RegExp('Убрать: .*, 15–21')));
+      await tap(tester, button('Готово'));
+      expect(find.byTooltip(RegExp('Убрать: ')), findsNWidgets(3));
+    });
+
+    testWidgets('отрезок длиннее предела: остаются ближайшие', (tester) async {
+      server.spareMax = 5;
+      var first = 2;
+      while (FakeServer.day(first).month != FakeServer.day(first + 2).month) {
+        first++;
+      }
+      await fillOrder(tester);
+      await tap(tester, button('Могу и в другое время'));
+      await pickDay(tester, first);
+      await pickDay(tester, first + 2);
+      expect(text('Отмечено 5 времён, больше нельзя'), findsOneWidget);
+      expect(find.byTooltip(RegExp('Убрать: .*, 9–21')), findsOneWidget);
+      expect(find.byTooltip(RegExp('Убрать: .*, 9–12')), findsOneWidget);
     });
 
     test('список уходит вместе с заявкой', () async {
@@ -172,6 +214,7 @@ void main() {
       expect(find.text('Вам удобно и в другое время'), findsOneWidget);
       await tap(tester, button('Изменить список'));
       await tap(tester, find.byTooltip(RegExp('Убрать: ')));
+      await tap(tester, find.text('Отдельные окна'));
       await pickDay(tester, 4);
       await tap(tester, find.text('15–18'));
       await tap(tester, button('Сохранить'));

@@ -1,3 +1,5 @@
+import 'master.dart';
+
 /// Одна выполненная работа мастера.
 class Work {
   const Work({
@@ -40,7 +42,7 @@ class Work {
   final bool hidden;
 }
 
-/// Коллекция работ. [images]: одна большая картинка и до двух маленьких.
+/// Коллекция: работы мастера одной категории. [images]: одна большая картинка и до двух маленьких.
 class WorkCollection {
   const WorkCollection({
     required this.title,
@@ -51,4 +53,9 @@ class WorkCollection {
   final String title;
   final int worksCount;
   final List<String> images;
+
+  List<Work> worksOf(Master master) => [
+    for (final work in master.works)
+      if (work.category == title) work,
+  ];
 }

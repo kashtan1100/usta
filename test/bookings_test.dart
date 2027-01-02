@@ -13,6 +13,7 @@ import 'package:usta/models/user_role.dart';
 import 'package:usta/screens/booking/booking_screen.dart';
 import 'package:usta/widgets/booking_card.dart';
 import 'package:usta/screens/home/home_menu.dart';
+import 'package:usta/screens/schedule/day_hours.dart';
 import 'package:usta/screens/schedule/schedule_screen.dart';
 import 'package:usta/ui_kit/ui_kit.dart';
 
@@ -370,7 +371,7 @@ void main() {
 
     // Понедельник теперь нерабочий.
     for (final window in ['9–12', '12–15', '15–18', '18–21']) {
-      await tap(tester, find.text(window).first);
+      await tap(tester, find.widgetWithText(AppChip, window).first);
     }
     expect(find.text('Выходной'), findsOneWidget);
 
@@ -400,5 +401,58 @@ void main() {
     expect((server.schedule['hours'] as List).first, isEmpty);
     expect(server.schedule['daysOff'], [dayText(free)]);
     await wait(tester);
+  });
+
+  testWidgets('часы дня ползунком, перерыв остаётся', (tester) async {
+    await start(tester);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    var hours = {9, 12, 15, 18};
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: app.localizationsDelegates,
+        supportedLocales: app.supportedLocales,
+        locale: const Locale('ru'),
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => DayHours(
+              weekday: 1,
+              hours: hours,
+              onChanged: (value) => setState(() => hours = value),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slider = find.byType(RangeSlider);
+    void move(double start, double end) =>
+        tester.widget<RangeSlider>(slider).onChanged!(RangeValues(start, end));
+
+    // Настоящим пальцем: конец дня на одно окно раньше.
+    final box = tester.getRect(slider);
+    await tester.dragFrom(
+      Offset(box.right - 24, box.center.dy),
+      Offset(-(box.width - 48) / 4, 0),
+    );
+    await tester.pump();
+    expect(hours, {9, 12, 15});
+    expect(find.text('9–18'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppChip, '12–15'));
+    await tester.pump();
+    expect(find.text('9–12, 15–18'), findsOneWidget);
+    move(0, 4);
+    await tester.pump();
+    expect(hours, {9, 15, 18});
+
+    // Свели ручки: выходной, и они стоят там, где их оставили.
+    move(2, 2);
+    await tester.pump();
+    expect(hours, isEmpty);
+    expect(tester.widget<RangeSlider>(slider).values, const RangeValues(2, 2));
+    move(2, 3);
+    await tester.pump();
+    expect(hours, {15});
   });
 }

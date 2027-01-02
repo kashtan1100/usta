@@ -165,7 +165,7 @@ void main() {
       final id = await book(anna, spare: [choice(six, 9), choice(five, 15)]);
       final free = await slots();
       expect(hoursIn(free, 'days', five), [9, 12, 15, 18]);
-      expect(free['spareMax'], 10);
+      expect(free['spareMax'], 60);
       expect((free['wanted'] as List).single['hour'], 9);
       for (final app in [anna, master]) {
         final seen = await see(app, id);
@@ -187,8 +187,9 @@ void main() {
         ([choice(six, 10)], 'badRequest'),
         (
           [
-            for (var day = 6; day < 9; day++)
-              for (final hour in [9, 12, 15, 18]) choice('2027-01-0$day', hour),
+            for (var day = 6; day < 22; day++)
+              for (final hour in [9, 12, 15, 18])
+                choice('2027-01-${'$day'.padLeft(2, '0')}', hour),
           ],
           'badRequest',
         ),

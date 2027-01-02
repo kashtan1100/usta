@@ -24,7 +24,7 @@ import '../../ui_kit/ui_kit.dart';
 import '../../widgets/master_row.dart';
 import '../../widgets/photo_tiles.dart';
 import '../../widgets/slots_view.dart';
-import '../../widgets/spare_times.dart';
+import '../../widgets/windows_picker.dart';
 import '../../widgets/work_row.dart';
 import '../booking/booking_screen.dart';
 import '../booking/open_booking.dart';
@@ -541,12 +541,12 @@ class _OrderScreenState extends State<OrderScreen> {
         if (spares.isNotEmpty)
           AppField(
             label: t('spare.mine'),
-            child: SpareList(
+            child: WindowList(
               windows: spares,
-              onRemove: (window) => setState(
+              onRemove: (windows) => setState(
                 () => _pickedSpares = [
                   for (final other in _pickedSpares)
-                    if (other != window) other,
+                    if (!windows.contains(other)) other,
                 ],
               ),
             ),

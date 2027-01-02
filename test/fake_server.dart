@@ -124,7 +124,7 @@ class FakeServer {
   int moved = 0;
 
   /// Сколько запасных времён можно отметить.
-  int spareMax = 10;
+  int spareMax = 60;
 
   /// Зона вошедшего мастера.
   Map<String, dynamic> zones = {

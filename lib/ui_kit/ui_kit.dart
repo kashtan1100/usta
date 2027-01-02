@@ -46,6 +46,7 @@ export 'components/app_page_header.dart';
 export 'components/app_photo.dart';
 export 'components/app_photo_button.dart';
 export 'components/app_photo_crop.dart';
+export 'components/app_range_slider.dart';
 export 'components/app_rating_bars.dart';
 export 'components/app_section.dart';
 export 'components/app_segmented.dart';
